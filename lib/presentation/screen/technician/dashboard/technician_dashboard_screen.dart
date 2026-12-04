@@ -20,6 +20,7 @@ import 'package:flutter_skeleton/presentation/screen/technician/work_orders/widg
 import 'package:flutter_skeleton/presentation/screen/technician/work_orders/widgets/work_orders_header_bar.dart';
 import 'package:flutter_skeleton/presentation/screen/technician/work_orders/widgets/work_orders_tab_selector.dart';
 import 'package:flutter_skeleton/data/storage/storage.dart';
+import 'package:flutter_skeleton/presentation/custom/full_screen_loader.dart';
 import 'package:flutter_skeleton/presentation/service/navigation.dart';
 import 'package:flutter_skeleton/presentation/service/technician_location_tracker.dart';
 import 'package:flutter_skeleton/util/app_assets.dart';
@@ -192,6 +193,11 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
         final fullAddr = c.address?.fullAddress ?? c.address?.line1 ?? 'Austin, TX';
         final isOnRoute = (c.contractId != null && onRouteContractIds.contains(c.contractId)) ||
             routeStops.any((s) => s.customerName != null && s.customerName == c.name);
+        final linked = _routesData?.resolveLinkIds(
+          poolId: c.pool?.id,
+          contractId: c.contractId,
+          customerName: c.name,
+        );
 
         return {
           'name': c.name ?? 'Customer',
@@ -200,6 +206,8 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
           'score': 85,
           'status': 'Active',
           'onRoute': isOnRoute,
+          'visitId': linked?.visitId,
+          'poolId': linked?.poolId ?? c.pool?.id,
           'contractId': c.contractId,
           'customerId': c.customerId,
           'rawCustomer': c,
@@ -740,6 +748,13 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
             _routesData = state.routesData;
           }
 
+          if (_routesData == null &&
+              (_isLoading ||
+                  state is TechnicianDashboardLoadingState ||
+                  state is TechnicianDashboardInitialState)) {
+            return const FullScreenLoader();
+          }
+
           final notificationsCount = _badgesData?.notifications ?? 29;
           final workOrdersCount = _badgesData?.workOrders;
           final shoppingListCount = _badgesData?.shoppingList;
@@ -938,18 +953,8 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
                     ],
                   ),
                   12.verticalSpace,
-                  if (_isLoading && _routesData == null) ...[
-                    Center(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(vertical: 40.h),
-                        child: const CircularProgressIndicator(
-                          color: AppColors.primaryBlue,
-                        ),
-                      ),
-                    ),
-                  ] else ...[
-                    Container(
-                      decoration: BoxDecoration(
+                  Container(
+                    decoration: BoxDecoration(
                         color: AppColors.white,
                         borderRadius: BorderRadius.circular(20.r),
                         boxShadow: const [
@@ -969,10 +974,6 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
                                 stop: stop,
                                 onTap: () async {
                                   final rawStop = stop.rawStop;
-                                  final CustomerModel? customer =
-                                      stop.customer is CustomerModel
-                                          ? stop.customer as CustomerModel
-                                          : null;
 
                                   // If kind: work_order, open in T17 (TechWorkOrderDetailScreen)
                                   if (rawStop?.kind == 'work_order' ||
@@ -1000,25 +1001,7 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
                                   }
 
                                   // Otherwise standard stop detail
-                                  await Navigator.of(context).pushNamed(
-                                    Routes.stopDetail,
-                                    arguments: {
-                                      'customerName': stop.customerName,
-                                      'address': stop.address,
-                                      'cityStateZip': customer?.address != null
-                                          ? '${customer!.address!.city ?? ''}, ${customer.address!.state ?? ''} ${customer.address!.zip ?? ''}'.trim()
-                                          : 'Austin, TX 78704',
-                                      'gateCode': customer?.address?.gateCode != null &&
-                                              customer!.address!.gateCode!.isNotEmpty
-                                          ? 'Gate ${customer.address!.gateCode}'
-                                          : 'Gate #1324',
-                                      'dogStatus': customer?.address?.dogsOnSite == true
-                                          ? 'Dog on site'
-                                          : 'No dog on site',
-                                      'accessNote': customer?.address?.accessNotes ??
-                                          'Access: Enter through the left gate.',
-                                    },
-                                  );
+                                  await _openStopDetail(stop);
                                   // Pull route again after any route changes
                                   _dashboardBloc.add(FetchTodayRoutesEvent());
                                 },
@@ -1034,7 +1017,6 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
                         }),
                       ),
                     ),
-                  ],
                 ],
               ),
             ),
@@ -1104,6 +1086,36 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
     );
   }
 
+  Future<void> _openStopDetail(StopItemModel stop) async {
+    final rawStop =
+        stop.rawStop is RouteStopModel ? stop.rawStop as RouteStopModel : null;
+    final CustomerModel? customer =
+        stop.customer is CustomerModel ? stop.customer as CustomerModel : null;
+    final linked = _routesData?.resolveLinkIds(
+      visitId: rawStop?.visitId,
+      poolId: rawStop?.poolId ?? customer?.pool?.id,
+      contractId: rawStop?.contractId ?? customer?.contractId,
+      customerName: stop.customerName,
+    );
+    await Navigator.of(context).pushNamed(
+      Routes.stopDetail,
+      arguments: {
+        'visitId': linked?.visitId ?? rawStop?.visitId,
+        'poolId': linked?.poolId ?? rawStop?.poolId ?? customer?.pool?.id,
+        'customerName': stop.customerName,
+        'address': customer?.address?.line1 ?? stop.address,
+        'cityStateZip': customer?.address != null
+            ? '${customer!.address!.city ?? ''}, ${customer.address!.state ?? ''} ${customer.address!.zip ?? ''}'
+                .trim()
+            : '',
+        'gateCode': customer?.address?.gateCode ?? '',
+        'dogStatus': customer?.address?.dogsOnSite == true ? 'Dog on site' : '',
+        'accessNote': customer?.address?.accessNotes ?? '',
+        'initialTab': 0,
+      },
+    );
+  }
+
   Widget _buildStartRouteButton(List<StopItemModel> stops) {
     return SizedBox(
       width: double.infinity,
@@ -1115,28 +1127,7 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
             (s) => s.status == StopStatus.next,
             orElse: () => stops.first,
           );
-          final CustomerModel? customer =
-              nextStop.customer is CustomerModel ? nextStop.customer as CustomerModel : null;
-          Navigator.of(context).pushNamed(
-            Routes.stopDetail,
-            arguments: {
-              'customerName': nextStop.customerName,
-              'address': nextStop.address,
-              'cityStateZip': customer?.address != null
-                  ? '${customer!.address!.city ?? ''}, ${customer.address!.state ?? ''} ${customer.address!.zip ?? ''}'.trim()
-                  : 'Austin, TX 78704',
-              'gateCode': customer?.address?.gateCode != null &&
-                      customer!.address!.gateCode!.isNotEmpty
-                  ? 'Gate ${customer.address!.gateCode}'
-                  : 'Gate #1324',
-              'dogStatus': customer?.address?.dogsOnSite == true
-                  ? 'Dog on site'
-                  : 'No dog on site',
-              'accessNote': customer?.address?.accessNotes ??
-                  'Access: Enter through the left gate.',
-              'initialTab': 0, // Info & Pool screen
-            },
-          );
+          _openStopDetail(nextStop);
         },
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primaryBlue,
@@ -1778,6 +1769,9 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
                   'nextVisit': 'Mon',
                   'workOrdersCount': 1,
                   'shoppingItemsCount': 2,
+                  'visitId': item['visitId'],
+                  'poolId': item['poolId'],
+                  'contractId': item['contractId'],
                 },
               );
             },

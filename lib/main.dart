@@ -26,11 +26,16 @@ import 'domain/interactor/technician_clock_in_interactor.dart';
 import 'domain/interactor/technician_clock_out_interactor.dart';
 import 'domain/interactor/technician_current_shift_interactor.dart';
 import 'domain/interactor/technician_end_of_day_interactor.dart';
+import 'domain/interactor/technician_equipment_detail_interactor.dart';
+import 'domain/interactor/technician_on_my_way_interactor.dart';
 import 'domain/interactor/technician_optimize_route_interactor.dart';
+import 'domain/interactor/technician_pool_equipment_interactor.dart';
+import 'domain/interactor/technician_pool_health_interactor.dart';
 import 'domain/interactor/technician_send_location_interactor.dart';
 import 'domain/interactor/technician_sync_flush_interactor.dart';
 import 'domain/interactor/technician_today_routes_interactor.dart';
 import 'domain/interactor/technician_update_route_order_interactor.dart';
+import 'domain/interactor/technician_visit_detail_interactor.dart';
 import 'domain/repo/login_repo.dart';
 import 'domain/repo/otp_repo.dart';
 import 'domain/repo/register_repo.dart';
@@ -112,6 +117,12 @@ void registerDi() {
   final getTechnicianEndOfDay = GetTechnicianEndOfDay(technicianRoutesRepo);
   final clockOutTechnicianShift = ClockOutTechnicianShift(technicianRoutesRepo);
   final flushTechnicianSyncQueue = FlushTechnicianSyncQueue(technicianRoutesRepo);
+  final getTechnicianVisitDetail = GetTechnicianVisitDetail(technicianRoutesRepo);
+  final sendTechnicianOnMyWay = SendTechnicianOnMyWay(technicianRoutesRepo);
+  final getTechnicianPoolEquipment = GetTechnicianPoolEquipment(technicianRoutesRepo);
+  final getTechnicianEquipmentDetail =
+      GetTechnicianEquipmentDetail(technicianRoutesRepo);
+  final getTechnicianPoolHealth = GetTechnicianPoolHealth(technicianRoutesRepo);
 
   getIt.registerSingleton<Login>(login);
   getIt.registerSingleton<SendOtp>(sendOtp);
@@ -130,6 +141,12 @@ void registerDi() {
   getIt.registerSingleton<GetTechnicianEndOfDay>(getTechnicianEndOfDay);
   getIt.registerSingleton<ClockOutTechnicianShift>(clockOutTechnicianShift);
   getIt.registerSingleton<FlushTechnicianSyncQueue>(flushTechnicianSyncQueue);
+  getIt.registerSingleton<GetTechnicianVisitDetail>(getTechnicianVisitDetail);
+  getIt.registerSingleton<SendTechnicianOnMyWay>(sendTechnicianOnMyWay);
+  getIt.registerSingleton<GetTechnicianPoolEquipment>(getTechnicianPoolEquipment);
+  getIt.registerSingleton<GetTechnicianEquipmentDetail>(
+      getTechnicianEquipmentDetail);
+  getIt.registerSingleton<GetTechnicianPoolHealth>(getTechnicianPoolHealth);
 
   getIt.registerLazySingleton<Interactor>(() => Interactor(
         login,
@@ -149,6 +166,11 @@ void registerDi() {
         getTechnicianEndOfDay: getTechnicianEndOfDay,
         clockOutTechnicianShift: clockOutTechnicianShift,
         flushTechnicianSyncQueue: flushTechnicianSyncQueue,
+        getTechnicianVisitDetail: getTechnicianVisitDetail,
+        sendTechnicianOnMyWay: sendTechnicianOnMyWay,
+        getTechnicianPoolEquipment: getTechnicianPoolEquipment,
+        getTechnicianEquipmentDetail: getTechnicianEquipmentDetail,
+        getTechnicianPoolHealth: getTechnicianPoolHealth,
       ));
 }
 

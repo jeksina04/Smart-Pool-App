@@ -1,10 +1,15 @@
 import '../model/technician_badges_model.dart';
 import '../model/technician_current_shift_model.dart';
 import '../model/technician_end_of_day_model.dart';
+import '../model/technician_equipment_detail_model.dart';
 import '../model/technician_location_model.dart';
+import '../model/technician_on_my_way_model.dart';
 import '../model/technician_optimize_route_model.dart';
+import '../model/technician_pool_equipment_model.dart';
+import '../model/technician_pool_health_model.dart';
 import '../model/technician_sync_flush_model.dart';
 import '../model/technician_today_routes_model.dart';
+import '../model/technician_visit_detail_model.dart';
 
 abstract class TechnicianRoutesDataSource {
   Future<TechnicianTodayRoutesResModel> getTodayRoutes();
@@ -42,5 +47,16 @@ abstract class TechnicianRoutesDataSource {
     required List<Map<String, dynamic>> items,
     String? idempotencyKey,
   });
+  Future<TechnicianVisitDetailResModel> getVisitDetail(String visitId);
+  Future<TechnicianOnMyWayResModel> sendOnMyWay({
+    required String visitId,
+    required int etaMinutes,
+    required String channel,
+    String? idempotencyKey,
+  });
+  Future<TechnicianPoolEquipmentResModel> getPoolEquipment(String poolId);
+  Future<TechnicianEquipmentDetailResModel> getEquipmentDetail(
+      String equipmentId);
+  Future<TechnicianPoolHealthResModel> getPoolHealth(String poolId);
 }
 

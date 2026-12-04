@@ -224,8 +224,11 @@ class _TodayRouteScreenState extends State<TodayRouteScreen> {
                                   Navigator.of(context).pushNamed(
                                     Routes.stopDetail,
                                     arguments: {
+                                      'visitId': stop.rawStop?.visitId,
+                                      'poolId': stop.rawStop?.poolId,
                                       'customerName': stop.customerName,
                                       'address': stop.address,
+                                      'initialTab': 0,
                                     },
                                   );
                                 },
@@ -327,6 +330,8 @@ class _TodayRouteScreenState extends State<TodayRouteScreen> {
           Navigator.of(context).pushNamed(
             Routes.stopDetail,
             arguments: {
+              'visitId': nextStop.rawStop?.visitId,
+              'poolId': nextStop.rawStop?.poolId,
               'customerName': nextStop.customerName,
               'address': nextStop.address,
               'initialTab': 0, // Info & Pool screen

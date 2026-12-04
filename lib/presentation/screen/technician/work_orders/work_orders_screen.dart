@@ -13,7 +13,12 @@ import 'widgets/work_orders_tab_selector.dart';
 
 /// Technician Screen: "Work orders - Open / Done"
 class WorkOrdersScreen extends StatefulWidget {
-  const WorkOrdersScreen({super.key});
+  final String? customerName;
+
+  const WorkOrdersScreen({
+    super.key,
+    this.customerName,
+  });
 
   @override
   State<WorkOrdersScreen> createState() => _WorkOrdersScreenState();
@@ -72,6 +77,16 @@ class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
     ),
   ];
 
+  bool _matchesCustomerFilter(WorkOrderItemModel item) {
+    final filter = widget.customerName?.trim();
+    if (filter == null || filter.isEmpty) return true;
+    final titleLower = item.title.toLowerCase();
+    final filterLower = filter.toLowerCase();
+    if (titleLower.contains(filterLower)) return true;
+    final parts = filterLower.split(RegExp(r'\s+'));
+    return parts.any((part) => part.length > 2 && titleLower.contains(part));
+  }
+
   void _openDrawer() {
     _scaffoldKey.currentState?.openDrawer();
   }
@@ -86,7 +101,8 @@ class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final activeOrders = _selectedTab == 0 ? _openWorkOrders : _doneWorkOrders;
+    final rawOrders = _selectedTab == 0 ? _openWorkOrders : _doneWorkOrders;
+    final activeOrders = rawOrders.where(_matchesCustomerFilter).toList();
 
     return Scaffold(
       key: _scaffoldKey,
@@ -144,6 +160,29 @@ class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
                 padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 8.h),
                 child: Column(
                   children: [
+                    if (widget.customerName != null &&
+                        widget.customerName!.trim().isNotEmpty) ...[
+                      Container(
+                        width: double.infinity,
+                        margin: EdgeInsets.only(bottom: 12.h),
+                        padding: EdgeInsets.symmetric(
+                            horizontal: 14.w, vertical: 8.h),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEDF4FE),
+                          borderRadius: BorderRadius.circular(12.r),
+                        ),
+                        child: Text(
+                          'Filtered for ${widget.customerName}',
+                          style: TextStyle(
+                            fontFamily: AppTypography.poppinsFont,
+                            fontSize: 12.5.sp,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.primaryBlue,
+                          ),
+                        ),
+                      ),
+                    ],
+
                     /// Segmented Tab: Open | Done
                     WorkOrdersTabSelector(
                       selectedIndex: _selectedTab,
@@ -166,27 +205,43 @@ class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
                           ),
                         ],
                       ),
-                      child: Column(
-                        children: List.generate(activeOrders.length, (index) {
-                          final item = activeOrders[index];
-                          return Column(
-                            children: [
-                              WorkOrderItemRow(
-                                item: item,
-                                onTap: () {
-                                  _navigateToWorkOrderDetail(item);
-                                },
-                              ),
-                              if (index != activeOrders.length - 1)
-                                const Divider(
-                                  height: 1,
-                                  thickness: 1,
-                                  color: Color(0xFFF0F3F6),
+                      child: activeOrders.isEmpty
+                          ? Padding(
+                              padding: EdgeInsets.symmetric(
+                                  horizontal: 16.w, vertical: 24.h),
+                              child: Center(
+                                child: Text(
+                                  'No work orders found.',
+                                  style: TextStyle(
+                                    fontFamily: AppTypography.poppinsFont,
+                                    fontSize: 13.sp,
+                                    color: AppColors.textGrey,
+                                  ),
                                 ),
-                            ],
-                          );
-                        }),
-                      ),
+                              ),
+                            )
+                          : Column(
+                              children:
+                                  List.generate(activeOrders.length, (index) {
+                                final item = activeOrders[index];
+                                return Column(
+                                  children: [
+                                    WorkOrderItemRow(
+                                      item: item,
+                                      onTap: () {
+                                        _navigateToWorkOrderDetail(item);
+                                      },
+                                    ),
+                                    if (index != activeOrders.length - 1)
+                                      const Divider(
+                                        height: 1,
+                                        thickness: 1,
+                                        color: Color(0xFFF0F3F6),
+                                      ),
+                                  ],
+                                );
+                              }),
+                            ),
                     ),
                     if (_selectedTab == 0) ...[
                       32.verticalSpace,

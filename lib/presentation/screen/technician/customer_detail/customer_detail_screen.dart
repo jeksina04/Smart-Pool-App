@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter_skeleton/data/storage/storage.dart';
 import 'package:flutter_skeleton/presentation/service/navigation.dart';
 import 'package:flutter_skeleton/util/app_colors.dart';
 import 'package:flutter_skeleton/util/app_typography.dart';
 import 'package:flutter_svg/svg.dart';
+import 'package:get_it/get_it.dart';
 
 import '../../../../util/app_assets.dart';
 import 'widgets/customer_detail_header_bar.dart';
@@ -26,6 +28,9 @@ class CustomerDetailScreen extends StatelessWidget {
   final String nextVisit;
   final int workOrdersCount;
   final int shoppingItemsCount;
+  final String? visitId;
+  final String? poolId;
+  final String? contractId;
 
   const CustomerDetailScreen({
     super.key,
@@ -36,6 +41,9 @@ class CustomerDetailScreen extends StatelessWidget {
     this.nextVisit = 'Mon',
     this.workOrdersCount = 1,
     this.shoppingItemsCount = 2,
+    this.visitId,
+    this.poolId,
+    this.contractId,
   });
 
   @override
@@ -302,9 +310,21 @@ class CustomerDetailScreen extends StatelessWidget {
             iconColor: AppColors.primaryBlue,
             title: 'Pool & equipment',
             onTap: () {
+              final linked = GetIt.I
+                  .get<StorageService>()
+                  .todayRoutes
+                  ?.data
+                  ?.resolveLinkIds(
+                    visitId: visitId,
+                    poolId: poolId,
+                    contractId: contractId,
+                    customerName: name,
+                  );
               Navigator.of(context).pushNamed(
                 Routes.stopDetail,
                 arguments: {
+                  'visitId': linked?.visitId ?? visitId,
+                  'poolId': linked?.poolId ?? poolId,
                   'customerName': name,
                   'address': address,
                   'initialTab': 1, // Opens the Pool & Equipment tab

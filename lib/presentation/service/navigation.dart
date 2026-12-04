@@ -390,7 +390,15 @@ Route? onGenerateRoute(RouteSettings settings) {
       page = TechnicianDashboardScreen(initialIndex: initialIndex ?? 0);
       break;
     case Routes.workOrders:
-      page = const WorkOrdersScreen();
+      String? customerName;
+      if (settings.arguments is String) {
+        customerName = settings.arguments as String;
+      } else if (settings.arguments is Map) {
+        customerName =
+            (settings.arguments as Map<String, dynamic>)['customerName']
+                ?.toString();
+      }
+      page = WorkOrdersScreen(customerName: customerName);
       break;
     case Routes.newWorkOrder:
       page = const NewWorkOrderScreen();
@@ -453,6 +461,9 @@ Route? onGenerateRoute(RouteSettings settings) {
         nextVisit: args?['nextVisit'] ?? 'Mon',
         workOrdersCount: args?['workOrdersCount'] ?? 1,
         shoppingItemsCount: args?['shoppingItemsCount'] ?? 2,
+        visitId: args?['visitId']?.toString(),
+        poolId: args?['poolId']?.toString(),
+        contractId: args?['contractId']?.toString(),
       );
       break;
     case Routes.addCustomer:
@@ -486,62 +497,103 @@ Route? onGenerateRoute(RouteSettings settings) {
     case Routes.stopDetail:
       final args = settings.arguments as Map<String, dynamic>?;
       page = StopDetailInfoScreen(
+        visitId: args?['visitId']?.toString(),
+        poolId: args?['poolId']?.toString(),
         customerName: args?['customerName'] ?? 'Alicia Keys',
         address: args?['address'] ?? '26 Marina Way',
-        initialTab: args?['initialTab'] ?? 0,
+        cityStateZip: args?['cityStateZip'] ?? '',
+        gateCode: args?['gateCode'] ?? '',
+        dogStatus: args?['dogStatus'] ?? '',
+        accessNote: args?['accessNote'] ?? '',
+        healthScore: args?['healthScore'] as int?,
+        itemsNeededCount: (args?['itemsNeededCount'] as int?) ?? 0,
+        workOrdersCount: (args?['workOrdersCount'] as int?) ?? 0,
+        initialTab: (args?['initialTab'] as int?) ?? 0,
       );
       break;
     case Routes.techPoolHealth:
       final args = settings.arguments as Map<String, dynamic>?;
+      final hpPoolId = args?['poolId']?.toString();
+      final hpVisitId = args?['visitId']?.toString();
+      final hasApiContext =
+          (hpPoolId != null && hpPoolId.trim().isNotEmpty) ||
+              (hpVisitId != null && hpVisitId.trim().isNotEmpty);
       page = TechPoolHealthScreen(
-        overallScore: args?['overallScore'] ?? 92,
-        equipmentScore: args?['equipmentScore'] ?? 96,
-        chemistryScore: args?['chemistryScore'] ?? 100,
-        cleanlinessScore: args?['cleanlinessScore'] ?? 88,
-        riskLevel: args?['riskLevel'] ?? 'Low',
-        whyThisScore: args?['whyThisScore'] ??
-            'Chemistry has been in range for 6 straight visits. Cleanliness dropped after heavy leaf fall on 21 Jul. Salt cell is 14 months old — watch for output drop.',
+        poolId: hpPoolId,
+        visitId: hpVisitId,
+        customerName: args?['customerName']?.toString(),
+        overallScore: hasApiContext
+            ? (args?['overallScore'] as int?)
+            : (args?['overallScore'] as int? ?? 92),
+        equipmentScore: hasApiContext
+            ? (args?['equipmentScore'] as int?)
+            : (args?['equipmentScore'] as int? ?? 96),
+        chemistryScore: hasApiContext
+            ? (args?['chemistryScore'] as int?)
+            : (args?['chemistryScore'] as int? ?? 100),
+        cleanlinessScore: hasApiContext
+            ? (args?['cleanlinessScore'] as int?)
+            : (args?['cleanlinessScore'] as int? ?? 88),
+        riskLevel: hasApiContext
+            ? (args?['riskLevel'] as String?)
+            : (args?['riskLevel'] as String? ?? 'Low'),
+        whyThisScore: hasApiContext
+            ? (args?['whyThisScore'] as String?)
+            : (args?['whyThisScore'] as String? ??
+                'Chemistry has been in range for 6 straight visits. Cleanliness dropped after heavy leaf fall on 21 Jul. Salt cell is 14 months old — watch for output drop.'),
       );
       break;
     case Routes.techEquipmentDetail:
       final args = settings.arguments as Map<String, dynamic>?;
+      final eqId = args?['equipmentId']?.toString();
+      final hasEquipmentId = eqId != null && eqId.trim().isNotEmpty;
       page = TechEquipmentDetailScreen(
+        equipmentId: eqId,
+        equipmentTypes: args?['equipmentTypes'],
         title: args?['title'] ?? 'Salt cell',
-        makeModel: args?['makeModel'] ?? 'Hayward T-Cell-15',
-        serial: args?['serial'] ?? 'TC15-88213',
-        fittedDate: args?['fittedDate'] ?? '14 Mar 2025',
-        warranty: args?['warranty'] ?? 'Until Mar 2028',
-        condition: args?['condition'] ?? 'Watch',
+        makeModel: args?['makeModel'] ?? (hasEquipmentId ? '—' : 'Hayward T-Cell-15'),
+        serial: args?['serial'] ?? (hasEquipmentId ? '—' : 'TC15-88213'),
+        fittedDate: args?['fittedDate'] ?? (hasEquipmentId ? '—' : '14 Mar 2025'),
+        warranty: args?['warranty'] ?? (hasEquipmentId ? '—' : 'Until Mar 2028'),
+        condition: args?['condition'] ?? (hasEquipmentId ? '' : 'Watch'),
         conditionBgColor: args?['conditionBgColor'] ?? const Color(0xFFFEF3E2),
         conditionTextColor:
             args?['conditionTextColor'] ?? const Color(0xFFB57008),
         history: args?['history'] ??
-            const [
-              EquipmentHistoryItem(
-                iconType: EquipmentHistoryIconType.check,
-                title: 'Output checked',
-                subtitle: '28 Jul · reading 2.9 ppm',
-                author: 'Ray',
-              ),
-              EquipmentHistoryItem(
-                iconType: EquipmentHistoryIconType.wrench,
-                title: 'Cleaned',
-                subtitle: '14 Jun · scale build-up removed',
-                author: 'Dan',
-              ),
-              EquipmentHistoryItem(
-                iconType: EquipmentHistoryIconType.plus,
-                title: 'Fitted',
-                subtitle: '14 Mar 2025',
-                author: 'Ray',
-              ),
-            ],
-        adviceNotice: args?['adviceNotice'] ??
-            '14 months old. Cell output drops noticeably after about 3 years — worth quoting a replacement before next season.',
+            (hasEquipmentId
+                ? const []
+                : const [
+                    EquipmentHistoryItem(
+                      iconType: EquipmentHistoryIconType.check,
+                      title: 'Output checked',
+                      subtitle: '28 Jul · reading 2.9 ppm',
+                      author: 'Ray',
+                    ),
+                    EquipmentHistoryItem(
+                      iconType: EquipmentHistoryIconType.wrench,
+                      title: 'Cleaned',
+                      subtitle: '14 Jun · scale build-up removed',
+                      author: 'Dan',
+                    ),
+                    EquipmentHistoryItem(
+                      iconType: EquipmentHistoryIconType.plus,
+                      title: 'Fitted',
+                      subtitle: '14 Mar 2025',
+                      author: 'Ray',
+                    ),
+                  ]),
+        adviceNotice: hasEquipmentId
+            ? (args?['adviceNotice'] as String?)
+            : (args?['adviceNotice'] ??
+                '14 months old. Cell output drops noticeably after about 3 years — worth quoting a replacement before next season.'),
       );
       break;
     case Routes.techAddEquipment:
-      page = const TechAddEquipmentScreen();
+      final args = settings.arguments as Map<String, dynamic>?;
+      page = TechAddEquipmentScreen(
+        poolId: args?['poolId']?.toString(),
+        equipmentTypes: args?['equipmentTypes'],
+      );
       break;
     case Routes.techStopBriefing:
       final args = settings.arguments as Map<String, dynamic>?;

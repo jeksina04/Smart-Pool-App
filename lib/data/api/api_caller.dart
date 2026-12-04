@@ -28,14 +28,19 @@ mixin class ApiCaller {
   final apiCaller = GetIt.I.get<ApiService>();
 
   execute(Future<Response> apiCall) async {
+    final response = await executeResponse(apiCall);
+    return response?.data;
+  }
+
+  Future<Response?> executeResponse(Future<Response> apiCall) async {
     var message = "Something went wrong";
     int? statusCode;
     String? errorCode;
     try {
       if (await _isInternetConnected()) {
-        var data = (await apiCall).data;
-        return data;
+        return await apiCall;
       }
+      return null;
     } catch (e) {
       if (e is DioException) {
         statusCode = e.response?.statusCode;

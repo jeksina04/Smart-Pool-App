@@ -1,10 +1,15 @@
 import '../model/technician_badges_model.dart';
 import '../model/technician_current_shift_model.dart';
 import '../model/technician_end_of_day_model.dart';
+import '../model/technician_equipment_detail_model.dart';
 import '../model/technician_location_model.dart';
+import '../model/technician_on_my_way_model.dart';
 import '../model/technician_optimize_route_model.dart';
+import '../model/technician_pool_equipment_model.dart';
+import '../model/technician_pool_health_model.dart';
 import '../model/technician_sync_flush_model.dart';
 import '../model/technician_today_routes_model.dart';
+import '../model/technician_visit_detail_model.dart';
 import 'technician_routes_data_source.dart';
 
 class TechnicianRoutesRepo {
@@ -97,6 +102,37 @@ class TechnicianRoutesRepo {
       items: items,
       idempotencyKey: idempotencyKey,
     );
+  }
+
+  Future<TechnicianVisitDetailResModel> getVisitDetail(String visitId) {
+    return dataSource.getVisitDetail(visitId);
+  }
+
+  Future<TechnicianOnMyWayResModel> sendOnMyWay({
+    required String visitId,
+    int etaMinutes = 12,
+    String channel = 'sms',
+    String? idempotencyKey,
+  }) {
+    return dataSource.sendOnMyWay(
+      visitId: visitId,
+      etaMinutes: etaMinutes,
+      channel: channel,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  Future<TechnicianPoolEquipmentResModel> getPoolEquipment(String poolId) {
+    return dataSource.getPoolEquipment(poolId);
+  }
+
+  Future<TechnicianEquipmentDetailResModel> getEquipmentDetail(
+      String equipmentId) {
+    return dataSource.getEquipmentDetail(equipmentId);
+  }
+
+  Future<TechnicianPoolHealthResModel> getPoolHealth(String poolId) {
+    return dataSource.getPoolHealth(poolId);
   }
 }
 

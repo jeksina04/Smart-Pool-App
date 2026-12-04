@@ -120,17 +120,18 @@ class StopDetailOptionsBottomSheet extends StatelessWidget {
                   onMessageOffice?.call();
                 },
               ),
-              10.verticalSpace,
-
               // 6. Option: "Reassign this stop (lead)"
-              _buildOptionButton(
-                context: context,
-                title: 'Reassign this stop (lead)',
-                onTap: () {
-                  Navigator.pop(context);
-                  onReassignStop?.call();
-                },
-              ),
+              if (onReassignStop != null) ...[
+                10.verticalSpace,
+                _buildOptionButton(
+                  context: context,
+                  title: 'Reassign this stop (lead)',
+                  onTap: () {
+                    Navigator.pop(context);
+                    onReassignStop?.call();
+                  },
+                ),
+              ],
               20.verticalSpace,
 
               // 6. Action: "Cancel"

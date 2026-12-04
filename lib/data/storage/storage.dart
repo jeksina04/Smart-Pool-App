@@ -146,6 +146,16 @@ class StorageService {
     _box.put(routeUpdatedFlagKey, updated);
   }
 
+  String? getVisitEtag(String visitId) {
+    final val = _box.get('visitEtag_$visitId');
+    return val is String && val.isNotEmpty ? val : null;
+  }
+
+  void setVisitEtag(String visitId, String? etag) {
+    if (etag == null || etag.isEmpty) return;
+    _box.put('visitEtag_$visitId', etag);
+  }
+
   clear() async {
     final preservedDeviceId = _box.get(techDeviceIdKey);
     try {

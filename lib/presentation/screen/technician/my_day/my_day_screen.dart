@@ -12,6 +12,7 @@ import 'package:flutter_skeleton/data/storage/storage.dart';
 import 'package:flutter_skeleton/domain/interactor/interactor.dart';
 import 'package:flutter_skeleton/domain/model/technician_current_shift_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_today_routes_model.dart';
+import 'package:flutter_skeleton/presentation/custom/full_screen_loader.dart';
 import 'package:flutter_skeleton/presentation/service/navigation.dart';
 import 'package:flutter_skeleton/presentation/service/technician_location_tracker.dart';
 import 'package:flutter_skeleton/util/app_assets.dart';
@@ -374,6 +375,10 @@ class _MyDayScreenState extends State<MyDayScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoading && _shiftData == null) {
+      return const FullScreenLoader();
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFFF7FAFC),
       body: SafeArea(
@@ -396,13 +401,6 @@ class _MyDayScreenState extends State<MyDayScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (_isLoading && _shiftData == null) ...[
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 24.0),
-                          child: Center(child: CircularProgressIndicator()),
-                        ),
-                      ],
-
                       // 1. Status Card:
                       // If on_break: break timer card
                       // If on_shift: the clock card ("On the clock since...")
@@ -979,9 +977,18 @@ class _MyDayScreenState extends State<MyDayScreen> {
                 InkWell(
                   onTap: isCustomerClickable
                       ? () {
+                          final linked = GetIt.I
+                              .get<StorageService>()
+                              .todayRoutes
+                              ?.data
+                              ?.resolveLinkIds(
+                                customerName: item.customerName,
+                              );
                           Navigator.of(context).pushNamed(
                             Routes.stopDetail,
                             arguments: {
+                              'visitId': linked?.visitId,
+                              'poolId': linked?.poolId,
                               'customerName': item.customerName,
                               'address': item.address ?? '',
                               'initialTab': 0,
@@ -1212,6 +1219,8 @@ class _MyDayScreenState extends State<MyDayScreen> {
                     Navigator.of(context).pushNamed(
                       Routes.stopDetail,
                       arguments: {
+                        'visitId': stop.visitId,
+                        'poolId': stop.poolId,
                         'customerName': title,
                         'address': addr,
                         'cityStateZip': customer?.address != null

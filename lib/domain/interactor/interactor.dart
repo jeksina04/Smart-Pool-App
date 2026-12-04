@@ -8,11 +8,16 @@ import 'technician_clock_in_interactor.dart';
 import 'technician_clock_out_interactor.dart';
 import 'technician_current_shift_interactor.dart';
 import 'technician_end_of_day_interactor.dart';
+import 'technician_equipment_detail_interactor.dart';
+import 'technician_on_my_way_interactor.dart';
 import 'technician_optimize_route_interactor.dart';
+import 'technician_pool_equipment_interactor.dart';
+import 'technician_pool_health_interactor.dart';
 import 'technician_send_location_interactor.dart';
 import 'technician_sync_flush_interactor.dart';
 import 'technician_today_routes_interactor.dart';
 import 'technician_update_route_order_interactor.dart';
+import 'technician_visit_detail_interactor.dart';
 
 class Interactor {
   final Login login;
@@ -32,6 +37,11 @@ class Interactor {
   final GetTechnicianEndOfDay getTechnicianEndOfDay;
   final ClockOutTechnicianShift clockOutTechnicianShift;
   final FlushTechnicianSyncQueue flushTechnicianSyncQueue;
+  final GetTechnicianVisitDetail getTechnicianVisitDetail;
+  final SendTechnicianOnMyWay sendTechnicianOnMyWay;
+  final GetTechnicianPoolEquipment getTechnicianPoolEquipment;
+  final GetTechnicianEquipmentDetail getTechnicianEquipmentDetail;
+  final GetTechnicianPoolHealth getTechnicianPoolHealth;
 
   Interactor(
     this.login, {
@@ -51,6 +61,11 @@ class Interactor {
     required this.getTechnicianEndOfDay,
     required this.clockOutTechnicianShift,
     required this.flushTechnicianSyncQueue,
+    required this.getTechnicianVisitDetail,
+    required this.sendTechnicianOnMyWay,
+    required this.getTechnicianPoolEquipment,
+    required this.getTechnicianEquipmentDetail,
+    required this.getTechnicianPoolHealth,
   });
 }
 

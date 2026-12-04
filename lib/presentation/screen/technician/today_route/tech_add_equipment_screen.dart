@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter_skeleton/domain/model/technician_pool_equipment_model.dart';
 import 'package:flutter_skeleton/util/app_assets.dart';
 import 'package:flutter_skeleton/util/app_colors.dart';
 import 'package:flutter_skeleton/util/app_typography.dart';
@@ -9,7 +10,14 @@ import 'package:flutter_skeleton/util/app_typography.dart';
 /// Form allowing technicians to add pool equipment with type, manufacturer, model,
 /// serial number, installed date, warranty expires, photo upload, info banner, and save button.
 class TechAddEquipmentScreen extends StatefulWidget {
-  const TechAddEquipmentScreen({super.key});
+  final String? poolId;
+  final List<EquipmentTypeOptionModel>? equipmentTypes;
+
+  const TechAddEquipmentScreen({
+    super.key,
+    this.poolId,
+    this.equipmentTypes,
+  });
 
   @override
   State<TechAddEquipmentScreen> createState() => _TechAddEquipmentScreenState();
@@ -526,7 +534,17 @@ class _TechAddEquipmentScreenState extends State<TechAddEquipmentScreen> {
   }
 
   void _showEquipmentTypePicker() {
-    final types = ['Pump', 'Filter', 'Salt cell', 'Heater', 'Cleaner', 'Automation'];
+    final dynamicTypes = widget.equipmentTypes
+        ?.map(
+          (e) => e.label?.trim().isNotEmpty == true
+              ? e.label!.trim()
+              : (e.key ?? '').trim(),
+        )
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final types = (dynamicTypes != null && dynamicTypes.isNotEmpty)
+        ? dynamicTypes
+        : ['Pump', 'Filter', 'Salt cell', 'Heater', 'Cleaner', 'Automation'];
     showModalBottomSheet(
       context: context,
       shape: RoundedRectangleBorder(

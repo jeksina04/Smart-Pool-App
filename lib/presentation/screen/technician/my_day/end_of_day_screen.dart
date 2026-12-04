@@ -8,6 +8,7 @@ import 'package:flutter_skeleton/data/api/api_service.dart';
 import 'package:flutter_skeleton/data/storage/storage.dart';
 import 'package:flutter_skeleton/domain/interactor/interactor.dart';
 import 'package:flutter_skeleton/domain/model/technician_end_of_day_model.dart';
+import 'package:flutter_skeleton/presentation/custom/full_screen_loader.dart';
 import 'package:flutter_skeleton/presentation/service/technician_location_tracker.dart';
 import 'package:flutter_skeleton/util/app_assets.dart';
 import 'package:flutter_skeleton/util/app_colors.dart';
@@ -251,6 +252,10 @@ class _EndOfDayScreenState extends State<EndOfDayScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoading && _data == null) {
+      return const FullScreenLoader();
+    }
+
     final dateLabel = _formatDateLabel(_data?.date);
 
     return Scaffold(
@@ -275,12 +280,7 @@ class _EndOfDayScreenState extends State<EndOfDayScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (_isLoading && _data == null) ...[
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 28.0),
-                          child: Center(child: CircularProgressIndicator()),
-                        ),
-                      ] else if (_errorMessage != null && _data == null) ...[
+                      if (_errorMessage != null && _data == null) ...[
                         _buildErrorCard(),
                       ] else ...[
                         // 1. Top Card: Date & Stops completed

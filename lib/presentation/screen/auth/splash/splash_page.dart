@@ -12,6 +12,7 @@ import '../../../base/base_widget.dart';
 import '../../../service/navigation.dart';
 import '../../../../data/storage/storage.dart';
 import 'bloc/splash_event.dart';
+import '../../../custom/full_screen_loader.dart';
 
 class SplashPage extends BaseWidget {
   SplashPage({super.key});
@@ -91,16 +92,7 @@ class SplashPage extends BaseWidget {
             );
           }
 
-          return Scaffold(
-            body: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: const [
-                  CircularProgressIndicator(),
-                ],
-              ),
-            ),
-          );
+          return const FullScreenLoader();
         },
       ),
     );

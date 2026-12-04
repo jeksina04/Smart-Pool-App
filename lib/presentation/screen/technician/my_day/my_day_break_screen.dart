@@ -7,6 +7,7 @@ import 'package:flutter_skeleton/data/api/api_caller.dart';
 import 'package:flutter_skeleton/data/api/api_service.dart';
 import 'package:flutter_skeleton/domain/interactor/interactor.dart';
 import 'package:flutter_skeleton/domain/model/technician_current_shift_model.dart';
+import 'package:flutter_skeleton/presentation/custom/full_screen_loader.dart';
 import 'package:flutter_skeleton/presentation/service/technician_location_tracker.dart';
 import 'package:get_it/get_it.dart';
 
@@ -33,6 +34,7 @@ class _MyDayBreakScreenState extends State<MyDayBreakScreen> {
   TechnicianCurrentShiftData? _shiftData;
   Timer? _breakTimer;
   Duration _breakElapsed = Duration.zero;
+  bool _isLoading = false;
   bool _isEndingBreak = false;
   String? _pendingEndBreakIdempotencyKey;
 
@@ -42,6 +44,7 @@ class _MyDayBreakScreenState extends State<MyDayBreakScreen> {
     _shiftData = widget.initialShiftData;
     _initTimerFromShift();
     if (_shiftData == null) {
+      _isLoading = true;
       _fetchCurrentShift();
     }
   }
@@ -78,17 +81,26 @@ class _MyDayBreakScreenState extends State<MyDayBreakScreen> {
   }
 
   Future<void> _fetchCurrentShift() async {
+    if (mounted) {
+      setState(() => _isLoading = true);
+    }
     try {
       final res = await GetIt.I.get<Interactor>().getTechnicianCurrentShift();
       if (!mounted) return;
-      if (res.data != null) {
-        setState(() {
+      setState(() {
+        if (res.data != null) {
           _shiftData = res.data;
-        });
+        }
+        _isLoading = false;
+      });
+      if (_shiftData != null) {
         GetIt.I.get<TechnicianLocationTracker>().syncWithShift(_shiftData);
         _initTimerFromShift();
       }
-    } catch (_) {}
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+    }
   }
 
   Future<void> _endBreak() async {
@@ -171,6 +183,9 @@ class _MyDayBreakScreenState extends State<MyDayBreakScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoading && _shiftData == null) {
+      return const FullScreenLoader();
+    }
     final onBreakSinceText =
         BreakSectionWidgets.formatBreakSince(_shiftData?.onBreakSince);
     final timerText = BreakSectionWidgets.formatElapsed(_breakElapsed);

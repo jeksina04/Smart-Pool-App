@@ -1,14 +1,21 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_skeleton/data/api/api_caller.dart';
 import 'package:flutter_skeleton/data/api/api_constants.dart' as api_constants;
+import 'package:flutter_skeleton/data/storage/storage.dart';
 import 'package:flutter_skeleton/domain/model/technician_badges_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_current_shift_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_end_of_day_model.dart';
+import 'package:flutter_skeleton/domain/model/technician_equipment_detail_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_location_model.dart';
+import 'package:flutter_skeleton/domain/model/technician_on_my_way_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_optimize_route_model.dart';
+import 'package:flutter_skeleton/domain/model/technician_pool_equipment_model.dart';
+import 'package:flutter_skeleton/domain/model/technician_pool_health_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_sync_flush_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_today_routes_model.dart';
+import 'package:flutter_skeleton/domain/model/technician_visit_detail_model.dart';
 import 'package:flutter_skeleton/domain/repo/technician_routes_data_source.dart';
+import 'package:get_it/get_it.dart';
 
 class TechnicianRoutesDataSourceImpl extends TechnicianRoutesDataSource with ApiCaller {
   @override
@@ -204,6 +211,84 @@ class TechnicianRoutesDataSourceImpl extends TechnicianRoutesDataSource with Api
     );
 
     return TechnicianSyncFlushResModel.fromJson(data);
+  }
+
+  @override
+  Future<TechnicianVisitDetailResModel> getVisitDetail(String visitId) async {
+    final response = await executeResponse(
+      apiCaller.get(
+        url: '${api_constants.technicianVisits}/$visitId',
+      ),
+    );
+    final raw = response?.data;
+    final headerEtag = response?.headers.value('etag');
+    final model = raw is Map
+        ? TechnicianVisitDetailResModel.fromJson(
+            Map<String, dynamic>.from(raw),
+            headerEtag: headerEtag,
+          )
+        : TechnicianVisitDetailResModel(etag: headerEtag);
+    final resolvedEtag = model.etag;
+    if (resolvedEtag != null && resolvedEtag.isNotEmpty) {
+      GetIt.I.get<StorageService>().setVisitEtag(visitId, resolvedEtag);
+    }
+    return model;
+  }
+
+  @override
+  Future<TechnicianOnMyWayResModel> sendOnMyWay({
+    required String visitId,
+    required int etaMinutes,
+    required String channel,
+    String? idempotencyKey,
+  }) async {
+    var data = await execute(
+      apiCaller.post(
+        url: '${api_constants.technicianVisits}/$visitId/on-my-way',
+        data: {
+          'etaMinutes': etaMinutes,
+          'channel': channel,
+        },
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
+    );
+
+    return TechnicianOnMyWayResModel.fromJson(data);
+  }
+
+  @override
+  Future<TechnicianPoolEquipmentResModel> getPoolEquipment(
+      String poolId) async {
+    var data = await execute(
+      apiCaller.get(
+        url: '${api_constants.technicianPools}/$poolId/equipment',
+      ),
+    );
+
+    return TechnicianPoolEquipmentResModel.fromJson(data);
+  }
+
+  @override
+  Future<TechnicianEquipmentDetailResModel> getEquipmentDetail(
+      String equipmentId) async {
+    var data = await execute(
+      apiCaller.get(
+        url: '${api_constants.technicianEquipment}/$equipmentId',
+      ),
+    );
+
+    return TechnicianEquipmentDetailResModel.fromJson(data);
+  }
+
+  @override
+  Future<TechnicianPoolHealthResModel> getPoolHealth(String poolId) async {
+    var data = await execute(
+      apiCaller.get(
+        url: '${api_constants.technicianPools}/$poolId/health',
+      ),
+    );
+
+    return TechnicianPoolHealthResModel.fromJson(data);
   }
 }
 

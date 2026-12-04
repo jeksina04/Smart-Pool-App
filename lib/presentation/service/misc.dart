@@ -35,27 +35,21 @@ class MiscService {
   Everything else is redirected to the app handler.*/
   void openBrowser(String url) async {
     final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
-    } else {
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
       throw 'Could not open the browser.';
     }
   }
 
   openMail(String to, {String subject = "", String body = ""}) async {
     final mailUri = Uri.parse("mailto:$to?subject=$subject&body=$body");
-    if (await canLaunchUrl(mailUri)) {
-      await launchUrl(mailUri);
-    } else {
+    if (!await launchUrl(mailUri, mode: LaunchMode.externalApplication)) {
       throw 'Could not open the mail client.';
     }
   }
 
   openPhoneDial(String number) async {
     final phoneUri = Uri.parse("tel:$number");
-    if (await canLaunchUrl(phoneUri)) {
-      await launchUrl(phoneUri);
-    } else {
+    if (!await launchUrl(phoneUri, mode: LaunchMode.externalApplication)) {
       throw 'Could not open the phone dial';
     }
   }

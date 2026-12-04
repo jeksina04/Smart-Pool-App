@@ -169,6 +169,84 @@ class TechnicianTodayRoutesData {
     if (permissions != null) map['permissions'] = permissions!.toJson();
     return map;
   }
+
+  static String? _nonEmpty(String? v) {
+    final trimmed = v?.trim();
+    return (trimmed != null && trimmed.isNotEmpty) ? trimmed : null;
+  }
+
+  /// Resolves visitId, poolId, and contractId across routes/stops, customers,
+  /// and visits so callers entering from Today, My Day, or Customers can link
+  /// seamlessly to GET /visits/{id} and GET /pools/{id}/equipment.
+  StopLinkIds resolveLinkIds({
+    String? visitId,
+    String? poolId,
+    String? contractId,
+    String? customerName,
+  }) {
+    String? matchedVisitId = _nonEmpty(visitId);
+    String? matchedPoolId = _nonEmpty(poolId);
+    String? matchedContractId = _nonEmpty(contractId);
+    final targetName = customerName?.trim().toLowerCase() ?? '';
+
+    for (final route in routes ?? const <RouteModel>[]) {
+      for (final stop in route.stops ?? const <RouteStopModel>[]) {
+        final matchVisit =
+            matchedVisitId != null && stop.visitId == matchedVisitId;
+        final matchContract =
+            matchedContractId != null && stop.contractId == matchedContractId;
+        final matchPool =
+            matchedPoolId != null && stop.poolId == matchedPoolId;
+        final matchName = targetName.isNotEmpty &&
+            (stop.customerName ?? '').trim().toLowerCase() == targetName;
+        if (matchVisit || matchContract || matchPool || matchName) {
+          matchedVisitId ??= _nonEmpty(stop.visitId);
+          matchedPoolId ??= _nonEmpty(stop.poolId);
+          matchedContractId ??= _nonEmpty(stop.contractId);
+        }
+      }
+    }
+
+    for (final customer in customers ?? const <CustomerModel>[]) {
+      final matchContract = matchedContractId != null &&
+          customer.contractId == matchedContractId;
+      final matchPool =
+          matchedPoolId != null && customer.pool?.id == matchedPoolId;
+      final matchName = targetName.isNotEmpty &&
+          (customer.name ?? '').trim().toLowerCase() == targetName;
+      if (matchContract || matchPool || matchName) {
+        matchedContractId ??= _nonEmpty(customer.contractId);
+        matchedPoolId ??= _nonEmpty(customer.pool?.id);
+      }
+    }
+
+    for (final visit in visits ?? const <VisitModel>[]) {
+      final matchVisit = matchedVisitId != null && visit.id == matchedVisitId;
+      final matchContract = matchedContractId != null &&
+          visit.serviceContractId == matchedContractId;
+      final matchPool =
+          matchedPoolId != null && visit.poolId == matchedPoolId;
+      if (matchVisit || matchContract || matchPool) {
+        matchedVisitId ??= _nonEmpty(visit.id);
+        matchedPoolId ??= _nonEmpty(visit.poolId);
+        matchedContractId ??= _nonEmpty(visit.serviceContractId);
+      }
+    }
+
+    return StopLinkIds(
+      visitId: matchedVisitId,
+      poolId: matchedPoolId,
+      contractId: matchedContractId,
+    );
+  }
+}
+
+class StopLinkIds {
+  final String? visitId;
+  final String? poolId;
+  final String? contractId;
+
+  const StopLinkIds({this.visitId, this.poolId, this.contractId});
 }
 
 class RouteModel {
@@ -321,13 +399,17 @@ class RouteStopModel {
     }
     final workOrderRaw = json['workOrder'] ?? json['work_order'];
     final jobTypeRaw = json['jobType'] ?? json['job_type'];
+    final poolRaw = json['pool'];
+    final nestedPoolId = poolRaw is Map
+        ? (poolRaw['id'] ?? poolRaw['poolId'] ?? poolRaw['pool_id'])
+        : null;
 
     return RouteStopModel(
       id: json['id']?.toString(),
       sequence: _parseInt(json['sequence']),
       visitId: (json['visitId'] ?? json['visit_id'])?.toString(),
       contractId: (json['contractId'] ?? json['contract_id'])?.toString(),
-      poolId: (json['poolId'] ?? json['pool_id'])?.toString(),
+      poolId: (json['poolId'] ?? json['pool_id'] ?? nestedPoolId)?.toString(),
       estimatedArrival:
           (json['estimatedArrival'] ?? json['estimated_arrival'])?.toString(),
       estimatedDurationMinutes: _parseInt(
@@ -482,11 +564,15 @@ class VisitModel {
         return VisitModel();
       }
     }
+    final poolRaw = json['pool'];
+    final nestedPoolId = poolRaw is Map
+        ? (poolRaw['id'] ?? poolRaw['poolId'] ?? poolRaw['pool_id'])
+        : null;
     return VisitModel(
       id: json['id']?.toString(),
       serviceContractId:
           (json['serviceContractId'] ?? json['service_contract_id'])?.toString(),
-      poolId: (json['poolId'] ?? json['pool_id'])?.toString(),
+      poolId: (json['poolId'] ?? json['pool_id'] ?? nestedPoolId)?.toString(),
       technicianMembershipId:
           (json['technicianMembershipId'] ?? json['technician_membership_id'])
               ?.toString(),

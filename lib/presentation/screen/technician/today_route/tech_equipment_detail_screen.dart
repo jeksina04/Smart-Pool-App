@@ -1,14 +1,28 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:get_it/get_it.dart';
+
+import 'package:flutter_skeleton/domain/interactor/technician_equipment_detail_interactor.dart';
+import 'package:flutter_skeleton/domain/model/technician_equipment_detail_model.dart';
+import 'package:flutter_skeleton/domain/model/technician_pool_equipment_model.dart';
+import 'package:flutter_skeleton/domain/repo/technician_routes_repo.dart';
+import 'package:flutter_skeleton/presentation/custom/full_screen_loader.dart';
+import 'package:flutter_skeleton/presentation/screen/technician/dashboard/data_source/technician_routes_data_source_impl.dart';
+import 'package:flutter_skeleton/presentation/service/navigation.dart';
 import 'package:flutter_skeleton/util/app_assets.dart';
 import 'package:flutter_skeleton/util/app_colors.dart';
 import 'package:flutter_skeleton/util/app_typography.dart';
+import 'widgets/equipment_formatters.dart';
 
-/// Screen: "T · Stop detail — Equipment detail (e.g. Salt cell, Pump, Filter)"
-/// Displays make/model, serial, fitted, warranty, condition, history events,
-/// recommendation alert banner, and Photo / Work order action buttons.
-class TechEquipmentDetailScreen extends StatelessWidget {
+/// Screen: "T30 · Stop detail — Equipment detail (e.g. Salt cell, Pump, Filter)"
+/// Loads live details via GET /api/mob/technician/equipment/{id} when equipmentId
+/// is provided, falling back to constructor props when opened in preview mode.
+class TechEquipmentDetailScreen extends StatefulWidget {
+  final String? equipmentId;
+  final List<EquipmentTypeOptionModel>? equipmentTypes;
   final String title;
   final String makeModel;
   final String serial;
@@ -22,6 +36,8 @@ class TechEquipmentDetailScreen extends StatelessWidget {
 
   const TechEquipmentDetailScreen({
     super.key,
+    this.equipmentId,
+    this.equipmentTypes,
     this.title = 'Salt cell',
     this.makeModel = 'Hayward T-Cell-15',
     this.serial = 'TC15-88213',
@@ -55,7 +71,278 @@ class TechEquipmentDetailScreen extends StatelessWidget {
   });
 
   @override
+  State<TechEquipmentDetailScreen> createState() =>
+      _TechEquipmentDetailScreenState();
+}
+
+class _TechEquipmentDetailScreenState extends State<TechEquipmentDetailScreen> {
+  TechnicianEquipmentDetailData? _detailData;
+  bool _isLoading = false;
+  String? _errorMessage;
+
+  bool get _hasEquipmentId =>
+      widget.equipmentId != null && widget.equipmentId!.trim().isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_hasEquipmentId) {
+      _fetchEquipmentDetail();
+    }
+  }
+
+  Future<void> _fetchEquipmentDetail() async {
+    final id = widget.equipmentId?.trim();
+    if (id == null || id.isEmpty) return;
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final res = GetIt.I.isRegistered<GetTechnicianEquipmentDetail>()
+          ? await GetIt.I.get<GetTechnicianEquipmentDetail>()(id)
+          : await TechnicianRoutesRepo(TechnicianRoutesDataSourceImpl())
+              .getEquipmentDetail(id);
+      if (!mounted) return;
+      setState(() {
+        _detailData = res.data;
+        _isLoading = false;
+      });
+    } catch (e) {
+      debugPrint('TechEquipmentDetailScreen fetch error: $e');
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e is HttpException
+            ? e.message
+            : 'Unable to load equipment details.';
+      });
+    }
+  }
+
+  PoolEquipmentItemModel? get _apiEquipment => _detailData?.equipment;
+
+  String get _resolvedTitle {
+    final apiType = _apiEquipment?.type?.trim();
+    if (apiType != null && apiType.isNotEmpty) {
+      return EquipmentFormatters.resolveTypeLabel(
+        apiType,
+        widget.equipmentTypes,
+        fallback: widget.title,
+      );
+    }
+    return widget.title;
+  }
+
+  String get _resolvedMakeModel {
+    final eq = _apiEquipment;
+    if (eq != null) {
+      final joined = [eq.brand, eq.model]
+          .whereType<String>()
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty)
+          .join(' ');
+      if (joined.isNotEmpty) return joined;
+      return '—';
+    }
+    return widget.makeModel.trim().isNotEmpty ? widget.makeModel : '—';
+  }
+
+  String get _resolvedSerial {
+    if (_detailData != null) {
+      final s = _apiEquipment?.serialNumber?.trim();
+      return (s != null && s.isNotEmpty) ? s : '—';
+    }
+    return widget.serial.trim().isNotEmpty ? widget.serial : '—';
+  }
+
+  String get _resolvedFittedDate {
+    if (_detailData != null) {
+      return EquipmentFormatters.formatFittedDate(_apiEquipment?.installedDate);
+    }
+    return widget.fittedDate.trim().isNotEmpty ? widget.fittedDate : '—';
+  }
+
+  String get _resolvedWarranty {
+    if (_detailData != null) {
+      return EquipmentFormatters.formatWarrantyUntil(
+        _apiEquipment?.warrantyExpiryDate,
+        _apiEquipment?.warrantyStatus,
+      );
+    }
+    return widget.warranty.trim().isNotEmpty ? widget.warranty : '—';
+  }
+
+  bool get _isWarrantyExpired {
+    if (_detailData != null) {
+      return EquipmentFormatters.isWarrantyExpired(
+        _apiEquipment?.warrantyStatus,
+      );
+    }
+    return widget.warranty.toLowerCase().contains('expired');
+  }
+
+  EquipmentConditionStyle get _resolvedConditionStyle {
+    if (_detailData != null) {
+      return EquipmentFormatters.resolveCondition(_apiEquipment?.condition);
+    }
+    final label = widget.condition.trim();
+    if (label.isEmpty) return const EquipmentConditionStyle();
+    return EquipmentConditionStyle(
+      label: label,
+      bgColor: widget.conditionBgColor,
+      textColor: widget.conditionTextColor,
+    );
+  }
+
+  String? get _resolvedAdviceNotice {
+    if (_detailData != null) {
+      final raw = _apiEquipment?.notes?.trim();
+      return (raw != null && raw.isNotEmpty) ? raw : null;
+    }
+    final raw = widget.adviceNotice?.trim();
+    return (raw != null && raw.isNotEmpty) ? raw : null;
+  }
+
+  String? get _dataPlatePhotoUrl {
+    final raw = _detailData?.dataPlatePhotoUrl?.trim();
+    return (raw != null && raw.isNotEmpty) ? raw : null;
+  }
+
+  List<EquipmentHistoryItem> get _resolvedHistory {
+    if (_detailData != null) {
+      final events = _detailData!.history ?? const <EquipmentHistoryEventModel>[];
+      return events.map(_mapHistoryEvent).toList();
+    }
+    return widget.history;
+  }
+
+  EquipmentHistoryItem _mapHistoryEvent(EquipmentHistoryEventModel event) {
+    final rawType = (event.type ?? '').trim().toLowerCase();
+    EquipmentHistoryIconType iconType;
+    String eventTitle;
+    if (rawType == 'fitted' || rawType == 'installed') {
+      iconType = EquipmentHistoryIconType.plus;
+      eventTitle = rawType == 'installed' ? 'Installed' : 'Fitted';
+    } else if (rawType == 'cleaned' ||
+        rawType == 'clean' ||
+        rawType == 'serviced' ||
+        rawType == 'repaired') {
+      iconType = EquipmentHistoryIconType.wrench;
+      eventTitle = EquipmentFormatters.formatTypeKey(rawType, fallback: 'Cleaned');
+    } else {
+      iconType = EquipmentHistoryIconType.check;
+      eventTitle = rawType == 'output_checked'
+          ? 'Output checked'
+          : EquipmentFormatters.formatTypeKey(rawType, fallback: 'Checked');
+    }
+
+    final datePart = EquipmentFormatters.formatHistoryDate(event.at);
+    final rawReading = event.reading?.trim() ?? '';
+    final readingPart = rawReading.isEmpty
+        ? ''
+        : (rawReading.toLowerCase().startsWith('reading')
+            ? rawReading
+            : 'reading $rawReading');
+    final notePart = event.note?.trim() ?? '';
+
+    final subtitle = [datePart, readingPart, notePart]
+        .where((part) => part.isNotEmpty)
+        .join(' · ');
+
+    return EquipmentHistoryItem(
+      iconType: iconType,
+      title: eventTitle,
+      subtitle: subtitle.isNotEmpty ? subtitle : '—',
+      author: event.by?.trim() ?? '',
+      photoUrl: (event.photoUrl?.trim().isNotEmpty == true)
+          ? event.photoUrl!.trim()
+          : null,
+    );
+  }
+
+  void _showPhotoPreview(String photoUrl, {required String caption}) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.black,
+        insetPadding: EdgeInsets.all(16.w),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.r)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      caption,
+                      style: TextStyle(
+                        fontFamily: AppTypography.poppinsFont,
+                        fontSize: 14.sp,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.white,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, color: Colors.white),
+                    onPressed: () => Navigator.of(ctx).pop(),
+                  ),
+                ],
+              ),
+            ),
+            ClipRRect(
+              borderRadius:
+                  BorderRadius.vertical(bottom: Radius.circular(16.r)),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: 420.h),
+                child: InteractiveViewer(
+                  child: Image.network(
+                    photoUrl,
+                    fit: BoxFit.contain,
+                    loadingBuilder: (context, child, progress) {
+                      if (progress == null) return child;
+                      return SizedBox(
+                        height: 220.h,
+                        child: const Center(
+                          child: CircularProgressIndicator(color: Colors.white),
+                        ),
+                      );
+                    },
+                    errorBuilder: (context, _, __) => SizedBox(
+                      height: 180.h,
+                      child: const Center(
+                        child: Text(
+                          'Could not load photo.',
+                          style: TextStyle(color: Colors.white70),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (_isLoading && _detailData == null) {
+      return const FullScreenLoader();
+    }
+
+    final advice = _resolvedAdviceNotice;
+    final dataPlateUrl = _dataPlatePhotoUrl;
+    final historyItems = _resolvedHistory;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF7FAFC),
       body: SafeArea(
@@ -65,47 +352,99 @@ class TechEquipmentDetailScreen extends StatelessWidget {
             _buildHeaderBar(context),
 
             Expanded(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 12.h),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Equipment Info Card (Make/model, Serial, Fitted, Warranty, Condition)
-                    _buildEquipmentInfoCard(),
-                    24.verticalSpace,
+              child: RefreshIndicator(
+                onRefresh: _hasEquipmentId
+                    ? _fetchEquipmentDetail
+                    : () async {},
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                  padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 12.h),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_errorMessage != null && _detailData == null)
+                        _buildErrorBanner(_errorMessage!),
 
-                    // "History" Section Title
-                    Text(
-                      'History',
-                      style: TextStyle(
-                        fontFamily: AppTypography.poppinsFont,
-                        fontSize: 18.sp,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.darkNavy,
-                      ),
-                    ),
-                    12.verticalSpace,
+                      // Equipment Info Card (Make/model, Serial, Fitted, Warranty, Condition)
+                      _buildEquipmentInfoCard(),
 
-                    // History Card
-                    _buildHistoryCard(),
-                    16.verticalSpace,
+                      // Data plate photo card when present
+                      if (dataPlateUrl != null) ...[
+                        20.verticalSpace,
+                        _buildSectionHeading('Data plate photo'),
+                        12.verticalSpace,
+                        _buildDataPlatePhotoCard(dataPlateUrl),
+                      ],
+                      24.verticalSpace,
 
-                    // Advice Notice Banner
-                    if (adviceNotice != null) ...[
-                      _buildAdviceBanner(),
+                      // "History" Section Title
+                      _buildSectionHeading('History'),
+                      12.verticalSpace,
+
+                      // History Card
+                      _buildHistoryCard(historyItems),
+                      16.verticalSpace,
+
+                      // Advice Notice Banner
+                      if (advice != null) ...[
+                        _buildAdviceBanner(advice),
+                        24.verticalSpace,
+                      ],
+
+                      // Action Buttons: [Photo] [Work order]
+                      _buildActionButtonsRow(),
                       24.verticalSpace,
                     ],
-
-                    // Action Buttons: [Photo] [Work order]
-                    _buildActionButtonsRow(),
-                    24.verticalSpace,
-                  ],
+                  ),
                 ),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildSectionHeading(String text) {
+    return Text(
+      text,
+      style: TextStyle(
+        fontFamily: AppTypography.poppinsFont,
+        fontSize: 18.sp,
+        fontWeight: FontWeight.w700,
+        color: AppColors.darkNavy,
+      ),
+    );
+  }
+
+  Widget _buildErrorBanner(String message) {
+    return Container(
+      width: double.infinity,
+      margin: EdgeInsets.only(bottom: 12.h),
+      padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFDF0F0),
+        borderRadius: BorderRadius.circular(14.r),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                fontFamily: AppTypography.poppinsFont,
+                fontSize: 12.sp,
+                color: const Color(0xFF901815),
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: _fetchEquipmentDetail,
+            child: const Text('Retry'),
+          ),
+        ],
       ),
     );
   }
@@ -145,13 +484,19 @@ class TechEquipmentDetailScreen extends StatelessWidget {
               ),
             ),
           ),
-          Text(
-            title,
-            style: TextStyle(
-              fontFamily: AppTypography.poppinsFont,
-              fontSize: 17.5.sp,
-              fontWeight: FontWeight.w700,
-              color: AppColors.darkNavy,
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 48.w),
+            child: Text(
+              _resolvedTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: AppTypography.poppinsFont,
+                fontSize: 17.5.sp,
+                fontWeight: FontWeight.w700,
+                color: AppColors.darkNavy,
+              ),
             ),
           ),
         ],
@@ -160,6 +505,8 @@ class TechEquipmentDetailScreen extends StatelessWidget {
   }
 
   Widget _buildEquipmentInfoCard() {
+    final conditionStyle = _resolvedConditionStyle;
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 18.h),
@@ -176,13 +523,17 @@ class TechEquipmentDetailScreen extends StatelessWidget {
       ),
       child: Column(
         children: [
-          _buildInfoRow('Make / model', makeModel),
+          _buildInfoRow('Make / model', _resolvedMakeModel),
           12.verticalSpace,
-          _buildInfoRow('Serial', serial),
+          _buildInfoRow('Serial', _resolvedSerial),
           12.verticalSpace,
-          _buildInfoRow('Fitted', fittedDate),
+          _buildInfoRow('Fitted', _resolvedFittedDate),
           12.verticalSpace,
-          _buildInfoRow('Warranty', warranty),
+          _buildInfoRow(
+            'Warranty',
+            _resolvedWarranty,
+            valueColor: _isWarrantyExpired ? const Color(0xFFC5221F) : null,
+          ),
           12.verticalSpace,
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -196,22 +547,35 @@ class TechEquipmentDetailScreen extends StatelessWidget {
                   fontWeight: FontWeight.w400,
                 ),
               ),
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 4.h),
-                decoration: BoxDecoration(
-                  color: conditionBgColor,
-                  borderRadius: BorderRadius.circular(12.r),
-                ),
-                child: Text(
-                  condition,
+              if (conditionStyle.label != null &&
+                  conditionStyle.label!.isNotEmpty)
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 4.h),
+                  decoration: BoxDecoration(
+                    color: conditionStyle.bgColor ?? const Color(0xFFE2F6EC),
+                    borderRadius: BorderRadius.circular(12.r),
+                  ),
+                  child: Text(
+                    conditionStyle.label!,
+                    style: TextStyle(
+                      fontFamily: AppTypography.poppinsFont,
+                      fontSize: 12.sp,
+                      fontWeight: FontWeight.w700,
+                      color:
+                          conditionStyle.textColor ?? const Color(0xFF0F7645),
+                    ),
+                  ),
+                )
+              else
+                Text(
+                  '—',
                   style: TextStyle(
                     fontFamily: AppTypography.poppinsFont,
-                    fontSize: 12.sp,
-                    fontWeight: FontWeight.w700,
-                    color: conditionTextColor,
+                    fontSize: 14.5.sp,
+                    color: const Color(0xFF7D8A99),
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-              ),
             ],
           ),
         ],
@@ -219,7 +583,7 @@ class TechEquipmentDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildInfoRow(String label, String value) {
+  Widget _buildInfoRow(String label, String value, {Color? valueColor}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -232,20 +596,108 @@ class TechEquipmentDetailScreen extends StatelessWidget {
             fontWeight: FontWeight.w400,
           ),
         ),
-        Text(
-          value,
-          style: TextStyle(
-            fontFamily: AppTypography.poppinsFont,
-            fontSize: 14.5.sp,
-            color: AppColors.darkNavy,
-            fontWeight: FontWeight.w700,
+        12.horizontalSpace,
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontFamily: AppTypography.poppinsFont,
+              fontSize: 14.5.sp,
+              color: valueColor ?? AppColors.darkNavy,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildHistoryCard() {
+  Widget _buildDataPlatePhotoCard(String photoUrl) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(16.r),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x08102A50),
+            blurRadius: 10,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () =>
+              _showPhotoPreview(photoUrl, caption: '$_resolvedTitle data plate'),
+          borderRadius: BorderRadius.circular(16.r),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16.r),
+            child: Image.network(
+              photoUrl,
+              height: 160.h,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              errorBuilder: (context, _, __) => Padding(
+                padding: EdgeInsets.all(16.w),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.broken_image_outlined,
+                      size: 20.w,
+                      color: const Color(0xFF7D8A99),
+                    ),
+                    10.horizontalSpace,
+                    Expanded(
+                      child: Text(
+                        'Unable to load data plate photo',
+                        style: TextStyle(
+                          fontFamily: AppTypography.poppinsFont,
+                          fontSize: 13.sp,
+                          color: const Color(0xFF7D8A99),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHistoryCard(List<EquipmentHistoryItem> items) {
+    if (items.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 20.h),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(16.r),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x08102A50),
+              blurRadius: 10,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Text(
+          'No history events recorded yet.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontFamily: AppTypography.poppinsFont,
+            fontSize: 13.5.sp,
+            color: const Color(0xFF7D8A99),
+          ),
+        ),
+      );
+    }
+
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -260,9 +712,9 @@ class TechEquipmentDetailScreen extends StatelessWidget {
         ],
       ),
       child: Column(
-        children: List.generate(history.length, (index) {
-          final item = history[index];
-          final isLast = index == history.length - 1;
+        children: List.generate(items.length, (index) {
+          final item = items[index];
+          final isLast = index == items.length - 1;
           return Column(
             children: [
               _buildHistoryItemRow(item),
@@ -341,6 +793,7 @@ class TechEquipmentDetailScreen extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           iconWidget,
           14.horizontalSpace,
@@ -367,25 +820,68 @@ class TechEquipmentDetailScreen extends StatelessWidget {
                     fontWeight: FontWeight.w400,
                   ),
                 ),
+                if (item.photoUrl != null && item.photoUrl!.isNotEmpty) ...[
+                  8.verticalSpace,
+                  InkWell(
+                    onTap: () => _showPhotoPreview(
+                      item.photoUrl!,
+                      caption: '${item.title} photo',
+                    ),
+                    borderRadius: BorderRadius.circular(8.r),
+                    child: Container(
+                      padding:
+                          EdgeInsets.symmetric(horizontal: 10.w, vertical: 5.h),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEDF4FE),
+                        borderRadius: BorderRadius.circular(8.r),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.photo_outlined,
+                            size: 14.w,
+                            color: AppColors.primaryBlue,
+                          ),
+                          5.horizontalSpace,
+                          Text(
+                            'View photo',
+                            style: TextStyle(
+                              fontFamily: AppTypography.poppinsFont,
+                              fontSize: 11.5.sp,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primaryBlue,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
-          8.horizontalSpace,
-          Text(
-            item.author,
-            style: TextStyle(
-              fontFamily: AppTypography.poppinsFont,
-              fontSize: 12.5.sp,
-              color: const Color(0xFF7D8A99),
-              fontWeight: FontWeight.w400,
+          if (item.author.isNotEmpty) ...[
+            8.horizontalSpace,
+            Padding(
+              padding: EdgeInsets.only(top: 2.h),
+              child: Text(
+                item.author,
+                style: TextStyle(
+                  fontFamily: AppTypography.poppinsFont,
+                  fontSize: 12.5.sp,
+                  color: const Color(0xFF7D8A99),
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildAdviceBanner() {
+  Widget _buildAdviceBanner(String notice) {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(14.w),
@@ -412,7 +908,7 @@ class TechEquipmentDetailScreen extends StatelessWidget {
           8.horizontalSpace,
           Expanded(
             child: Text(
-              adviceNotice!,
+              notice,
               style: TextStyle(
                 fontFamily: AppTypography.poppinsFont,
                 fontSize: 12.5.sp,
@@ -448,7 +944,19 @@ class TechEquipmentDetailScreen extends StatelessWidget {
             child: Material(
               color: Colors.transparent,
               child: InkWell(
-                onTap: () {},
+                onTap: () {
+                  final url = _dataPlatePhotoUrl;
+                  if (url != null) {
+                    _showPhotoPreview(url, caption: '$_resolvedTitle data plate');
+                  } else {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('No data plate photo uploaded yet.'),
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
+                  }
+                },
                 borderRadius: BorderRadius.circular(25.r),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -494,7 +1002,9 @@ class TechEquipmentDetailScreen extends StatelessWidget {
             child: Material(
               color: Colors.transparent,
               child: InkWell(
-                onTap: () {},
+                onTap: () {
+                  Navigator.of(context).pushNamed(Routes.newWorkOrder);
+                },
                 borderRadius: BorderRadius.circular(25.r),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -540,11 +1050,13 @@ class EquipmentHistoryItem {
   final String title;
   final String subtitle;
   final String author;
+  final String? photoUrl;
 
   const EquipmentHistoryItem({
     required this.iconType,
     required this.title,
     required this.subtitle,
     required this.author,
+    this.photoUrl,
   });
 }
