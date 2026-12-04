@@ -1,24 +1,42 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:get_it/get_it.dart';
+import 'package:intl/intl.dart';
+
+import 'package:flutter_skeleton/data/storage/storage.dart';
+import 'package:flutter_skeleton/domain/interactor/interactor.dart';
+import 'package:flutter_skeleton/domain/model/technician_optimize_route_model.dart';
 import 'package:flutter_skeleton/util/app_assets.dart';
 import 'package:flutter_skeleton/util/app_colors.dart';
 import 'package:flutter_skeleton/util/app_typography.dart';
 
 /// Modal bottom sheet: "Optimise today's route"
-class OptimiseRouteBottomSheet extends StatelessWidget {
-  final VoidCallback? onApply;
+/// Fetches recommendation via POST /api/mob/technician/routes/{id}/optimize
+class OptimiseRouteBottomSheet extends StatefulWidget {
+  final String? routeId;
+  final void Function(
+    TechnicianOptimizeRouteData data,
+    TechnicianUpdateRouteOrderData? orderData,
+  )? onApply;
   final VoidCallback? onKeepCurrent;
 
   const OptimiseRouteBottomSheet({
     super.key,
+    this.routeId,
     this.onApply,
     this.onKeepCurrent,
   });
 
   static Future<void> show(
     BuildContext context, {
-    VoidCallback? onApply,
+    String? routeId,
+    void Function(
+      TechnicianOptimizeRouteData data,
+      TechnicianUpdateRouteOrderData? orderData,
+    )? onApply,
     VoidCallback? onKeepCurrent,
   }) {
     return showModalBottomSheet(
@@ -26,10 +44,203 @@ class OptimiseRouteBottomSheet extends StatelessWidget {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => OptimiseRouteBottomSheet(
+        routeId: routeId,
         onApply: onApply,
         onKeepCurrent: onKeepCurrent,
       ),
     );
+  }
+
+  @override
+  State<OptimiseRouteBottomSheet> createState() =>
+      _OptimiseRouteBottomSheetState();
+}
+
+class _OptimiseRouteBottomSheetState extends State<OptimiseRouteBottomSheet> {
+  bool _isLoading = true;
+  bool _isApplying = false;
+  String? _errorMessage;
+  String? _applyErrorMessage;
+  TechnicianOptimizeRouteData? _optimizeData;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchOptimization();
+  }
+
+  String? _resolveRouteId() {
+    if (widget.routeId != null && widget.routeId!.isNotEmpty) {
+      return widget.routeId;
+    }
+    try {
+      final routes = GetIt.I.get<StorageService>().todayRoutes?.data?.routes;
+      if (routes != null && routes.isNotEmpty) {
+        final todayRoute = routes.firstWhere(
+          (r) => r.isToday == true,
+          orElse: () => routes.first,
+        );
+        return todayRoute.id;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<void> _fetchOptimization() async {
+    final routeId = _resolveRouteId();
+    if (routeId == null || routeId.isEmpty) {
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Route ID not available. Pull to refresh your route.';
+      });
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+      _applyErrorMessage = null;
+    });
+
+    try {
+      final res =
+          await GetIt.I.get<Interactor>().optimizeTechnicianRoute(routeId);
+      if (!mounted) return;
+      if (res.data != null) {
+        setState(() {
+          _optimizeData = res.data;
+          _isLoading = false;
+        });
+      } else {
+        setState(() {
+          _isLoading = false;
+          _errorMessage =
+              res.message ?? 'Unable to calculate route optimisation.';
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      final msg = e is HttpException
+          ? e.message
+          : 'Failed to optimise route. Please try again.';
+      setState(() {
+        _isLoading = false;
+        _errorMessage = msg;
+      });
+    }
+  }
+
+  Future<void> _applyNewOrder() async {
+    final data = _optimizeData;
+    if (data == null || _isApplying) return;
+
+    final routeId = _resolveRouteId() ?? data.routeId;
+    if (routeId == null || routeId.isEmpty) {
+      setState(() {
+        _applyErrorMessage = 'Route ID missing.';
+      });
+      return;
+    }
+
+    final stopIds = (data.proposedStopIds != null &&
+            data.proposedStopIds!.isNotEmpty)
+        ? data.proposedStopIds!
+        : (data.order
+                ?.map((e) => e.stopId)
+                .whereType<String>()
+                .where((id) => id.isNotEmpty)
+                .toList() ??
+            []);
+
+    if (stopIds.isEmpty) {
+      Navigator.of(context).pop();
+      widget.onApply?.call(data, null);
+      return;
+    }
+
+    setState(() {
+      _isApplying = true;
+      _applyErrorMessage = null;
+    });
+
+    try {
+      final res = await GetIt.I
+          .get<Interactor>()
+          .updateTechnicianRouteOrder(routeId, stopIds);
+      if (!mounted) return;
+
+      Navigator.of(context).pop();
+      widget.onApply?.call(data, res.data);
+    } catch (e) {
+      if (!mounted) return;
+      final msg = e is HttpException
+          ? e.message
+          : 'Failed to update route order. Please try again.';
+      setState(() {
+        _isApplying = false;
+        _applyErrorMessage = msg;
+      });
+    }
+  }
+
+  String _formatMiles(num? miles) {
+    if (miles == null) return '0';
+    final rounded = (miles * 10).round() / 10.0;
+    if (rounded == rounded.roundToDouble()) {
+      return rounded.toInt().toString();
+    }
+    return rounded.toStringAsFixed(1);
+  }
+
+  String _formatEndsAt(String? endsAtLabel, String? endsAt) {
+    if (endsAtLabel != null && endsAtLabel.isNotEmpty) {
+      return endsAtLabel;
+    }
+    if (endsAt != null && endsAt.isNotEmpty) {
+      try {
+        final dt = DateTime.parse(endsAt).toLocal();
+        return DateFormat('h:mm a').format(dt).toLowerCase();
+      } catch (_) {}
+    }
+    return '—';
+  }
+
+  String _countWord(int count, {bool capitalize = false}) {
+    const words = [
+      'none',
+      'one',
+      'two',
+      'three',
+      'four',
+      'five',
+      'six',
+      'seven',
+      'eight',
+      'nine',
+      'ten',
+      'eleven',
+      'twelve',
+    ];
+    final word = (count >= 0 && count < words.length)
+        ? words[count]
+        : count.toString();
+    if (!capitalize || word.isEmpty) return word;
+    return '${word[0].toUpperCase()}${word.substring(1)}';
+  }
+
+  String _buildSubtitle(TechnicianOptimizeRouteData data) {
+    final total = data.stopsTotal ?? 0;
+    final done = data.stopsDone ?? 0;
+    final totalStr =
+        '${_countWord(total, capitalize: true)} ${total == 1 ? 'stop' : 'stops'}';
+    final doneStr = done == 0
+        ? 'none already done'
+        : '${_countWord(done)} already done';
+
+    if (data.changed == false) {
+      return '$totalStr, $doneStr. The current order is already best.';
+    }
+    return '$totalStr, $doneStr. Here is what we would change.';
   }
 
   @override
@@ -39,7 +250,7 @@ class OptimiseRouteBottomSheet extends StatelessWidget {
         maxHeight: MediaQuery.of(context).size.height * 0.9,
       ),
       decoration: BoxDecoration(
-        color: AppColors.white,
+        color: const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
       ),
       child: SafeArea(
@@ -86,9 +297,20 @@ class OptimiseRouteBottomSheet extends StatelessWidget {
                     child: Container(
                       width: 32.w,
                       height: 32.w,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFF3F6FA),
+                      decoration: BoxDecoration(
+                        color: AppColors.white,
                         shape: BoxShape.circle,
+                        border: Border.all(
+                          color: const Color(0xFFEDF2F7),
+                          width: 1,
+                        ),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x06102A50),
+                            blurRadius: 6,
+                            offset: Offset(0, 2),
+                          ),
+                        ],
                       ),
                       child: Center(
                         child: Icon(
@@ -103,93 +325,194 @@ class OptimiseRouteBottomSheet extends StatelessWidget {
               ),
               6.verticalSpace,
 
-              // Subtitle
-              Text(
-                'Six stops, one already done. Here is what we would change.',
-                style: TextStyle(
-                  fontFamily: AppTypography.poppinsFont,
-                  fontSize: 13.sp,
-                  fontWeight: FontWeight.w400,
-                  color: AppColors.textGrey,
-                  height: 1.4,
-                ),
-              ),
-              18.verticalSpace,
-
-              // Comparison cards: Now (70.9 mi) vs Optimised (58.4 mi)
-              _buildComparisonCardsRow(),
-              12.verticalSpace,
-
-              // Pill badge: "✓ 12.5 mi · 55 min saved"
-              Center(
-                child: Container(
-                  padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 5.h),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE2F6EC),
-                    borderRadius: BorderRadius.circular(16.r),
+              if (_isLoading) ...[
+                Padding(
+                  padding: EdgeInsets.symmetric(vertical: 48.h),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const CircularProgressIndicator(
+                          color: AppColors.primaryBlue,
+                        ),
+                        14.verticalSpace,
+                        Text(
+                          'Calculating optimal route...',
+                          style: TextStyle(
+                            fontFamily: AppTypography.poppinsFont,
+                            fontSize: 13.sp,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textGrey,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                ),
+              ] else if (_errorMessage != null || _optimizeData == null) ...[
+                Padding(
+                  padding: EdgeInsets.symmetric(vertical: 28.h),
+                  child: Column(
                     children: [
                       Icon(
-                        Icons.check_rounded,
-                        size: 14.w,
-                        color: const Color(0xFF0F7645),
+                        Icons.error_outline_rounded,
+                        size: 38.w,
+                        color: const Color(0xFFC5221F),
                       ),
-                      6.horizontalSpace,
+                      10.verticalSpace,
                       Text(
-                        '12.5 mi · 55 min saved',
+                        _errorMessage ?? 'Unable to load route optimisation.',
+                        textAlign: TextAlign.center,
                         style: TextStyle(
                           fontFamily: AppTypography.poppinsFont,
-                          fontSize: 12.sp,
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF0F7645),
+                          fontSize: 13.5.sp,
+                          color: AppColors.textGrey,
+                          height: 1.4,
+                        ),
+                      ),
+                      18.verticalSpace,
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48.h,
+                        child: ElevatedButton(
+                          onPressed: _fetchOptimization,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primaryBlue,
+                            foregroundColor: AppColors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(24.r),
+                            ),
+                          ),
+                          child: Text(
+                            'Try again',
+                            style: TextStyle(
+                              fontFamily: AppTypography.poppinsFont,
+                              fontSize: 14.5.sp,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.white,
+                            ),
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
+              ] else ...[
+                _buildLoadedContent(_optimizeData!),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLoadedContent(TechnicianOptimizeRouteData data) {
+    final savedMiles = data.saved?.miles ?? 0;
+    final savedMinutes = data.saved?.minutes ?? 0;
+    final reasons = data.reasons ?? [];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Subtitle
+        Text(
+          _buildSubtitle(data),
+          style: TextStyle(
+            fontFamily: AppTypography.poppinsFont,
+            fontSize: 13.sp,
+            fontWeight: FontWeight.w400,
+            color: AppColors.textGrey,
+            height: 1.4,
+          ),
+        ),
+        18.verticalSpace,
+
+        // Comparison cards: Now vs Optimised
+        _buildComparisonCardsRow(data),
+        12.verticalSpace,
+
+        // Green saved pill chip: "✓ X mi · Y min saved"
+        _buildSavedChip(savedMiles, savedMinutes),
+        20.verticalSpace,
+
+        // Section: Why this order (hidden when empty)
+        if (reasons.isNotEmpty) ...[
+          Text(
+            'Why this order',
+            style: TextStyle(
+              fontFamily: AppTypography.poppinsFont,
+              fontSize: 17.sp,
+              fontWeight: FontWeight.w800,
+              color: AppColors.darkNavy,
+            ),
+          ),
+          12.verticalSpace,
+          _buildReasonsCard(reasons),
+          16.verticalSpace,
+        ],
+
+        // Amber Recommendation Banner (note)
+        _buildRecommendationBanner(data.note),
+        20.verticalSpace,
+
+        if (_applyErrorMessage != null) ...[
+          Padding(
+            padding: EdgeInsets.only(bottom: 12.h),
+            child: Text(
+              _applyErrorMessage!,
+              style: TextStyle(
+                fontFamily: AppTypography.poppinsFont,
+                fontSize: 12.5.sp,
+                fontWeight: FontWeight.w500,
+                color: const Color(0xFFC5221F),
               ),
-              20.verticalSpace,
+            ),
+          ),
+        ],
 
-              // Section: Why this order
-              Text(
-                'Why this order',
-                style: TextStyle(
-                  fontFamily: AppTypography.poppinsFont,
-                  fontSize: 17.sp,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.darkNavy,
-                ),
+        // "Apply new order" Primary Blue Button
+        SizedBox(
+          width: double.infinity,
+          height: 52.h,
+          child: ElevatedButton(
+            onPressed: _isApplying ? null : _applyNewOrder,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryBlue,
+              disabledBackgroundColor: AppColors.primaryBlue.withOpacity(0.7),
+              foregroundColor: AppColors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(26.r),
               ),
-              12.verticalSpace,
-
-              // Why this order list card
-              _buildReasonsCard(),
-              16.verticalSpace,
-
-              // Amber Recommendation Banner
-              _buildRecommendationBanner(),
-              20.verticalSpace,
-
-              // "Apply new order" Primary Blue Button
-              SizedBox(
-                width: double.infinity,
-                height: 52.h,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    onApply?.call();
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryBlue,
-                    foregroundColor: AppColors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(26.r),
-                    ),
-                  ),
-                  child: Text(
+            ),
+            child: _isApplying
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 18.w,
+                        height: 18.w,
+                        child: const CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.white,
+                        ),
+                      ),
+                      10.horizontalSpace,
+                      Text(
+                        'Applying...',
+                        style: TextStyle(
+                          fontFamily: AppTypography.poppinsFont,
+                          fontSize: 15.5.sp,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.white,
+                        ),
+                      ),
+                    ],
+                  )
+                : Text(
                     'Apply new order',
                     style: TextStyle(
                       fontFamily: AppTypography.poppinsFont,
@@ -198,44 +521,99 @@ class OptimiseRouteBottomSheet extends StatelessWidget {
                       color: AppColors.white,
                     ),
                   ),
-                ),
-              ),
-              12.verticalSpace,
+          ),
+        ),
+        12.verticalSpace,
 
-              // "Keep current order" Outline/Secondary Pill Button
-              SizedBox(
-                width: double.infinity,
-                height: 52.h,
-                child: OutlinedButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    onKeepCurrent?.call();
-                  },
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFFE2E8F0), width: 1.2),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(26.r),
-                    ),
-                  ),
-                  child: Text(
-                    'Keep current order',
-                    style: TextStyle(
-                      fontFamily: AppTypography.poppinsFont,
-                      fontSize: 15.5.sp,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.darkNavy,
-                    ),
-                  ),
-                ),
+        // "Keep current order" White Pill Button
+        Container(
+          width: double.infinity,
+          height: 52.h,
+          decoration: BoxDecoration(
+            color: AppColors.white,
+            borderRadius: BorderRadius.circular(26.r),
+            border: Border.all(color: const Color(0xFFEDF2F7), width: 1),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x06102A50),
+                blurRadius: 8,
+                offset: Offset(0, 2),
               ),
             ],
           ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: _isApplying
+                  ? null
+                  : () {
+                      Navigator.of(context).pop();
+                      widget.onKeepCurrent?.call();
+                    },
+              borderRadius: BorderRadius.circular(26.r),
+              child: Center(
+                child: Text(
+                  'Keep current order',
+                  style: TextStyle(
+                    fontFamily: AppTypography.poppinsFont,
+                    fontSize: 15.5.sp,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.darkNavy,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSavedChip(num savedMiles, int savedMinutes) {
+    return Center(
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 5.h),
+        decoration: BoxDecoration(
+          color: const Color(0xFFE8F6EE),
+          borderRadius: BorderRadius.circular(16.r),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.check_rounded,
+              size: 14.w,
+              color: const Color(0xFF0F7645),
+            ),
+            6.horizontalSpace,
+            Text(
+              '${_formatMiles(savedMiles)} mi · $savedMinutes min saved',
+              style: TextStyle(
+                fontFamily: AppTypography.poppinsFont,
+                fontSize: 12.sp,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF0F7645),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildComparisonCardsRow() {
+  Widget _buildComparisonCardsRow(TechnicianOptimizeRouteData data) {
+    final nowMiles = _formatMiles(data.nowMetrics?.miles);
+    final nowEnds = _formatEndsAt(
+      data.nowMetrics?.endsAtLabel,
+      data.nowMetrics?.endsAt,
+    );
+
+    final optMiles = _formatMiles(data.optimised?.miles);
+    final optEnds = _formatEndsAt(
+      data.optimised?.endsAtLabel,
+      data.optimised?.endsAt,
+    );
+
     return Row(
       children: [
         // "Now" Card
@@ -267,7 +645,7 @@ class OptimiseRouteBottomSheet extends StatelessWidget {
                 ),
                 4.verticalSpace,
                 Text(
-                  '70.9 mi',
+                  '$nowMiles mi',
                   style: TextStyle(
                     fontFamily: AppTypography.poppinsFont,
                     fontSize: 22.sp,
@@ -278,7 +656,7 @@ class OptimiseRouteBottomSheet extends StatelessWidget {
                 ),
                 4.verticalSpace,
                 Text(
-                  'ends 4:10 pm',
+                  'ends $nowEnds',
                   style: TextStyle(
                     fontFamily: AppTypography.poppinsFont,
                     fontSize: 11.sp,
@@ -312,7 +690,7 @@ class OptimiseRouteBottomSheet extends StatelessWidget {
                 ),
                 4.verticalSpace,
                 Text(
-                  '58.4 mi',
+                  '$optMiles mi',
                   style: TextStyle(
                     fontFamily: AppTypography.poppinsFont,
                     fontSize: 22.sp,
@@ -323,7 +701,7 @@ class OptimiseRouteBottomSheet extends StatelessWidget {
                 ),
                 4.verticalSpace,
                 Text(
-                  'ends 3:15 pm',
+                  'ends $optEnds',
                   style: TextStyle(
                     fontFamily: AppTypography.poppinsFont,
                     fontSize: 11.sp,
@@ -339,65 +717,86 @@ class OptimiseRouteBottomSheet extends StatelessWidget {
     );
   }
 
-  Widget _buildReasonsCard() {
+  Widget _buildReasonsCard(List<OptimizeReasonItem> reasons) {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(20.r),
         border: Border.all(color: const Color(0xFFEDF2F7), width: 1),
-      ),
-      child: Column(
-        children: [
-          // 1. Marta Diaz -> 2nd
-          _buildReasonRow(
-            icon: Icon(
-              Icons.water_drop_outlined,
-              size: 19.w,
-              color: const Color(0xFFC5221F),
-            ),
-            iconBg: const Color(0xFFFDF0F0),
-            title: 'Marta Diaz → 2nd',
-            description:
-                'Free chlorine 0.4 ppm, below safe range. Earliest slot that clears it today.',
-          ),
-          const Divider(height: 1, thickness: 1, color: Color(0xFFF0F3F6)),
-
-          // 2. Clay Shannon + Quinn Hull paired
-          _buildReasonRow(
-            icon: SvgPicture.asset(
-              AppAssets.icWrench,
-              width: 18.w,
-              height: 18.w,
-              colorFilter: const ColorFilter.mode(
-                AppColors.primaryBlue,
-                BlendMode.srcIn,
-              ),
-            ),
-            iconBg: const Color(0xFFEDF4FE),
-            title: 'Clay Shannon + Quinn Hull paired',
-            description:
-                'Both need a salt-cell service and the parts are already on your truck.',
-          ),
-          const Divider(height: 1, thickness: 1, color: Color(0xFFF0F3F6)),
-
-          // 3. 12.5 fewer miles
-          _buildReasonRow(
-            icon: SvgPicture.asset(
-              AppAssets.icRoute,
-              width: 18.w,
-              height: 18.w,
-              colorFilter: const ColorFilter.mode(
-                Color(0xFF0F7645),
-                BlendMode.srcIn,
-              ),
-            ),
-            iconBg: const Color(0xFFE2F6EC),
-            title: '12.5 fewer miles',
-            description:
-                'Reordering also removes a double-back across the river.',
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x06102A50),
+            blurRadius: 8,
+            offset: Offset(0, 2),
           ),
         ],
       ),
+      child: Column(
+        children: List.generate(reasons.length, (index) {
+          final reason = reasons[index];
+          final visual = _reasonVisualForKind(reason.kind);
+          return Column(
+            children: [
+              _buildReasonRow(
+                icon: visual.icon,
+                iconBg: visual.iconBg,
+                title: reason.title ?? '',
+                description: reason.detail ?? '',
+              ),
+              if (index != reasons.length - 1)
+                const Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: Color(0xFFF0F3F6),
+                ),
+            ],
+          );
+        }),
+      ),
+    );
+  }
+
+  _ReasonVisual _reasonVisualForKind(String? kind) {
+    final k = kind?.toLowerCase() ?? '';
+    if (k.contains('water') || k.contains('chlorine') || k.contains('safety')) {
+      return _ReasonVisual(
+        icon: Icon(
+          Icons.water_drop_outlined,
+          size: 19.w,
+          color: const Color(0xFFC5221F),
+        ),
+        iconBg: const Color(0xFFFDF0F0),
+      );
+    }
+    if (k.contains('part') ||
+        k.contains('equip') ||
+        k.contains('pair') ||
+        k.contains('repair') ||
+        k.contains('truck')) {
+      return _ReasonVisual(
+        icon: SvgPicture.asset(
+          AppAssets.icWrench,
+          width: 18.w,
+          height: 18.w,
+          colorFilter: const ColorFilter.mode(
+            AppColors.primaryBlue,
+            BlendMode.srcIn,
+          ),
+        ),
+        iconBg: const Color(0xFFEDF4FE),
+      );
+    }
+    return _ReasonVisual(
+      icon: SvgPicture.asset(
+        AppAssets.icRoute,
+        width: 18.w,
+        height: 18.w,
+        colorFilter: const ColorFilter.mode(
+          Color(0xFF0F7645),
+          BlendMode.srcIn,
+        ),
+      ),
+      iconBg: const Color(0xFFE2F6EC),
     );
   }
 
@@ -454,14 +853,18 @@ class OptimiseRouteBottomSheet extends StatelessWidget {
     );
   }
 
-  Widget _buildRecommendationBanner() {
+  Widget _buildRecommendationBanner(String? note) {
+    final text = (note != null && note.isNotEmpty)
+        ? note
+        : 'A recommendation, not an instruction. Keep your own order if you prefer, or re-optimise on the road.';
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF9EE),
+        color: const Color(0xFFFDF3DD),
         borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(color: const Color(0xFFFFECCC), width: 1),
+        border: Border.all(color: const Color(0xFFF6E2BA), width: 1),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -481,7 +884,7 @@ class OptimiseRouteBottomSheet extends StatelessWidget {
           8.horizontalSpace,
           Expanded(
             child: Text(
-              'A recommendation, not an instruction. Keep your own order if you prefer, or re-optimise on the road.',
+              text,
               style: TextStyle(
                 fontFamily: AppTypography.poppinsFont,
                 fontSize: 12.sp,
@@ -495,4 +898,14 @@ class OptimiseRouteBottomSheet extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ReasonVisual {
+  final Widget icon;
+  final Color iconBg;
+
+  const _ReasonVisual({
+    required this.icon,
+    required this.iconBg,
+  });
 }

@@ -6,13 +6,31 @@ import 'package:get_it/get_it.dart';
 
 import '../storage/storage.dart';
 import '../../presentation/service/navigation.dart';
+import '../../presentation/service/technician_location_tracker.dart';
 import 'api_service.dart';
+
+class ApiException implements HttpException {
+  final int? statusCode;
+  final String? code;
+  @override
+  final String message;
+
+  const ApiException(this.message, {this.statusCode, this.code});
+
+  @override
+  Uri? get uri => null;
+
+  @override
+  String toString() => message;
+}
 
 mixin class ApiCaller {
   final apiCaller = GetIt.I.get<ApiService>();
 
   execute(Future<Response> apiCall) async {
     var message = "Something went wrong";
+    int? statusCode;
+    String? errorCode;
     try {
       if (await _isInternetConnected()) {
         var data = (await apiCall).data;
@@ -20,11 +38,18 @@ mixin class ApiCaller {
       }
     } catch (e) {
       if (e is DioException) {
-        final statusCode = e.response?.statusCode;
-        if (e.response?.data is Map && e.response?.data['message'] != null) {
-          message = e.response?.data['message'].toString() ?? message;
-        } else if (e.response?.data is Map && e.response?.data['error'] != null) {
-          final errObj = e.response?.data['error'];
+        statusCode = e.response?.statusCode;
+        final resData = e.response?.data;
+        if (resData is Map && resData['error'] is Map) {
+          errorCode = resData['error']['code']?.toString();
+        } else if (resData is Map && resData['code'] != null) {
+          errorCode = resData['code']?.toString();
+        }
+
+        if (resData is Map && resData['message'] != null) {
+          message = resData['message'].toString();
+        } else if (resData is Map && resData['error'] != null) {
+          final errObj = resData['error'];
           if (errObj is Map && errObj['message'] != null) {
             message = errObj['message'].toString();
           } else if (errObj is String) {
@@ -55,11 +80,14 @@ mixin class ApiCaller {
           _handleUnauthorized();
         }
       }
-      throw HttpException(message);
+      throw ApiException(message, statusCode: statusCode, code: errorCode);
     }
   }
 
   void _handleUnauthorized() {
+    try {
+      GetIt.I.get<TechnicianLocationTracker>().stop();
+    } catch (_) {}
     try {
       final storage = GetIt.I.get<StorageService>();
       storage.clear();

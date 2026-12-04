@@ -11,6 +11,7 @@ import 'package:flutter_skeleton/presentation/service/date_time.dart';
 import 'package:flutter_skeleton/presentation/service/location.dart';
 import 'package:flutter_skeleton/presentation/service/misc.dart';
 import 'package:flutter_skeleton/presentation/service/navigation.dart';
+import 'package:flutter_skeleton/presentation/service/technician_location_tracker.dart';
 import 'package:flutter_skeleton/presentation/service/toast.dart';
 import 'package:get_it/get_it.dart';
 import 'package:hive_flutter/adapters.dart';
@@ -20,7 +21,16 @@ import 'domain/interactor/login_interactor.dart';
 import 'domain/interactor/otp_interactor.dart';
 import 'domain/interactor/register_interactor.dart';
 import 'domain/interactor/technician_badges_interactor.dart';
+import 'domain/interactor/technician_break_interactor.dart';
+import 'domain/interactor/technician_clock_in_interactor.dart';
+import 'domain/interactor/technician_clock_out_interactor.dart';
+import 'domain/interactor/technician_current_shift_interactor.dart';
+import 'domain/interactor/technician_end_of_day_interactor.dart';
+import 'domain/interactor/technician_optimize_route_interactor.dart';
+import 'domain/interactor/technician_send_location_interactor.dart';
+import 'domain/interactor/technician_sync_flush_interactor.dart';
 import 'domain/interactor/technician_today_routes_interactor.dart';
+import 'domain/interactor/technician_update_route_order_interactor.dart';
 import 'domain/repo/login_repo.dart';
 import 'domain/repo/otp_repo.dart';
 import 'domain/repo/register_repo.dart';
@@ -38,6 +48,8 @@ void main() async {
   registerDi();
 
   final storage = GetIt.I<StorageService>();
+  // Generate/persist per-install techDeviceId on first run.
+  storage.techDeviceId;
   if (storage.authToken.isNotEmpty) {
     GetIt.I<ApiService>().setAuthToken(storage.authToken);
   }
@@ -76,6 +88,8 @@ void registerDi() {
   getIt.registerLazySingleton<ApiService>(() => ApiService());
   getIt.registerLazySingleton<DateTimeService>(() => DateTimeService());
   getIt.registerLazySingleton<LocationService>(() => LocationService());
+  getIt.registerLazySingleton<TechnicianLocationTracker>(
+      () => TechnicianLocationTracker());
   getIt.registerLazySingleton<MiscService>(() => MiscService());
 
   //interactors
@@ -89,6 +103,15 @@ void registerDi() {
   final technicianRoutesRepo = TechnicianRoutesRepo(TechnicianRoutesDataSourceImpl());
   final technicianTodayRoutes = GetTechnicianTodayRoutes(technicianRoutesRepo);
   final technicianBadges = GetTechnicianBadges(technicianRoutesRepo);
+  final technicianCurrentShift = GetTechnicianCurrentShift(technicianRoutesRepo);
+  final optimizeTechnicianRoute = OptimizeTechnicianRoute(technicianRoutesRepo);
+  final updateTechnicianRouteOrder = UpdateTechnicianRouteOrder(technicianRoutesRepo);
+  final clockInTechnicianShift = ClockInTechnicianShift(technicianRoutesRepo);
+  final sendTechnicianLocation = SendTechnicianLocation(technicianRoutesRepo);
+  final technicianShiftBreak = TechnicianShiftBreak(technicianRoutesRepo);
+  final getTechnicianEndOfDay = GetTechnicianEndOfDay(technicianRoutesRepo);
+  final clockOutTechnicianShift = ClockOutTechnicianShift(technicianRoutesRepo);
+  final flushTechnicianSyncQueue = FlushTechnicianSyncQueue(technicianRoutesRepo);
 
   getIt.registerSingleton<Login>(login);
   getIt.registerSingleton<SendOtp>(sendOtp);
@@ -98,6 +121,15 @@ void registerDi() {
   getIt.registerSingleton<GetAppConfig>(appConfig);
   getIt.registerSingleton<GetTechnicianTodayRoutes>(technicianTodayRoutes);
   getIt.registerSingleton<GetTechnicianBadges>(technicianBadges);
+  getIt.registerSingleton<GetTechnicianCurrentShift>(technicianCurrentShift);
+  getIt.registerSingleton<OptimizeTechnicianRoute>(optimizeTechnicianRoute);
+  getIt.registerSingleton<UpdateTechnicianRouteOrder>(updateTechnicianRouteOrder);
+  getIt.registerSingleton<ClockInTechnicianShift>(clockInTechnicianShift);
+  getIt.registerSingleton<SendTechnicianLocation>(sendTechnicianLocation);
+  getIt.registerSingleton<TechnicianShiftBreak>(technicianShiftBreak);
+  getIt.registerSingleton<GetTechnicianEndOfDay>(getTechnicianEndOfDay);
+  getIt.registerSingleton<ClockOutTechnicianShift>(clockOutTechnicianShift);
+  getIt.registerSingleton<FlushTechnicianSyncQueue>(flushTechnicianSyncQueue);
 
   getIt.registerLazySingleton<Interactor>(() => Interactor(
         login,
@@ -108,5 +140,15 @@ void registerDi() {
         getAppConfig: appConfig,
         getTechnicianTodayRoutes: technicianTodayRoutes,
         getTechnicianBadges: technicianBadges,
+        getTechnicianCurrentShift: technicianCurrentShift,
+        optimizeTechnicianRoute: optimizeTechnicianRoute,
+        updateTechnicianRouteOrder: updateTechnicianRouteOrder,
+        clockInTechnicianShift: clockInTechnicianShift,
+        sendTechnicianLocation: sendTechnicianLocation,
+        technicianShiftBreak: technicianShiftBreak,
+        getTechnicianEndOfDay: getTechnicianEndOfDay,
+        clockOutTechnicianShift: clockOutTechnicianShift,
+        flushTechnicianSyncQueue: flushTechnicianSyncQueue,
       ));
 }
+

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
@@ -88,8 +89,19 @@ class StorageService {
 
   String get techDeviceId {
     final id = _box.get(techDeviceIdKey);
-    if (id != null && (id as String).isNotEmpty) return id;
-    return userInfo?.data?.techDeviceId ?? userInfo?.data?.deviceId ?? "";
+    if (id is String && id.isNotEmpty) return id;
+
+    final userDeviceId =
+        userInfo?.data?.techDeviceId ?? userInfo?.data?.deviceId;
+    if (userDeviceId != null && userDeviceId.isNotEmpty) {
+      _box.put(techDeviceIdKey, userDeviceId);
+      return userDeviceId;
+    }
+
+    final prefix = Platform.isIOS ? 'ios' : 'android';
+    final generated = '$prefix-${ApiService.generateUuidV4()}';
+    _box.put(techDeviceIdKey, generated);
+    return generated;
   }
 
   set techDeviceId(String id) {
@@ -135,10 +147,14 @@ class StorageService {
   }
 
   clear() async {
+    final preservedDeviceId = _box.get(techDeviceIdKey);
     try {
       GetIt.I.get<ApiService>().setAuthToken("");
     } catch (_) {}
     await _box.clear();
+    if (preservedDeviceId is String && preservedDeviceId.isNotEmpty) {
+      await _box.put(techDeviceIdKey, preservedDeviceId);
+    }
   }
 
   remove(String key) async => await _box.delete(key);

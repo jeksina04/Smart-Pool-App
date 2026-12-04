@@ -468,10 +468,20 @@ Route? onGenerateRoute(RouteSettings settings) {
       page = const EndOfDayScreen();
       break;
     case Routes.flaggedForOffice:
-      page = const FlaggedForOfficeScreen();
+      final args = settings.arguments as Map<String, dynamic>?;
+      page = FlaggedForOfficeScreen(
+        dateLabel: args?['dateLabel']?.toString(),
+        items: args?['items'],
+      );
       break;
     case Routes.itemsUsedToday:
-      page = const ItemsUsedTodayScreen();
+      final args = settings.arguments as Map<String, dynamic>?;
+      page = ItemsUsedTodayScreen(
+        dateLabel: args?['dateLabel']?.toString(),
+        stopsCount: args?['stopsCount'] as int?,
+        itemsByCustomer: args?['itemsByCustomer'],
+        itemsUsedToday: args?['itemsUsedToday'],
+      );
       break;
     case Routes.stopDetail:
       final args = settings.arguments as Map<String, dynamic>?;

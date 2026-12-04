@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_skeleton/domain/interactor/interactor.dart';
 import 'package:flutter_skeleton/domain/model/technician_badges_model.dart';
+import 'package:flutter_skeleton/domain/model/technician_optimize_route_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_today_routes_model.dart';
 import 'package:flutter_skeleton/presentation/screen/technician/dashboard/bloc/technician_dashboard_bloc.dart';
 import 'package:flutter_skeleton/presentation/screen/technician/dashboard/bloc/technician_dashboard_event.dart';
@@ -20,6 +21,7 @@ import 'package:flutter_skeleton/presentation/screen/technician/work_orders/widg
 import 'package:flutter_skeleton/presentation/screen/technician/work_orders/widgets/work_orders_tab_selector.dart';
 import 'package:flutter_skeleton/data/storage/storage.dart';
 import 'package:flutter_skeleton/presentation/service/navigation.dart';
+import 'package:flutter_skeleton/presentation/service/technician_location_tracker.dart';
 import 'package:flutter_skeleton/util/app_assets.dart';
 import 'package:flutter_skeleton/util/app_colors.dart';
 import 'package:flutter_skeleton/util/app_typography.dart';
@@ -54,6 +56,7 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
   late final TechnicianDashboardBloc _dashboardBloc;
   TechnicianTodayRoutesData? _routesData;
   TechnicianBadgesData? _badgesData;
+  int? _selectedRouteIndex;
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -319,9 +322,18 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
+    _routesData = GetIt.I.get<StorageService>().todayRoutes?.data;
     _dashboardBloc = TechnicianDashboardBloc(GetIt.I.get<Interactor>());
     _dashboardBloc.add(FetchTodayRoutesEvent());
     _dashboardBloc.add(FetchBadgesEvent());
+    _syncShiftLocationTracking();
+  }
+
+  Future<void> _syncShiftLocationTracking() async {
+    try {
+      final res = await GetIt.I.get<Interactor>().getTechnicianCurrentShift();
+      GetIt.I.get<TechnicianLocationTracker>().syncWithShift(res.data);
+    } catch (_) {}
   }
 
   @override
@@ -331,27 +343,64 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
     super.dispose();
   }
 
+  int get _defaultTodayRouteIndex {
+    final routes = _routesData?.routes;
+    if (routes == null || routes.isEmpty) return 0;
+    final nowStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final idx = routes.indexWhere((r) => r.isToday == true || r.date == nowStr);
+    return idx >= 0 ? idx : 0;
+  }
+
   RouteModel? get _todayRoute {
     final routes = _routesData?.routes;
     if (routes == null || routes.isEmpty) return null;
-    return routes.firstWhere(
-      (r) => r.isToday == true,
-      orElse: () => routes.first,
-    );
+    final idx = (_selectedRouteIndex != null &&
+            _selectedRouteIndex! >= 0 &&
+            _selectedRouteIndex! < routes.length)
+        ? _selectedRouteIndex!
+        : _defaultTodayRouteIndex;
+    return routes[idx];
+  }
+
+  String _formatRouteChipLabel(RouteModel route) {
+    final now = DateTime.now();
+    if (route.date != null && route.date!.isNotEmpty) {
+      try {
+        final parsed = DateTime.parse(route.date!);
+        final isDateToday = parsed.year == now.year &&
+            parsed.month == now.month &&
+            parsed.day == now.day;
+        final formatted = DateFormat('EEE d MMM').format(parsed);
+        if (route.isToday == true || isDateToday) {
+          return 'Today · $formatted';
+        }
+        return formatted;
+      } catch (_) {
+        return route.isToday == true ? 'Today' : (route.date ?? 'Route');
+      }
+    }
+    return route.isToday == true ? 'Today' : 'Route';
   }
 
   String get _routeTitle {
+    final now = DateTime.now();
+    final todayFormatted = DateFormat('EEE d MMM').format(now);
     final route = _todayRoute;
-    if (route?.date != null && route!.date!.isNotEmpty) {
+    if (route != null && route.date != null && route.date!.isNotEmpty) {
       try {
         final parsed = DateTime.parse(route.date!);
-        final formatted = DateFormat('EEE d MMM').format(parsed);
-        return 'Today · $formatted';
+        final isDateToday = parsed.year == now.year &&
+            parsed.month == now.month &&
+            parsed.day == now.day;
+        if (route.isToday == true || isDateToday) {
+          return 'Today · $todayFormatted';
+        }
+        return DateFormat('EEE d MMM').format(parsed);
       } catch (_) {
-        return 'Today · ${route.date}';
+        return 'Today · $todayFormatted';
       }
     }
-    return 'Today · Mon 4 Aug';
+    return 'Today · $todayFormatted';
   }
 
   int get _stopsCompleted {
@@ -514,6 +563,150 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
     setState(() => _currentIndex = index);
   }
 
+  void _applyOptimisedOrder(
+    TechnicianOptimizeRouteData optData,
+    TechnicianUpdateRouteOrderData? orderData,
+  ) {
+    final data = _routesData;
+    final currentRoute = _todayRoute;
+    if (data == null || data.routes == null || currentRoute == null) {
+      _dashboardBloc.add(FetchTodayRoutesEvent());
+      return;
+    }
+
+    final existingStops = currentRoute.stops ?? [];
+    if (existingStops.isEmpty) {
+      _dashboardBloc.add(FetchTodayRoutesEvent());
+      return;
+    }
+
+    final proposedIds = (orderData?.order != null &&
+            orderData!.order!.isNotEmpty)
+        ? orderData.order!.map((e) => e.stopId).whereType<String>().toList()
+        : ((optData.proposedStopIds != null &&
+                optData.proposedStopIds!.isNotEmpty)
+            ? optData.proposedStopIds!
+            : (optData.order
+                    ?.map((e) => e.stopId)
+                    .whereType<String>()
+                    .toList() ??
+                []));
+
+    if (proposedIds.isNotEmpty) {
+      final stopById = {
+        for (final s in existingStops)
+          if (s.id != null) s.id!: s,
+      };
+
+      final proposedSet = proposedIds.toSet();
+      final doneBefore = existingStops.where((s) {
+        final st = s.status?.toLowerCase() ?? '';
+        return !proposedSet.contains(s.id) &&
+            (st == 'done' || st == 'completed');
+      }).toList();
+
+      final reorderedProposed = proposedIds
+          .map((id) => stopById[id])
+          .whereType<RouteStopModel>()
+          .toList();
+
+      final remainingStops = existingStops.where((s) {
+        final st = s.status?.toLowerCase() ?? '';
+        return !proposedSet.contains(s.id) &&
+            st != 'done' &&
+            st != 'completed';
+      }).toList();
+
+      final combined = [...doneBefore, ...reorderedProposed, ...remainingStops];
+      final resequenced = combined.asMap().entries.map((entry) {
+        final idx = entry.key;
+        final s = entry.value;
+        return RouteStopModel(
+          id: s.id,
+          sequence: idx + 1,
+          visitId: s.visitId,
+          contractId: s.contractId,
+          poolId: s.poolId,
+          estimatedArrival: s.estimatedArrival,
+          estimatedDurationMinutes: s.estimatedDurationMinutes,
+          status: s.status,
+          skipReason: s.skipReason,
+          skippedBy: s.skippedBy,
+          customerUnavailable: s.customerUnavailable,
+          kind: s.kind,
+          workOrder: s.workOrder,
+          customerName: s.customerName,
+          jobType: s.jobType,
+          legMiles: s.legMiles,
+        );
+      }).toList();
+
+      final firstPending = resequenced.cast<RouteStopModel?>().firstWhere(
+            (s) {
+              final st = s?.status?.toLowerCase() ?? '';
+              return st == 'pending' || st == 'next';
+            },
+            orElse: () => null,
+          );
+
+      final oldSummary = currentRoute.summary;
+      final updatedSummary = RouteSummaryModel(
+        stopsTotal: oldSummary?.stopsTotal ?? optData.stopsTotal,
+        stopsDone: oldSummary?.stopsDone ?? optData.stopsDone,
+        totalMiles:
+            orderData?.miles ?? optData.optimised?.miles ?? oldSummary?.totalMiles,
+        endsAt: orderData?.endsAt ?? optData.optimised?.endsAt ?? oldSummary?.endsAt,
+        endsAtLabel: orderData?.endsAtLabel ??
+            optData.optimised?.endsAtLabel ??
+            oldSummary?.endsAtLabel,
+      );
+
+      final updatedRoute = RouteModel(
+        id: currentRoute.id,
+        date: currentRoute.date,
+        status: currentRoute.status,
+        publishVersion: currentRoute.publishVersion,
+        stops: resequenced,
+        isToday: currentRoute.isToday,
+        nextStopId: firstPending?.id ?? currentRoute.nextStopId,
+        summary: updatedSummary,
+      );
+
+      final updatedRoutes = data.routes!.map((r) {
+        return r.id == currentRoute.id ? updatedRoute : r;
+      }).toList();
+
+      setState(() {
+        _routesData = TechnicianTodayRoutesData(
+          configVersion: data.configVersion,
+          cachedAt: data.cachedAt,
+          serviceDays: data.serviceDays,
+          routes: updatedRoutes,
+          visits: data.visits,
+          customers: data.customers,
+          previousVisits: data.previousVisits,
+          checklists: data.checklists,
+          catalogItems: data.catalogItems,
+          readingConfig: data.readingConfig,
+          dosageRules: data.dosageRules,
+          branding: data.branding,
+          permissions: data.permissions,
+        );
+      });
+    }
+
+    // Re-pull routes/today to refresh phone's offline copy and leg miles/ETAs
+    _dashboardBloc.add(FetchTodayRoutesEvent());
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(orderData?.message ?? 'Route order updated'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+
   @override
   Widget build(BuildContext context) {
     return BlocProvider<TechnicianDashboardBloc>.value(
@@ -543,6 +736,10 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
           }
         },
         builder: (context, state) {
+          if (_routesData == null && state is TechnicianDashboardLoadedState) {
+            _routesData = state.routesData;
+          }
+
           final notificationsCount = _badgesData?.notifications ?? 29;
           final workOrdersCount = _badgesData?.workOrders;
           final shoppingListCount = _badgesData?.shoppingList;
@@ -566,6 +763,7 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
           },
           onLogout: () async {
             _closeDrawer();
+            GetIt.I.get<TechnicianLocationTracker>().stop();
             await GetIt.I<StorageService>().clear();
             Navigator.of(context).pushNamedAndRemoveUntil(
               Routes.login,
@@ -604,6 +802,12 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
   Widget _buildTodayRouteTab() {
     final stops = _mappedStops;
     final notificationsCount = _badgesData?.notifications ?? 29;
+    final routesList = _routesData?.routes ?? [];
+    final activeIdx = (_selectedRouteIndex != null &&
+            _selectedRouteIndex! >= 0 &&
+            _selectedRouteIndex! < routesList.length)
+        ? _selectedRouteIndex!
+        : _defaultTodayRouteIndex;
 
     return Column(
       children: [
@@ -629,6 +833,49 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (routesList.length > 1) ...[
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      child: Row(
+                        children: List.generate(routesList.length, (i) {
+                          final route = routesList[i];
+                          final isSelected = i == activeIdx;
+                          return Padding(
+                            padding: EdgeInsets.only(right: 8.w),
+                            child: ChoiceChip(
+                              label: Text(_formatRouteChipLabel(route)),
+                              selected: isSelected,
+                              onSelected: (_) {
+                                setState(() {
+                                  _selectedRouteIndex = i;
+                                });
+                              },
+                              selectedColor: AppColors.primaryBlue,
+                              backgroundColor: AppColors.white,
+                              labelStyle: TextStyle(
+                                fontFamily: AppTypography.poppinsFont,
+                                fontSize: 12.sp,
+                                fontWeight: FontWeight.w600,
+                                color: isSelected
+                                    ? AppColors.white
+                                    : AppColors.darkNavy,
+                              ),
+                              side: BorderSide(
+                                color: isSelected
+                                    ? AppColors.primaryBlue
+                                    : const Color(0xFFE2E8F0),
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(18.r),
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
+                    12.verticalSpace,
+                  ],
                   RouteProgressCard(
                     completedStops: _stopsCompleted,
                     totalStops: _stopsTotal,
@@ -648,41 +895,46 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
                           color: AppColors.darkNavy,
                         ),
                       ),
-                      InkWell(
-                        onTap: () {
-                          OptimiseRouteBottomSheet.show(context);
-                        },
-                        borderRadius: BorderRadius.circular(8.r),
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 6.w,
-                            vertical: 4.h,
-                          ),
-                          child: Row(
-                            children: [
-                              SvgPicture.asset(
-                                AppAssets.icRoute,
-                                width: 16.w,
-                                height: 16.w,
-                                colorFilter: const ColorFilter.mode(
-                                  AppColors.primaryBlue,
-                                  BlendMode.srcIn,
+                      if (_routesData?.permissions?.canOptimise != false)
+                        InkWell(
+                          onTap: () {
+                            OptimiseRouteBottomSheet.show(
+                              context,
+                              routeId: _todayRoute?.id,
+                              onApply: _applyOptimisedOrder,
+                            );
+                          },
+                          borderRadius: BorderRadius.circular(8.r),
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 6.w,
+                              vertical: 4.h,
+                            ),
+                            child: Row(
+                              children: [
+                                SvgPicture.asset(
+                                  AppAssets.icRoute,
+                                  width: 16.w,
+                                  height: 16.w,
+                                  colorFilter: const ColorFilter.mode(
+                                    AppColors.primaryBlue,
+                                    BlendMode.srcIn,
+                                  ),
                                 ),
-                              ),
-                              6.horizontalSpace,
-                              Text(
-                                'Optimise',
-                                style: TextStyle(
-                                  fontFamily: AppTypography.poppinsFont,
-                                  fontSize: 14.sp,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.primaryBlue,
+                                6.horizontalSpace,
+                                Text(
+                                  'Optimise',
+                                  style: TextStyle(
+                                    fontFamily: AppTypography.poppinsFont,
+                                    fontSize: 14.sp,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primaryBlue,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                   12.verticalSpace,

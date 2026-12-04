@@ -1,9 +1,19 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter_skeleton/data/api/api_caller.dart';
+import 'package:flutter_skeleton/data/api/api_service.dart';
+import 'package:flutter_skeleton/data/storage/storage.dart';
+import 'package:flutter_skeleton/domain/interactor/interactor.dart';
+import 'package:flutter_skeleton/domain/model/technician_end_of_day_model.dart';
+import 'package:flutter_skeleton/presentation/service/technician_location_tracker.dart';
 import 'package:flutter_skeleton/util/app_assets.dart';
 import 'package:flutter_skeleton/util/app_colors.dart';
 import 'package:flutter_skeleton/util/app_typography.dart';
+import 'package:get_it/get_it.dart';
+import 'package:intl/intl.dart';
 
 import 'flagged_for_office_screen.dart';
 import 'items_used_today_screen.dart';
@@ -25,16 +35,224 @@ class EndOfDayScreen extends StatefulWidget {
 }
 
 class _EndOfDayScreenState extends State<EndOfDayScreen> {
-  late bool _isSynced;
+  bool _isLoading = true;
+  bool _isSyncing = false;
+  bool _isClockingOut = false;
+  late bool _hasSyncedNow;
+  String? _errorMessage;
+  String? _pendingSyncIdempotencyKey;
+  String? _pendingClockOutIdempotencyKey;
+  TechnicianEndOfDayData? _data;
 
   @override
   void initState() {
     super.initState();
-    _isSynced = widget.initialSynced;
+    _hasSyncedNow = widget.initialSynced;
+    _fetchEndOfDay();
+  }
+
+  Future<void> _fetchEndOfDay() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final res = await GetIt.I.get<Interactor>().getTechnicianEndOfDay();
+      if (!mounted) return;
+
+      setState(() {
+        _data = res.data;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e is HttpException
+            ? e.message
+            : 'Unable to load End of day summary.';
+      });
+    }
+  }
+
+  int get _pendingCount {
+    if (_hasSyncedNow) return 0;
+    return _data?.serverSeesPending ?? 0;
+  }
+
+  bool get _hasPendingWork => _pendingCount > 0;
+
+  bool get _canEndDay =>
+      !_isLoading &&
+      _data != null &&
+      !_hasPendingWork &&
+      !_isSyncing &&
+      !_isClockingOut;
+
+  Future<void> _flushSyncQueue() async {
+    if (_isSyncing) return;
+
+    _pendingSyncIdempotencyKey ??= ApiService.generateUuidV4();
+    final deviceId = GetIt.I.get<StorageService>().techDeviceId;
+
+    setState(() {
+      _isSyncing = true;
+    });
+
+    try {
+      await GetIt.I.get<Interactor>().flushTechnicianSyncQueue(
+            deviceId: deviceId,
+            cursor: 0,
+            queueRemaining: _pendingCount,
+            items: const [],
+            idempotencyKey: _pendingSyncIdempotencyKey,
+          );
+      if (!mounted) return;
+
+      _pendingSyncIdempotencyKey = null;
+      setState(() {
+        _hasSyncedNow = true;
+        _data?.serverSeesPending = 0;
+        _isSyncing = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Everything is synced with the office.'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      _fetchEndOfDay();
+    } catch (e) {
+      if (!mounted) return;
+      // Retain _pendingSyncIdempotencyKey so retries reuse the same UUID.
+      setState(() {
+        _isSyncing = false;
+      });
+      final msg =
+          e is HttpException ? e.message : 'Sync failed. Please try again.';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
+  }
+
+  Future<void> _clockOut() async {
+    if (!_canEndDay) return;
+
+    _pendingClockOutIdempotencyKey ??= ApiService.generateUuidV4();
+
+    setState(() {
+      _isClockingOut = true;
+    });
+
+    try {
+      final res = await GetIt.I.get<Interactor>().clockOutTechnicianShift(
+            idempotencyKey: _pendingClockOutIdempotencyKey,
+          );
+      if (!mounted) return;
+
+      _pendingClockOutIdempotencyKey = null;
+      GetIt.I.get<TechnicianLocationTracker>().stop();
+
+      setState(() {
+        if (res.data != null) {
+          _data = res.data;
+        }
+        _isClockingOut = false;
+      });
+
+      if (res.data?.isOnShift == false || res.data == null) {
+        Navigator.of(context).pop(true);
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      if (e is ApiException) {
+        final codeUpper = (e.code ?? '').toUpperCase();
+        final msgUpper = e.message.toUpperCase();
+        if (e.statusCode == 409 ||
+            codeUpper == 'NO_ACTIVE_SHIFT' ||
+            msgUpper.contains('NO_ACTIVE_SHIFT')) {
+          _pendingClockOutIdempotencyKey = null;
+          GetIt.I.get<TechnicianLocationTracker>().stop();
+          setState(() {
+            _isClockingOut = false;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                e.message.isNotEmpty ? e.message : 'No active shift found.',
+              ),
+              duration: const Duration(seconds: 2),
+            ),
+          );
+          Navigator.of(context).pop(true);
+          return;
+        }
+      }
+
+      // Retain _pendingClockOutIdempotencyKey so retries reuse the same UUID.
+      setState(() {
+        _isClockingOut = false;
+      });
+      final msg = e is HttpException
+          ? e.message
+          : 'Failed to end your day. Please try again.';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
+  }
+
+  String _formatDateLabel(String? rawDate) {
+    if (rawDate == null || rawDate.isEmpty) {
+      return DateFormat('EEEE d MMMM').format(DateTime.now());
+    }
+    try {
+      final dateOnlyMatch =
+          RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(rawDate.trim());
+      if (dateOnlyMatch != null) {
+        final dt = DateTime(
+          int.parse(dateOnlyMatch.group(1)!),
+          int.parse(dateOnlyMatch.group(2)!),
+          int.parse(dateOnlyMatch.group(3)!),
+        );
+        return DateFormat('EEEE d MMMM').format(dt);
+      }
+      return DateFormat('EEEE d MMMM').format(DateTime.parse(rawDate).toLocal());
+    } catch (_) {
+      return rawDate;
+    }
+  }
+
+  String _formatHours(num? minutes) {
+    final hours = (minutes ?? 0) / 60.0;
+    return '${hours.toStringAsFixed(1)} h';
+  }
+
+  String _formatMiles(num? miles) {
+    final value = miles ?? 0;
+    return value.toStringAsFixed(1);
+  }
+
+  String _formatQty(num? quantity) {
+    if (quantity == null) return '×0';
+    final text =
+        quantity % 1 == 0 ? quantity.toInt().toString() : quantity.toString();
+    return '×$text';
   }
 
   @override
   Widget build(BuildContext context) {
+    final dateLabel = _formatDateLabel(_data?.date);
+
     return Scaffold(
       backgroundColor: const Color(0xFFF7FAFC),
       body: SafeArea(
@@ -47,70 +265,84 @@ class _EndOfDayScreenState extends State<EndOfDayScreen> {
             ),
 
             Expanded(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 8.h),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // 1. Top Card: Date & Stops completed
-                    _buildStopsCompletedCard(),
-                    16.verticalSpace,
+              child: RefreshIndicator(
+                onRefresh: _fetchEndOfDay,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                  padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 8.h),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_isLoading && _data == null) ...[
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 28.0),
+                          child: Center(child: CircularProgressIndicator()),
+                        ),
+                      ] else if (_errorMessage != null && _data == null) ...[
+                        _buildErrorCard(),
+                      ] else ...[
+                        // 1. Top Card: Date & Stops completed
+                        _buildStopsCompletedCard(dateLabel),
+                        16.verticalSpace,
 
-                    // 2. Three Stat Cards (Paid, On site, Miles)
-                    _buildMetricsRow(),
-                    24.verticalSpace,
+                        // 2. Three Stat Cards (Paid, On site, Miles)
+                        _buildMetricsRow(),
+                        24.verticalSpace,
 
-                    // 3. Section Title: "Before you finish"
-                    Text(
-                      'Before you finish',
-                      style: TextStyle(
-                        fontFamily: AppTypography.poppinsFont,
-                        fontSize: 18.sp,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.darkNavy,
-                      ),
-                    ),
-                    14.verticalSpace,
-
-                    // 4. Warning notice banner (or Synced success banner)
-                    if (_isSynced)
-                      _buildSyncedSuccessBanner()
-                    else ...[
-                      _buildSyncWarningBanner(),
-                      14.verticalSpace,
-
-                      // 5. "Sync now" blue button
-                      _buildSyncNowButton(),
-                    ],
-                    16.verticalSpace,
-
-                    // 6. Action items card (Flagged for office, Items used today, Invoices raised)
-                    _buildActionItemsCard(),
-                    24.verticalSpace,
-
-                    // 7. "End my day" button (Disabled or Active Primary Blue)
-                    _buildEndMyDayButton(),
-
-                    // 8. Bottom explanation text (only when not synced)
-                    if (!_isSynced) ...[
-                      12.verticalSpace,
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 4.w),
-                        child: Text(
-                          'Sync first. This is deliberate — a day of work stranded on a handset is the one thing that cannot be recovered from the office.',
+                        // 3. Section Title: "Before you finish"
+                        Text(
+                          'Before you finish',
                           style: TextStyle(
                             fontFamily: AppTypography.poppinsFont,
-                            fontSize: 12.sp,
-                            fontWeight: FontWeight.w400,
-                            color: AppColors.textGrey,
-                            height: 1.45,
+                            fontSize: 18.sp,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.darkNavy,
                           ),
                         ),
-                      ),
+                        14.verticalSpace,
+
+                        // 4. Red pending warning or green synced banner + Sync now
+                        if (_hasPendingWork) ...[
+                          _buildSyncWarningBanner(_pendingCount),
+                          14.verticalSpace,
+                          _buildSyncNowButton(isPrimary: true),
+                        ] else ...[
+                          _buildSyncedSuccessBanner(),
+                          14.verticalSpace,
+                          _buildSyncNowButton(isPrimary: false),
+                        ],
+                        16.verticalSpace,
+
+                        // 6. Action items card (Flagged for office, Items used today, Invoices raised)
+                        _buildActionItemsCard(dateLabel),
+                        24.verticalSpace,
+
+                        // 7. "End my day" button (Disabled while pending work exists or active syncing)
+                        _buildEndMyDayButton(),
+
+                        // 8. Bottom explanation text (only when pending work exists)
+                        if (_hasPendingWork) ...[
+                          12.verticalSpace,
+                          Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 4.w),
+                            child: Text(
+                              'Sync first. This is deliberate — a day of work stranded on a handset is the one thing that cannot be recovered from the office.',
+                              style: TextStyle(
+                                fontFamily: AppTypography.poppinsFont,
+                                fontSize: 12.sp,
+                                fontWeight: FontWeight.w400,
+                                color: AppColors.textGrey,
+                                height: 1.45,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                      20.verticalSpace,
                     ],
-                    20.verticalSpace,
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -120,7 +352,54 @@ class _EndOfDayScreenState extends State<EndOfDayScreen> {
     );
   }
 
-  Widget _buildStopsCompletedCard() {
+  Widget _buildErrorCard() {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(20.w),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(20.r),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x08102A50),
+            blurRadius: 10,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Text(
+            _errorMessage ?? 'Something went wrong',
+            style: TextStyle(
+              fontFamily: AppTypography.poppinsFont,
+              fontSize: 13.5.sp,
+              color: AppColors.darkNavy,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          14.verticalSpace,
+          ElevatedButton(
+            onPressed: _fetchEndOfDay,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryBlue,
+              foregroundColor: AppColors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20.r),
+              ),
+            ),
+            child: const Text('Retry'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStopsCompletedCard(String dateLabel) {
+    final completed = _data?.stopsCompleted ?? 0;
+    final total = _data?.stopsTotal ?? 0;
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 24.h),
@@ -138,7 +417,7 @@ class _EndOfDayScreenState extends State<EndOfDayScreen> {
       child: Column(
         children: [
           Text(
-            'Monday 4 August',
+            dateLabel,
             style: TextStyle(
               fontFamily: AppTypography.poppinsFont,
               fontSize: 13.5.sp,
@@ -148,7 +427,7 @@ class _EndOfDayScreenState extends State<EndOfDayScreen> {
           ),
           8.verticalSpace,
           Text(
-            '6 of 6',
+            '$completed of $total',
             style: TextStyle(
               fontFamily: AppTypography.poppinsFont,
               fontSize: 32.sp,
@@ -176,11 +455,20 @@ class _EndOfDayScreenState extends State<EndOfDayScreen> {
   Widget _buildMetricsRow() {
     return Row(
       children: [
-        _buildMetricItem(label: 'Paid', value: '9.3 h'),
+        _buildMetricItem(
+          label: 'Paid',
+          value: _formatHours(_data?.paidMinutes),
+        ),
         12.horizontalSpace,
-        _buildMetricItem(label: 'On site', value: '7.4 h'),
+        _buildMetricItem(
+          label: 'On site',
+          value: _formatHours(_data?.onSiteMinutes),
+        ),
         12.horizontalSpace,
-        _buildMetricItem(label: 'Miles', value: '25.9'),
+        _buildMetricItem(
+          label: 'Miles',
+          value: _formatMiles(_data?.miles),
+        ),
       ],
     );
   }
@@ -270,7 +558,7 @@ class _EndOfDayScreenState extends State<EndOfDayScreen> {
     );
   }
 
-  Widget _buildSyncWarningBanner() {
+  Widget _buildSyncWarningBanner(int pendingCount) {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
@@ -301,12 +589,13 @@ class _EndOfDayScreenState extends State<EndOfDayScreen> {
                   color: const Color(0xFF901815),
                   height: 1.45,
                 ),
-                children: const [
+                children: [
                   TextSpan(
-                    text: '3 jobs and 11 photos are still on this phone. ',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                    text:
+                        '$pendingCount pending ${pendingCount == 1 ? 'item is' : 'items are'} still on this phone. ',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
-                  TextSpan(
+                  const TextSpan(
                     text:
                         'If you end your day now they stay here until you are next online — and nobody in the office can see today’s work.',
                   ),
@@ -319,22 +608,21 @@ class _EndOfDayScreenState extends State<EndOfDayScreen> {
     );
   }
 
-  Widget _buildSyncNowButton() {
+  Widget _buildSyncNowButton({required bool isPrimary}) {
+    final bgColor = isPrimary ? AppColors.primaryBlue : AppColors.white;
+    final fgColor = isPrimary ? AppColors.white : AppColors.primaryBlue;
+
     return SizedBox(
       width: double.infinity,
       height: 52.h,
-      child: ElevatedButton(
-        onPressed: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => const EndOfDayScreen(initialSynced: true),
-            ),
-          );
-        },
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primaryBlue,
-          foregroundColor: AppColors.white,
-          elevation: 0,
+      child: OutlinedButton(
+        onPressed: _isSyncing ? null : _flushSyncQueue,
+        style: OutlinedButton.styleFrom(
+          backgroundColor: bgColor,
+          foregroundColor: fgColor,
+          side: isPrimary
+              ? BorderSide.none
+              : const BorderSide(color: AppColors.primaryBlue, width: 1.5),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(26.r),
           ),
@@ -342,32 +630,73 @@ class _EndOfDayScreenState extends State<EndOfDayScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            SvgPicture.asset(
-              AppAssets.icSync,
-              width: 19.w,
-              height: 19.w,
-              colorFilter: const ColorFilter.mode(
-                AppColors.white,
-                BlendMode.srcIn,
+            if (_isSyncing) ...[
+              SizedBox(
+                width: 18.w,
+                height: 18.w,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: fgColor,
+                ),
               ),
-            ),
-            10.horizontalSpace,
-            Text(
-              'Sync now',
-              style: TextStyle(
-                fontFamily: AppTypography.poppinsFont,
-                fontSize: 16.sp,
-                fontWeight: FontWeight.w700,
-                color: AppColors.white,
+              10.horizontalSpace,
+              Text(
+                'Syncing...',
+                style: TextStyle(
+                  fontFamily: AppTypography.poppinsFont,
+                  fontSize: 16.sp,
+                  fontWeight: FontWeight.w700,
+                  color: fgColor,
+                ),
               ),
-            ),
+            ] else ...[
+              SvgPicture.asset(
+                AppAssets.icSync,
+                width: 19.w,
+                height: 19.w,
+                colorFilter: ColorFilter.mode(fgColor, BlendMode.srcIn),
+              ),
+              10.horizontalSpace,
+              Text(
+                'Sync now',
+                style: TextStyle(
+                  fontFamily: AppTypography.poppinsFont,
+                  fontSize: 16.sp,
+                  fontWeight: FontWeight.w700,
+                  color: fgColor,
+                ),
+              ),
+            ],
           ],
         ),
       ),
     );
   }
 
-  Widget _buildActionItemsCard() {
+  Widget _buildActionItemsCard(String dateLabel) {
+    final flaggedList = _data?.flaggedForOffice ?? const [];
+    final flaggedSubtitle = flaggedList.isEmpty
+        ? '0 — None today'
+        : () {
+            final first = flaggedList.first;
+            final who = first.customerName ?? 'Issue';
+            final note = (first.text != null && first.text!.isNotEmpty)
+                ? ', ${first.text}'
+                : '';
+            return '${flaggedList.length} — $who$note';
+          }();
+
+    final itemsUsed = _data?.itemsUsedToday ?? const [];
+    final itemsSubtitle = itemsUsed.isEmpty
+        ? 'None today'
+        : itemsUsed
+            .map((e) => '${e.name ?? 'Item'} ${_formatQty(e.quantity)}')
+            .join(' · ');
+
+    final draftsCount = _data?.invoicesRaised?.drafts ?? 0;
+    final invoicesSubtitle =
+        '$draftsCount ${draftsCount == 1 ? 'draft' : 'drafts'} sent to the office';
+
     return Container(
       decoration: BoxDecoration(
         color: AppColors.white,
@@ -386,12 +715,15 @@ class _EndOfDayScreenState extends State<EndOfDayScreen> {
           _buildActionItemRow(
             iconAsset: AppAssets.icAlert,
             title: 'Flagged for the office',
-            subtitle: '1 — Kaiden Roth, pump seal weeping',
+            subtitle: flaggedSubtitle,
             showChevron: true,
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => const FlaggedForOfficeScreen(),
+                  builder: (_) => FlaggedForOfficeScreen(
+                    dateLabel: dateLabel,
+                    items: flaggedList,
+                  ),
                 ),
               );
             },
@@ -402,12 +734,17 @@ class _EndOfDayScreenState extends State<EndOfDayScreen> {
           _buildActionItemRow(
             iconAsset: AppAssets.icShoppingList,
             title: 'Items used today',
-            subtitle: 'Salt ×2 · cal-hypo 1 lb · o-ring ×1',
+            subtitle: itemsSubtitle,
             showChevron: true,
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => const ItemsUsedTodayScreen(),
+                  builder: (_) => ItemsUsedTodayScreen(
+                    dateLabel: dateLabel,
+                    stopsCount: _data?.stopsCompleted,
+                    itemsByCustomer: _data?.itemsUsedByCustomer,
+                    itemsUsedToday: itemsUsed,
+                  ),
                 ),
               );
             },
@@ -418,7 +755,7 @@ class _EndOfDayScreenState extends State<EndOfDayScreen> {
           _buildActionItemRow(
             iconAsset: AppAssets.icDocument,
             title: 'Invoices raised',
-            subtitle: '2 drafts sent to the office',
+            subtitle: invoicesSubtitle,
             showChevron: false,
           ),
         ],
@@ -500,44 +837,61 @@ class _EndOfDayScreenState extends State<EndOfDayScreen> {
   }
 
   Widget _buildEndMyDayButton() {
+    final enabled = _canEndDay;
+    final fgColor = enabled ? AppColors.white : const Color(0xFF98A6B8);
+
     return Container(
       width: double.infinity,
       height: 52.h,
       decoration: BoxDecoration(
-        color: _isSynced ? AppColors.primaryBlue : const Color(0xFFD9E2EC),
+        color: enabled ? AppColors.primaryBlue : const Color(0xFFD9E2EC),
         borderRadius: BorderRadius.circular(26.r),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: _isSynced
-              ? () {
-                  Navigator.of(context).popUntil((route) => route.isFirst);
-                }
-              : null,
+          onTap: enabled ? _clockOut : null,
           borderRadius: BorderRadius.circular(26.r),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              SvgPicture.asset(
-                AppAssets.icClock,
-                width: 18.w,
-                height: 18.w,
-                colorFilter: ColorFilter.mode(
-                  _isSynced ? AppColors.white : const Color(0xFF98A6B8),
-                  BlendMode.srcIn,
+              if (_isClockingOut) ...[
+                SizedBox(
+                  width: 18.w,
+                  height: 18.w,
+                  child: const CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.white,
+                  ),
                 ),
-              ),
-              10.horizontalSpace,
-              Text(
-                'End my day',
-                style: TextStyle(
-                  fontFamily: AppTypography.poppinsFont,
-                  fontSize: 15.5.sp,
-                  fontWeight: FontWeight.w700,
-                  color: _isSynced ? AppColors.white : const Color(0xFF98A6B8),
+                10.horizontalSpace,
+                Text(
+                  'Ending day...',
+                  style: TextStyle(
+                    fontFamily: AppTypography.poppinsFont,
+                    fontSize: 15.5.sp,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.white,
+                  ),
                 ),
-              ),
+              ] else ...[
+                SvgPicture.asset(
+                  AppAssets.icClock,
+                  width: 18.w,
+                  height: 18.w,
+                  colorFilter: ColorFilter.mode(fgColor, BlendMode.srcIn),
+                ),
+                10.horizontalSpace,
+                Text(
+                  'End my day',
+                  style: TextStyle(
+                    fontFamily: AppTypography.poppinsFont,
+                    fontSize: 15.5.sp,
+                    fontWeight: FontWeight.w700,
+                    color: fgColor,
+                  ),
+                ),
+              ],
             ],
           ),
         ),

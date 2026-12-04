@@ -11,6 +11,14 @@ const String resetPassword = "/api/mob/reset-password";
 const String appConfig = "/api/mob/app-config";
 const String technicianTodayRoutes = "/api/mob/technician/routes/today";
 const String technicianBadges = "/api/mob/technician/badges";
+const String technicianCurrentShift = "/api/mob/technician/shifts/current";
+const String technicianClockIn = "/api/mob/technician/shifts/clock-in";
+const String technicianClockOut = "/api/mob/technician/shifts/clock-out";
+const String technicianEndOfDay = "/api/mob/technician/shifts/end-of-day";
+const String technicianBreak = "/api/mob/technician/shifts/break";
+const String technicianSyncFlush = "/api/mob/technician/sync/flush";
+const String technicianLocation = "/api/mob/technician/location";
+const String technicianRoutes = "/api/mob/technician/routes";
 
 // Request codes
 const int loginApiReq = 1;
@@ -21,4 +29,15 @@ const int resetPasswordReq = 5;
 const int appConfigReq = 6;
 const int technicianTodayRoutesReq = 7;
 const int technicianBadgesReq = 8;
+const int technicianCurrentShiftReq = 9;
+const int technicianRouteOptimizeReq = 10;
+const int technicianRouteOrderReq = 11;
+const int technicianClockInReq = 12;
+const int technicianLocationReq = 13;
+const int technicianBreakReq = 14;
+const int technicianEndOfDayReq = 15;
+const int technicianClockOutReq = 16;
+const int technicianSyncFlushReq = 17;
+
+
 

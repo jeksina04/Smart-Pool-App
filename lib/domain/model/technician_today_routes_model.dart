@@ -1,3 +1,26 @@
+int? _parseInt(dynamic val) {
+  if (val == null) return null;
+  if (val is int) return val;
+  if (val is num) return val.toInt();
+  return int.tryParse(val.toString());
+}
+
+num? _parseNum(dynamic val) {
+  if (val == null) return null;
+  if (val is num) return val;
+  return num.tryParse(val.toString());
+}
+
+bool? _parseBool(dynamic val) {
+  if (val == null) return null;
+  if (val is bool) return val;
+  if (val is num) return val == 1;
+  final s = val.toString().toLowerCase();
+  if (s == 'true' || s == '1') return true;
+  if (s == 'false' || s == '0') return false;
+  return null;
+}
+
 class TechnicianTodayRoutesResModel {
   final bool? success;
   final String? message;
@@ -18,8 +41,8 @@ class TechnicianTodayRoutesResModel {
       }
     }
     return TechnicianTodayRoutesResModel(
-      success: json['success'] as bool?,
-      message: json['message'] as String?,
+      success: _parseBool(json['success']),
+      message: json['message']?.toString(),
       data: json['data'] != null
           ? TechnicianTodayRoutesData.fromJson(json['data'])
           : null,
@@ -75,12 +98,16 @@ class TechnicianTodayRoutesData {
       }
     }
 
+    final serviceDaysRaw = json['serviceDays'] ?? json['service_days'];
+    final previousVisitsRaw = json['previousVisits'] ?? json['previous_visits'];
+    final catalogItemsRaw = json['catalogItems'] ?? json['catalog_items'];
+    final readingConfigRaw = json['readingConfig'] ?? json['reading_config'];
+    final dosageRulesRaw = json['dosageRules'] ?? json['dosage_rules'];
+
     return TechnicianTodayRoutesData(
-      configVersion: json['config_version'] as String?,
-      cachedAt: json['cached_at'] as String?,
-      serviceDays: (json['service_days'] as List?)
-          ?.map((e) => e.toString())
-          .toList(),
+      configVersion: (json['configVersion'] ?? json['config_version'])?.toString(),
+      cachedAt: (json['cachedAt'] ?? json['cached_at'])?.toString(),
+      serviceDays: (serviceDaysRaw as List?)?.map((e) => e.toString()).toList(),
       routes: (json['routes'] as List?)
           ?.map((e) => RouteModel.fromJson(e))
           .toList(),
@@ -90,20 +117,20 @@ class TechnicianTodayRoutesData {
       customers: (json['customers'] as List?)
           ?.map((e) => CustomerModel.fromJson(e))
           .toList(),
-      previousVisits: (json['previous_visits'] as List?)
+      previousVisits: (previousVisitsRaw as List?)
           ?.map((e) => PreviousVisitModel.fromJson(e))
           .toList(),
       checklists: (json['checklists'] as List?)
           ?.map((e) => ChecklistModel.fromJson(e))
           .toList(),
-      catalogItems: (json['catalog_items'] as List?)
+      catalogItems: (catalogItemsRaw as List?)
           ?.map((e) => CatalogItemModel.fromJson(e))
           .toList(),
-      readingConfig: json['reading_config'] != null
-          ? ReadingConfigModel.fromJson(json['reading_config'])
+      readingConfig: readingConfigRaw != null
+          ? ReadingConfigModel.fromJson(readingConfigRaw)
           : null,
-      dosageRules: json['dosage_rules'] != null
-          ? DosageRulesModel.fromJson(json['dosage_rules'])
+      dosageRules: dosageRulesRaw != null
+          ? DosageRulesModel.fromJson(dosageRulesRaw)
           : null,
       branding: json['branding'] != null
           ? BrandingModel.fromJson(json['branding'])
@@ -116,28 +143,28 @@ class TechnicianTodayRoutesData {
 
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};
-    if (configVersion != null) map['config_version'] = configVersion;
-    if (cachedAt != null) map['cached_at'] = cachedAt;
-    if (serviceDays != null) map['service_days'] = serviceDays;
+    if (configVersion != null) map['configVersion'] = configVersion;
+    if (cachedAt != null) map['cachedAt'] = cachedAt;
+    if (serviceDays != null) map['serviceDays'] = serviceDays;
     if (routes != null) map['routes'] = routes!.map((v) => v.toJson()).toList();
     if (visits != null) map['visits'] = visits!.map((v) => v.toJson()).toList();
     if (customers != null) {
       map['customers'] = customers!.map((v) => v.toJson()).toList();
     }
     if (previousVisits != null) {
-      map['previous_visits'] =
+      map['previousVisits'] =
           previousVisits!.map((v) => v.toJson()).toList();
     }
     if (checklists != null) {
       map['checklists'] = checklists!.map((v) => v.toJson()).toList();
     }
     if (catalogItems != null) {
-      map['catalog_items'] = catalogItems!.map((v) => v.toJson()).toList();
+      map['catalogItems'] = catalogItems!.map((v) => v.toJson()).toList();
     }
     if (readingConfig != null) {
-      map['reading_config'] = readingConfig!.toJson();
+      map['readingConfig'] = readingConfig!.toJson();
     }
-    if (dosageRules != null) map['dosage_rules'] = dosageRules!.toJson();
+    if (dosageRules != null) map['dosageRules'] = dosageRules!.toJson();
     if (branding != null) map['branding'] = branding!.toJson();
     if (permissions != null) map['permissions'] = permissions!.toJson();
     return map;
@@ -176,14 +203,14 @@ class RouteModel {
 
     return RouteModel(
       id: json['id']?.toString(),
-      date: json['date'] as String?,
-      status: json['status'] as String?,
-      publishVersion: json['publish_version'] as int?,
+      date: json['date']?.toString(),
+      status: json['status']?.toString(),
+      publishVersion: _parseInt(json['publishVersion'] ?? json['publish_version']),
       stops: (json['stops'] as List?)
           ?.map((e) => RouteStopModel.fromJson(e))
           .toList(),
-      isToday: json['is_today'] as bool?,
-      nextStopId: json['next_stop_id']?.toString(),
+      isToday: _parseBool(json['isToday'] ?? json['is_today']),
+      nextStopId: (json['nextStopId'] ?? json['next_stop_id'])?.toString(),
       summary: json['summary'] != null
           ? RouteSummaryModel.fromJson(json['summary'])
           : null,
@@ -195,10 +222,10 @@ class RouteModel {
     if (id != null) map['id'] = id;
     if (date != null) map['date'] = date;
     if (status != null) map['status'] = status;
-    if (publishVersion != null) map['publish_version'] = publishVersion;
+    if (publishVersion != null) map['publishVersion'] = publishVersion;
     if (stops != null) map['stops'] = stops!.map((v) => v.toJson()).toList();
-    if (isToday != null) map['is_today'] = isToday;
-    if (nextStopId != null) map['next_stop_id'] = nextStopId;
+    if (isToday != null) map['isToday'] = isToday;
+    if (nextStopId != null) map['nextStopId'] = nextStopId;
     if (summary != null) map['summary'] = summary!.toJson();
     return map;
   }
@@ -228,21 +255,21 @@ class RouteSummaryModel {
       }
     }
     return RouteSummaryModel(
-      stopsTotal: json['stops_total'] as int?,
-      stopsDone: json['stops_done'] as int?,
-      totalMiles: json['total_miles'] as num?,
-      endsAt: json['ends_at'] as String?,
-      endsAtLabel: json['ends_at_label'] as String?,
+      stopsTotal: _parseInt(json['stopsTotal'] ?? json['stops_total']),
+      stopsDone: _parseInt(json['stopsDone'] ?? json['stops_done']),
+      totalMiles: _parseNum(json['totalMiles'] ?? json['total_miles']),
+      endsAt: (json['endsAt'] ?? json['ends_at'])?.toString(),
+      endsAtLabel: (json['endsAtLabel'] ?? json['ends_at_label'])?.toString(),
     );
   }
 
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};
-    if (stopsTotal != null) map['stops_total'] = stopsTotal;
-    if (stopsDone != null) map['stops_done'] = stopsDone;
-    if (totalMiles != null) map['total_miles'] = totalMiles;
-    if (endsAt != null) map['ends_at'] = endsAt;
-    if (endsAtLabel != null) map['ends_at_label'] = endsAtLabel;
+    if (stopsTotal != null) map['stopsTotal'] = stopsTotal;
+    if (stopsDone != null) map['stopsDone'] = stopsDone;
+    if (totalMiles != null) map['totalMiles'] = totalMiles;
+    if (endsAt != null) map['endsAt'] = endsAt;
+    if (endsAtLabel != null) map['endsAtLabel'] = endsAtLabel;
     return map;
   }
 }
@@ -292,27 +319,32 @@ class RouteStopModel {
         return RouteStopModel();
       }
     }
+    final workOrderRaw = json['workOrder'] ?? json['work_order'];
+    final jobTypeRaw = json['jobType'] ?? json['job_type'];
+
     return RouteStopModel(
       id: json['id']?.toString(),
-      sequence: json['sequence'] as int?,
-      visitId: json['visit_id']?.toString(),
-      contractId: json['contract_id']?.toString(),
-      poolId: json['pool_id']?.toString(),
-      estimatedArrival: json['estimated_arrival'] as String?,
-      estimatedDurationMinutes: json['estimated_duration_minutes'] as int?,
-      status: json['status'] as String?,
-      skipReason: json['skip_reason'] as String?,
-      skippedBy: json['skipped_by'] as String?,
-      customerUnavailable: json['customer_unavailable'] as bool?,
-      kind: json['kind'] as String?,
-      workOrder: json['work_order'] != null
-          ? WorkOrderSummaryModel.fromJson(json['work_order'])
+      sequence: _parseInt(json['sequence']),
+      visitId: (json['visitId'] ?? json['visit_id'])?.toString(),
+      contractId: (json['contractId'] ?? json['contract_id'])?.toString(),
+      poolId: (json['poolId'] ?? json['pool_id'])?.toString(),
+      estimatedArrival:
+          (json['estimatedArrival'] ?? json['estimated_arrival'])?.toString(),
+      estimatedDurationMinutes: _parseInt(
+          json['estimatedDurationMinutes'] ?? json['estimated_duration_minutes']),
+      status: json['status']?.toString(),
+      skipReason: (json['skipReason'] ?? json['skip_reason'])?.toString(),
+      skippedBy: (json['skippedBy'] ?? json['skipped_by'])?.toString(),
+      customerUnavailable: _parseBool(
+          json['customerUnavailable'] ?? json['customer_unavailable']),
+      kind: json['kind']?.toString(),
+      workOrder: workOrderRaw != null
+          ? WorkOrderSummaryModel.fromJson(workOrderRaw)
           : null,
-      customerName: json['customer_name'] as String?,
-      jobType: json['job_type'] != null
-          ? JobTypeModel.fromJson(json['job_type'])
-          : null,
-      legMiles: json['leg_miles'] as num?,
+      customerName:
+          (json['customerName'] ?? json['customer_name'])?.toString(),
+      jobType: jobTypeRaw != null ? JobTypeModel.fromJson(jobTypeRaw) : null,
+      legMiles: _parseNum(json['legMiles'] ?? json['leg_miles']),
     );
   }
 
@@ -320,24 +352,24 @@ class RouteStopModel {
     final map = <String, dynamic>{};
     if (id != null) map['id'] = id;
     if (sequence != null) map['sequence'] = sequence;
-    if (visitId != null) map['visit_id'] = visitId;
-    if (contractId != null) map['contract_id'] = contractId;
-    if (poolId != null) map['pool_id'] = poolId;
-    if (estimatedArrival != null) map['estimated_arrival'] = estimatedArrival;
+    if (visitId != null) map['visitId'] = visitId;
+    if (contractId != null) map['contractId'] = contractId;
+    if (poolId != null) map['poolId'] = poolId;
+    if (estimatedArrival != null) map['estimatedArrival'] = estimatedArrival;
     if (estimatedDurationMinutes != null) {
-      map['estimated_duration_minutes'] = estimatedDurationMinutes;
+      map['estimatedDurationMinutes'] = estimatedDurationMinutes;
     }
     if (status != null) map['status'] = status;
-    if (skipReason != null) map['skip_reason'] = skipReason;
-    if (skippedBy != null) map['skipped_by'] = skippedBy;
+    if (skipReason != null) map['skipReason'] = skipReason;
+    if (skippedBy != null) map['skippedBy'] = skippedBy;
     if (customerUnavailable != null) {
-      map['customer_unavailable'] = customerUnavailable;
+      map['customerUnavailable'] = customerUnavailable;
     }
     if (kind != null) map['kind'] = kind;
-    if (workOrder != null) map['work_order'] = workOrder!.toJson();
-    if (customerName != null) map['customer_name'] = customerName;
-    if (jobType != null) map['job_type'] = jobType!.toJson();
-    if (legMiles != null) map['leg_miles'] = legMiles;
+    if (workOrder != null) map['workOrder'] = workOrder!.toJson();
+    if (customerName != null) map['customerName'] = customerName;
+    if (jobType != null) map['jobType'] = jobType!.toJson();
+    if (legMiles != null) map['legMiles'] = legMiles;
     return map;
   }
 }
@@ -364,7 +396,7 @@ class WorkOrderSummaryModel {
     return WorkOrderSummaryModel(
       id: json['id']?.toString(),
       number: json['number']?.toString(),
-      title: json['title'] as String?,
+      title: json['title']?.toString(),
     );
   }
 
@@ -392,8 +424,8 @@ class JobTypeModel {
       }
     }
     return JobTypeModel(
-      key: json['key'] as String?,
-      label: json['label'] as String?,
+      key: json['key']?.toString(),
+      label: json['label']?.toString(),
     );
   }
 
@@ -417,6 +449,7 @@ class VisitModel {
   final String? configVersion;
   final String? customerNotes;
   final String? officeNotes;
+  final String? homeownerNote;
   final List<dynamic>? checklistItems;
   final List<dynamic>? readings;
   final List<dynamic>? media;
@@ -434,6 +467,7 @@ class VisitModel {
     this.configVersion,
     this.customerNotes,
     this.officeNotes,
+    this.homeownerNote,
     this.checklistItems,
     this.readings,
     this.media,
@@ -450,20 +484,28 @@ class VisitModel {
     }
     return VisitModel(
       id: json['id']?.toString(),
-      serviceContractId: json['service_contract_id']?.toString(),
-      poolId: json['pool_id']?.toString(),
-      technicianMembershipId: json['technician_membership_id']?.toString(),
-      status: json['status'] as String?,
-      scheduledAt: json['scheduled_at'] as String?,
-      arrivedAt: json['arrived_at'] as String?,
-      completedAt: json['completed_at'] as String?,
-      configVersion: json['config_version']?.toString(),
-      customerNotes: json['customer_notes'] as String?,
-      officeNotes: json['office_notes'] as String?,
-      checklistItems: json['checklist_items'] as List?,
+      serviceContractId:
+          (json['serviceContractId'] ?? json['service_contract_id'])?.toString(),
+      poolId: (json['poolId'] ?? json['pool_id'])?.toString(),
+      technicianMembershipId:
+          (json['technicianMembershipId'] ?? json['technician_membership_id'])
+              ?.toString(),
+      status: json['status']?.toString(),
+      scheduledAt: (json['scheduledAt'] ?? json['scheduled_at'])?.toString(),
+      arrivedAt: (json['arrivedAt'] ?? json['arrived_at'])?.toString(),
+      completedAt: (json['completedAt'] ?? json['completed_at'])?.toString(),
+      configVersion:
+          (json['configVersion'] ?? json['config_version'])?.toString(),
+      customerNotes:
+          (json['customerNotes'] ?? json['customer_notes'])?.toString(),
+      officeNotes: (json['officeNotes'] ?? json['office_notes'])?.toString(),
+      homeownerNote:
+          (json['homeownerNote'] ?? json['homeowner_note'])?.toString(),
+      checklistItems:
+          (json['checklistItems'] ?? json['checklist_items']) as List?,
       readings: json['readings'] as List?,
       media: json['media'] as List?,
-      etag: json['etag'] as String?,
+      etag: json['etag']?.toString(),
     );
   }
 
@@ -471,20 +513,21 @@ class VisitModel {
     final map = <String, dynamic>{};
     if (id != null) map['id'] = id;
     if (serviceContractId != null) {
-      map['service_contract_id'] = serviceContractId;
+      map['serviceContractId'] = serviceContractId;
     }
-    if (poolId != null) map['pool_id'] = poolId;
+    if (poolId != null) map['poolId'] = poolId;
     if (technicianMembershipId != null) {
-      map['technician_membership_id'] = technicianMembershipId;
+      map['technicianMembershipId'] = technicianMembershipId;
     }
     if (status != null) map['status'] = status;
-    if (scheduledAt != null) map['scheduled_at'] = scheduledAt;
-    if (arrivedAt != null) map['arrived_at'] = arrivedAt;
-    if (completedAt != null) map['completed_at'] = completedAt;
-    if (configVersion != null) map['config_version'] = configVersion;
-    if (customerNotes != null) map['customer_notes'] = customerNotes;
-    if (officeNotes != null) map['office_notes'] = officeNotes;
-    if (checklistItems != null) map['checklist_items'] = checklistItems;
+    if (scheduledAt != null) map['scheduledAt'] = scheduledAt;
+    if (arrivedAt != null) map['arrivedAt'] = arrivedAt;
+    if (completedAt != null) map['completedAt'] = completedAt;
+    if (configVersion != null) map['configVersion'] = configVersion;
+    if (customerNotes != null) map['customerNotes'] = customerNotes;
+    if (officeNotes != null) map['officeNotes'] = officeNotes;
+    if (homeownerNote != null) map['homeownerNote'] = homeownerNote;
+    if (checklistItems != null) map['checklistItems'] = checklistItems;
     if (readings != null) map['readings'] = readings;
     if (media != null) map['media'] = media;
     if (etag != null) map['etag'] = etag;
@@ -524,36 +567,39 @@ class CustomerModel {
       }
     }
     return CustomerModel(
-      contractId: json['contract_id']?.toString(),
-      customerId: json['customer_id']?.toString(),
-      name: json['name'] as String?,
-      phone: json['phone'] as String?,
-      serviceType: json['service_type'] as String?,
+      contractId: (json['contractId'] ?? json['contract_id'])?.toString(),
+      customerId: (json['customerId'] ?? json['customer_id'])?.toString(),
+      name: json['name']?.toString(),
+      phone: json['phone']?.toString(),
+      serviceType: (json['serviceType'] ?? json['service_type'])?.toString(),
       pool: json['pool'] != null
           ? CustomerPoolModel.fromJson(json['pool'])
           : null,
       address: json['address'] != null
           ? CustomerAddressModel.fromJson(json['address'])
           : null,
-      extraChecklistItems: json['extra_checklist_items'] as List?,
-      servicePriceInCents: json['service_price_in_cents'] as int?,
+      extraChecklistItems:
+          (json['extraChecklistItems'] ?? json['extra_checklist_items'])
+              as List?,
+      servicePriceInCents: _parseInt(
+          json['servicePriceInCents'] ?? json['service_price_in_cents']),
     );
   }
 
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};
-    if (contractId != null) map['contract_id'] = contractId;
-    if (customerId != null) map['customer_id'] = customerId;
+    if (contractId != null) map['contractId'] = contractId;
+    if (customerId != null) map['customerId'] = customerId;
     if (name != null) map['name'] = name;
     if (phone != null) map['phone'] = phone;
-    if (serviceType != null) map['service_type'] = serviceType;
+    if (serviceType != null) map['serviceType'] = serviceType;
     if (pool != null) map['pool'] = pool!.toJson();
     if (address != null) map['address'] = address!.toJson();
     if (extraChecklistItems != null) {
-      map['extra_checklist_items'] = extraChecklistItems;
+      map['extraChecklistItems'] = extraChecklistItems;
     }
     if (servicePriceInCents != null) {
-      map['service_price_in_cents'] = servicePriceInCents;
+      map['servicePriceInCents'] = servicePriceInCents;
     }
     return map;
   }
@@ -584,10 +630,10 @@ class CustomerPoolModel {
     }
     return CustomerPoolModel(
       id: json['id']?.toString(),
-      name: json['name'] as String?,
-      volumeGallons: json['volume_gallons'] as int?,
-      sanitizer: json['sanitizer'] as String?,
-      surface: json['surface'] as String?,
+      name: json['name']?.toString(),
+      volumeGallons: _parseInt(json['volumeGallons'] ?? json['volume_gallons']),
+      sanitizer: json['sanitizer']?.toString(),
+      surface: json['surface']?.toString(),
     );
   }
 
@@ -595,7 +641,7 @@ class CustomerPoolModel {
     final map = <String, dynamic>{};
     if (id != null) map['id'] = id;
     if (name != null) map['name'] = name;
-    if (volumeGallons != null) map['volume_gallons'] = volumeGallons;
+    if (volumeGallons != null) map['volumeGallons'] = volumeGallons;
     if (sanitizer != null) map['sanitizer'] = sanitizer;
     if (surface != null) map['surface'] = surface;
     return map;
@@ -634,20 +680,21 @@ class CustomerAddressModel {
       }
     }
     return CustomerAddressModel(
-      line1: json['line1'] as String?,
-      city: json['city'] as String?,
-      state: json['state'] as String?,
-      zip: json['zip'] as String?,
-      lat: json['lat'] as num?,
-      lng: json['lng'] as num?,
-      gateCode: json['gate_code'] as String?,
-      accessNotes: json['access_notes'] as String?,
-      dogsOnSite: json['dogs_on_site'] as bool?,
+      line1: json['line1']?.toString(),
+      city: json['city']?.toString(),
+      state: json['state']?.toString(),
+      zip: json['zip']?.toString(),
+      lat: _parseNum(json['lat']),
+      lng: _parseNum(json['lng']),
+      gateCode: (json['gateCode'] ?? json['gate_code'])?.toString(),
+      accessNotes: (json['accessNotes'] ?? json['access_notes'])?.toString(),
+      dogsOnSite: _parseBool(json['dogsOnSite'] ?? json['dogs_on_site']),
     );
   }
 
   String get fullAddress {
-    final parts = [line1, city, state, zip].where((p) => p != null && p.isNotEmpty).toList();
+    final parts =
+        [line1, city, state, zip].where((p) => p != null && p.isNotEmpty).toList();
     return parts.join(', ');
   }
 
@@ -659,9 +706,9 @@ class CustomerAddressModel {
     if (zip != null) map['zip'] = zip;
     if (lat != null) map['lat'] = lat;
     if (lng != null) map['lng'] = lng;
-    if (gateCode != null) map['gate_code'] = gateCode;
-    if (accessNotes != null) map['access_notes'] = accessNotes;
-    if (dogsOnSite != null) map['dogs_on_site'] = dogsOnSite;
+    if (gateCode != null) map['gateCode'] = gateCode;
+    if (accessNotes != null) map['accessNotes'] = accessNotes;
+    if (dogsOnSite != null) map['dogsOnSite'] = dogsOnSite;
     return map;
   }
 }
@@ -691,9 +738,10 @@ class PreviousVisitModel {
     }
     return PreviousVisitModel(
       id: json['id']?.toString(),
-      poolId: json['pool_id']?.toString(),
-      completedAt: json['completed_at'] as String?,
-      customerNotes: json['customer_notes'] as String?,
+      poolId: (json['poolId'] ?? json['pool_id'])?.toString(),
+      completedAt: (json['completedAt'] ?? json['completed_at'])?.toString(),
+      customerNotes:
+          (json['customerNotes'] ?? json['customer_notes'])?.toString(),
       readings: (json['readings'] as List?)
           ?.map((e) => ReadingItemModel.fromJson(e))
           .toList(),
@@ -703,9 +751,9 @@ class PreviousVisitModel {
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};
     if (id != null) map['id'] = id;
-    if (poolId != null) map['pool_id'] = poolId;
-    if (completedAt != null) map['completed_at'] = completedAt;
-    if (customerNotes != null) map['customer_notes'] = customerNotes;
+    if (poolId != null) map['poolId'] = poolId;
+    if (completedAt != null) map['completedAt'] = completedAt;
+    if (customerNotes != null) map['customerNotes'] = customerNotes;
     if (readings != null) {
       map['readings'] = readings!.map((v) => v.toJson()).toList();
     }
@@ -729,9 +777,9 @@ class ReadingItemModel {
       }
     }
     return ReadingItemModel(
-      parameter: json['parameter'] as String?,
-      value: json['value'] as num?,
-      unit: json['unit'] as String?,
+      parameter: json['parameter']?.toString(),
+      value: _parseNum(json['value']),
+      unit: json['unit']?.toString(),
     );
   }
 
@@ -769,9 +817,9 @@ class ChecklistModel {
     }
     return ChecklistModel(
       id: json['id']?.toString(),
-      name: json['name'] as String?,
-      serviceType: json['service_type'] as String?,
-      version: json['version'] as int?,
+      name: json['name']?.toString(),
+      serviceType: (json['serviceType'] ?? json['service_type'])?.toString(),
+      version: _parseInt(json['version']),
       items: (json['items'] as List?)
           ?.map((e) => ChecklistTaskItemModel.fromJson(e))
           .toList(),
@@ -782,7 +830,7 @@ class ChecklistModel {
     final map = <String, dynamic>{};
     if (id != null) map['id'] = id;
     if (name != null) map['name'] = name;
-    if (serviceType != null) map['service_type'] = serviceType;
+    if (serviceType != null) map['serviceType'] = serviceType;
     if (version != null) map['version'] = version;
     if (items != null) map['items'] = items!.map((v) => v.toJson()).toList();
     return map;
@@ -791,17 +839,21 @@ class ChecklistModel {
 
 class ChecklistTaskItemModel {
   final String? id;
+  final String? mongoId;
   final String? label;
   final bool? isRequired;
   final bool? requiresPhoto;
   final int? order;
+  final String? section;
 
   ChecklistTaskItemModel({
     this.id,
+    this.mongoId,
     this.label,
     this.isRequired,
     this.requiresPhoto,
     this.order,
+    this.section,
   });
 
   factory ChecklistTaskItemModel.fromJson(dynamic json) {
@@ -814,20 +866,24 @@ class ChecklistTaskItemModel {
     }
     return ChecklistTaskItemModel(
       id: json['id']?.toString(),
-      label: json['label'] as String?,
-      isRequired: json['isRequired'] as bool?,
-      requiresPhoto: json['requiresPhoto'] as bool?,
-      order: json['order'] as int?,
+      mongoId: json['_id']?.toString(),
+      label: json['label']?.toString(),
+      isRequired: _parseBool(json['isRequired'] ?? json['is_required']),
+      requiresPhoto: _parseBool(json['requiresPhoto'] ?? json['requires_photo']),
+      order: _parseInt(json['order']),
+      section: json['section']?.toString(),
     );
   }
 
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};
     if (id != null) map['id'] = id;
+    if (mongoId != null) map['_id'] = mongoId;
     if (label != null) map['label'] = label;
     if (isRequired != null) map['isRequired'] = isRequired;
     if (requiresPhoto != null) map['requiresPhoto'] = requiresPhoto;
     if (order != null) map['order'] = order;
+    if (section != null) map['section'] = section;
     return map;
   }
 }
@@ -855,9 +911,9 @@ class CatalogItemModel {
     }
     return CatalogItemModel(
       id: json['id']?.toString(),
-      name: json['name'] as String?,
-      unit: json['unit'] as String?,
-      defaultPrice: json['default_price'] as int?,
+      name: json['name']?.toString(),
+      unit: json['unit']?.toString(),
+      defaultPrice: _parseInt(json['defaultPrice'] ?? json['default_price']),
     );
   }
 
@@ -866,7 +922,7 @@ class CatalogItemModel {
     if (id != null) map['id'] = id;
     if (name != null) map['name'] = name;
     if (unit != null) map['unit'] = unit;
-    if (defaultPrice != null) map['default_price'] = defaultPrice;
+    if (defaultPrice != null) map['defaultPrice'] = defaultPrice;
     return map;
   }
 }
@@ -934,16 +990,16 @@ class ReadingConfigParamModel {
       }
     }
     return ReadingConfigParamModel(
-      code: json['code'] as String?,
-      label: json['label'] as String?,
-      unit: json['unit'] as String?,
-      minNormal: json['min_normal'] as num?,
-      maxNormal: json['max_normal'] as num?,
-      minAllowed: json['min_allowed'] as num?,
-      maxAllowed: json['max_allowed'] as num?,
-      step: json['step'] as num?,
-      required: json['required'] as bool?,
-      version: json['version'] as int?,
+      code: json['code']?.toString(),
+      label: json['label']?.toString(),
+      unit: json['unit']?.toString(),
+      minNormal: _parseNum(json['minNormal'] ?? json['min_normal']),
+      maxNormal: _parseNum(json['maxNormal'] ?? json['max_normal']),
+      minAllowed: _parseNum(json['minAllowed'] ?? json['min_allowed']),
+      maxAllowed: _parseNum(json['maxAllowed'] ?? json['max_allowed']),
+      step: _parseNum(json['step']),
+      required: _parseBool(json['required']),
+      version: _parseInt(json['version']),
     );
   }
 
@@ -952,10 +1008,10 @@ class ReadingConfigParamModel {
     if (code != null) map['code'] = code;
     if (label != null) map['label'] = label;
     if (unit != null) map['unit'] = unit;
-    if (minNormal != null) map['min_normal'] = minNormal;
-    if (maxNormal != null) map['max_normal'] = maxNormal;
-    if (minAllowed != null) map['min_allowed'] = minAllowed;
-    if (maxAllowed != null) map['max_allowed'] = maxAllowed;
+    if (minNormal != null) map['minNormal'] = minNormal;
+    if (maxNormal != null) map['maxNormal'] = maxNormal;
+    if (minAllowed != null) map['minAllowed'] = minAllowed;
+    if (maxAllowed != null) map['maxAllowed'] = maxAllowed;
     if (step != null) map['step'] = step;
     if (required != null) map['required'] = required;
     if (version != null) map['version'] = version;
@@ -978,7 +1034,7 @@ class DosageRulesModel {
       }
     }
     return DosageRulesModel(
-      version: json['version'] as String?,
+      version: json['version']?.toString(),
       rules: (json['rules'] as List?)
           ?.map((e) => DosageRuleItemModel.fromJson(e))
           .toList(),
@@ -1029,16 +1085,19 @@ class DosageRuleItemModel {
       }
     }
     return DosageRuleItemModel(
-      parameterCode: json['parameterCode'] as String?,
-      when: json['when'] as String?,
-      threshold: json['threshold'] as num?,
-      target: json['target'] as num?,
-      chemicalName: json['chemicalName'] as String?,
-      unit: json['unit'] as String?,
-      factorPer10kGal: json['factorPer10kGal'] as num?,
-      minDose: json['minDose'] as num?,
-      instructions: json['instructions'] as String?,
-      warningText: json['warningText'] as String?,
+      parameterCode:
+          (json['parameterCode'] ?? json['parameter_code'])?.toString(),
+      when: json['when']?.toString(),
+      threshold: _parseNum(json['threshold']),
+      target: _parseNum(json['target']),
+      chemicalName:
+          (json['chemicalName'] ?? json['chemical_name'])?.toString(),
+      unit: json['unit']?.toString(),
+      factorPer10kGal:
+          _parseNum(json['factorPer10kGal'] ?? json['factor_per_10k_gal']),
+      minDose: _parseNum(json['minDose'] ?? json['min_dose']),
+      instructions: json['instructions']?.toString(),
+      warningText: (json['warningText'] ?? json['warning_text'])?.toString(),
     );
   }
 
@@ -1084,21 +1143,23 @@ class BrandingModel {
       }
     }
     return BrandingModel(
-      tradingName: json['trading_name'] as String?,
-      logoUrl: json['logo_url'] as String?,
-      invoiceAccentColor: json['invoice_accent_color'] as String?,
-      phone: json['phone'] as String?,
-      email: json['email'] as String?,
-      timezone: json['timezone'] as String?,
+      tradingName: (json['tradingName'] ?? json['trading_name'])?.toString(),
+      logoUrl: (json['logoUrl'] ?? json['logo_url'])?.toString(),
+      invoiceAccentColor:
+          (json['invoiceAccentColor'] ?? json['invoice_accent_color'])
+              ?.toString(),
+      phone: json['phone']?.toString(),
+      email: json['email']?.toString(),
+      timezone: json['timezone']?.toString(),
     );
   }
 
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};
-    if (tradingName != null) map['trading_name'] = tradingName;
-    if (logoUrl != null) map['logo_url'] = logoUrl;
+    if (tradingName != null) map['tradingName'] = tradingName;
+    if (logoUrl != null) map['logoUrl'] = logoUrl;
     if (invoiceAccentColor != null) {
-      map['invoice_accent_color'] = invoiceAccentColor;
+      map['invoiceAccentColor'] = invoiceAccentColor;
     }
     if (phone != null) map['phone'] = phone;
     if (email != null) map['email'] = email;
@@ -1122,15 +1183,15 @@ class PermissionsModel {
       }
     }
     return PermissionsModel(
-      showPrices: json['show_prices'] as bool?,
-      canOptimise: json['can_optimise'] as bool?,
+      showPrices: _parseBool(json['showPrices'] ?? json['show_prices']),
+      canOptimise: _parseBool(json['canOptimise'] ?? json['can_optimise']),
     );
   }
 
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};
-    if (showPrices != null) map['show_prices'] = showPrices;
-    if (canOptimise != null) map['can_optimise'] = canOptimise;
+    if (showPrices != null) map['showPrices'] = showPrices;
+    if (canOptimise != null) map['canOptimise'] = canOptimise;
     return map;
   }
 }

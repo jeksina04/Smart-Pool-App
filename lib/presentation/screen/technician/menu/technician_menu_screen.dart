@@ -7,6 +7,7 @@ import 'package:flutter_skeleton/util/app_assets.dart';
 
 import 'package:flutter_skeleton/data/storage/storage.dart';
 import 'package:flutter_skeleton/presentation/service/navigation.dart';
+import 'package:flutter_skeleton/presentation/service/technician_location_tracker.dart';
 import 'package:get_it/get_it.dart';
 
 import 'widgets/technician_menu_header.dart';
@@ -344,6 +345,7 @@ class TechnicianMenuScreen extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: () async {
+            GetIt.I.get<TechnicianLocationTracker>().stop();
             if (onLogout != null) {
               onLogout!();
             } else {

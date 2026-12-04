@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_skeleton/data/storage/storage.dart';
 import 'package:flutter_skeleton/presentation/service/navigation.dart';
+import 'package:flutter_skeleton/presentation/service/technician_location_tracker.dart';
 import 'package:flutter_skeleton/util/app_colors.dart';
 import 'package:flutter_skeleton/util/app_typography.dart';
 import 'package:get_it/get_it.dart';
@@ -390,6 +391,7 @@ class _TechnicianSettingsScreenState extends State<TechnicianSettingsScreen> {
         color: Colors.transparent,
         child: InkWell(
           onTap: () async {
+            GetIt.I.get<TechnicianLocationTracker>().stop();
             await GetIt.I<StorageService>().clear();
             Navigator.of(context).pushNamedAndRemoveUntil(
               Routes.login,
