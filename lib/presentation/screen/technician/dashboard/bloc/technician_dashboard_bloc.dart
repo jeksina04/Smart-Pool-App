@@ -3,6 +3,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
 import 'package:flutter_skeleton/data/storage/storage.dart';
 import 'package:flutter_skeleton/domain/interactor/interactor.dart';
+import 'package:flutter_skeleton/domain/interactor/technician_profile_interactor.dart';
+import 'package:flutter_skeleton/domain/repo/technician_routes_repo.dart';
+import 'package:flutter_skeleton/presentation/screen/technician/dashboard/data_source/technician_routes_data_source_impl.dart';
 import 'technician_dashboard_event.dart';
 import 'technician_dashboard_state.dart';
 
@@ -78,6 +81,27 @@ class TechnicianDashboardBloc
         }
       } catch (_) {
         // Silently ignore badge fetch error or keep previous counts
+      }
+    });
+
+    on<FetchProfileEvent>((event, emit) async {
+      final storage = GetIt.I.get<StorageService>();
+      final cachedProfile = storage.technicianProfile?.data;
+      if (cachedProfile != null) {
+        emit(TechnicianProfileLoadedState(cachedProfile));
+      }
+
+      try {
+        final response = GetIt.I.isRegistered<GetTechnicianProfile>()
+            ? await GetIt.I.get<GetTechnicianProfile>().invoke()
+            : await TechnicianRoutesRepo(TechnicianRoutesDataSourceImpl())
+                .getProfile();
+        if (response.data != null) {
+          storage.technicianProfile = response;
+          emit(TechnicianProfileLoadedState(response.data!));
+        }
+      } catch (_) {
+        // Silently ignore profile fetch error and keep cached data if present
       }
     });
   }

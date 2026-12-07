@@ -1,36 +1,344 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:get_it/get_it.dart';
+import 'package:intl/intl.dart';
+
+import 'package:flutter_skeleton/data/api/api_caller.dart';
+import 'package:flutter_skeleton/data/api/api_service.dart';
+import 'package:flutter_skeleton/data/storage/storage.dart';
+import 'package:flutter_skeleton/domain/interactor/technician_visit_brief_interactor.dart';
+import 'package:flutter_skeleton/domain/interactor/technician_visit_start_interactor.dart';
+import 'package:flutter_skeleton/domain/model/technician_visit_brief_model.dart';
+import 'package:flutter_skeleton/domain/repo/technician_routes_repo.dart';
+import 'package:flutter_skeleton/presentation/custom/full_screen_loader.dart';
+import 'package:flutter_skeleton/presentation/screen/technician/dashboard/data_source/technician_routes_data_source_impl.dart';
 import 'package:flutter_skeleton/presentation/service/navigation.dart';
 import 'package:flutter_skeleton/util/app_assets.dart';
 import 'package:flutter_skeleton/util/app_colors.dart';
 import 'package:flutter_skeleton/util/app_typography.dart';
 
-/// Screen: "T · Stop detail — Briefing before job start"
-/// Displays 30-second brief:
-/// - "What is different about this pool today"
-/// - Chlorine drift card with test history chips
-/// - Open work order row
-/// - On your truck for this stop row
-/// - Gate code row
-/// - Last visit row
-/// - Account standing banner
-/// - Customer note banner
-/// - Big "Start the job" button
-class TechStopBriefingScreen extends StatelessWidget {
+/// Screen: "T34 · Stop detail — Briefing before job start"
+/// Loads brief from GET /api/mob/technician/visits/{id}/brief and calls
+/// POST /api/mob/technician/visits/{id}/start on "Start the job".
+class TechStopBriefingScreen extends StatefulWidget {
+  final String? visitId;
+  final String? etag;
+  final String address;
   final String customerName;
   final String gateCode;
   final String dogStatus;
 
   const TechStopBriefingScreen({
     super.key,
+    this.visitId,
+    this.etag,
+    this.address = '',
     this.customerName = 'Alicia Keys',
     this.gateCode = '#1324',
     this.dogStatus = 'dog in the garden',
   });
 
   @override
+  State<TechStopBriefingScreen> createState() => _TechStopBriefingScreenState();
+}
+
+class _TechStopBriefingScreenState extends State<TechStopBriefingScreen> {
+  String? _resolvedVisitId;
+  String? _etag;
+  TechnicianVisitBriefData? _briefData;
+  bool _isLoading = false;
+  bool _isStartingJob = false;
+  String? _pendingStartIdempotencyKey;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolvedVisitId = _findVisitId();
+    _etag = widget.etag ??
+        (_resolvedVisitId != null && _resolvedVisitId!.isNotEmpty
+            ? GetIt.I.get<StorageService>().getVisitEtag(_resolvedVisitId!)
+            : null);
+    if (_resolvedVisitId != null && _resolvedVisitId!.isNotEmpty) {
+      _fetchBrief();
+    }
+  }
+
+  String? _findVisitId() {
+    final direct = widget.visitId?.trim();
+    if (direct != null && direct.isNotEmpty) return direct;
+
+    final name = widget.customerName.trim();
+    if (name.isNotEmpty) {
+      try {
+        return GetIt.I
+            .get<StorageService>()
+            .todayRoutes
+            ?.data
+            ?.resolveLinkIds(customerName: name)
+            .visitId;
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  bool get _hasVisitId =>
+      _resolvedVisitId != null && _resolvedVisitId!.trim().isNotEmpty;
+
+  TechnicianRoutesRepo _createRepo() =>
+      TechnicianRoutesRepo(TechnicianRoutesDataSourceImpl());
+
+  Future<void> _fetchBrief() async {
+    final id = (_resolvedVisitId ?? _findVisitId())?.trim();
+    if (id == null || id.isEmpty) return;
+    _resolvedVisitId = id;
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final res = GetIt.I.isRegistered<GetTechnicianVisitBrief>()
+          ? await GetIt.I.get<GetTechnicianVisitBrief>()(id)
+          : await _createRepo().getVisitBrief(id);
+      if (!mounted) return;
+      setState(() {
+        _briefData = res.data;
+        _isLoading = false;
+      });
+    } catch (e) {
+      debugPrint('TechStopBriefingScreen fetchBrief error: $e');
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage =
+            e is HttpException ? e.message : 'Unable to load briefing.';
+      });
+    }
+  }
+
+  void _openChecklist() {
+    Navigator.of(context).pushNamed(
+      Routes.techChecklist,
+      arguments: {
+        'visitId': _resolvedVisitId,
+        'etag': _etag,
+        'customerName': _customerName,
+        'title': 'Checklist',
+      },
+    );
+  }
+
+  Future<void> _onStartJobPressed() async {
+    if (_isStartingJob) return;
+
+    final id = (_resolvedVisitId ?? _findVisitId())?.trim();
+    if (id == null || id.isEmpty) {
+      _openChecklist();
+      return;
+    }
+    _resolvedVisitId = id;
+
+    _pendingStartIdempotencyKey ??= ApiService.generateUuidV4();
+    setState(() {
+      _isStartingJob = true;
+    });
+
+    try {
+      final res = GetIt.I.isRegistered<StartTechnicianVisit>()
+          ? await GetIt.I.get<StartTechnicianVisit>()(
+              visitId: id,
+              idempotencyKey: _pendingStartIdempotencyKey,
+            )
+          : await _createRepo().startVisit(
+              visitId: id,
+              idempotencyKey: _pendingStartIdempotencyKey,
+            );
+      if (!mounted) return;
+
+      _pendingStartIdempotencyKey = null;
+      final newEtag = res.etag ?? res.data?.etag;
+      if (newEtag != null && newEtag.isNotEmpty) {
+        _etag = newEtag;
+        GetIt.I.get<StorageService>().setVisitEtag(id, newEtag);
+      }
+
+      setState(() {
+        _isStartingJob = false;
+      });
+      _openChecklist();
+    } catch (e) {
+      debugPrint('TechStopBriefingScreen startVisit error: $e');
+      if (!mounted) return;
+
+      final errText = e is HttpException ? e.message : e.toString();
+      final lowerErr = errText.toLowerCase();
+      final isOffline = e is SocketException ||
+          lowerErr.contains('internet not connected') ||
+          lowerErr.contains('socketexception');
+
+      if (isOffline) {
+        GetIt.I.get<StorageService>().enqueueOfflineAction({
+          'type': 'visit_start',
+          'visitId': id,
+          'idempotencyKey': _pendingStartIdempotencyKey,
+          'queuedAt': DateTime.now().toUtc().toIso8601String(),
+          'payload': <String, dynamic>{},
+        });
+        _pendingStartIdempotencyKey = null;
+        setState(() {
+          _isStartingJob = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Offline: visit start queued for sync.'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+        _openChecklist();
+        return;
+      }
+
+      if (e is ApiException && e.statusCode == 409) {
+        _pendingStartIdempotencyKey = null;
+        setState(() {
+          _isStartingJob = false;
+        });
+        final codeUpper = (e.code ?? '').toUpperCase();
+        final msgUpper = e.message.toUpperCase();
+        final isVersionConflict = codeUpper == 'VERSION_CONFLICT' ||
+            msgUpper.contains('VERSION_CONFLICT');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              e.message.isNotEmpty
+                  ? e.message
+                  : (isVersionConflict
+                      ? 'Visit changed on server. Reloading stop detail.'
+                      : 'Visit already completed.'),
+            ),
+            duration: const Duration(seconds: 3),
+          ),
+        );
+        if (isVersionConflict) {
+          Navigator.of(context).pop(true);
+        }
+        return;
+      }
+
+      // Retain _pendingStartIdempotencyKey so retrying reuses the exact same key.
+      setState(() {
+        _isStartingJob = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            errText.isNotEmpty
+                ? errText
+                : 'Failed to start job. Tap again to retry.',
+          ),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
+  }
+
+  String get _customerName {
+    final apiName = _briefData?.customer?.name?.trim();
+    if (apiName != null && apiName.isNotEmpty) return apiName;
+    return widget.customerName;
+  }
+
+  String _formatShortDate(String? rawDate) {
+    final trimmed = rawDate?.trim() ?? '';
+    if (trimmed.isEmpty) return '';
+    final dateOnlyMatch =
+        RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(trimmed);
+    if (dateOnlyMatch != null) {
+      final dt = DateTime(
+        int.parse(dateOnlyMatch.group(1)!),
+        int.parse(dateOnlyMatch.group(2)!),
+        int.parse(dateOnlyMatch.group(3)!),
+      );
+      return DateFormat('d MMM').format(dt);
+    }
+    final parsed = DateTime.tryParse(trimmed);
+    if (parsed != null) {
+      return DateFormat('d MMM').format(parsed.toLocal());
+    }
+    return trimmed;
+  }
+
+  bool _isTodayDate(String? rawDate) {
+    final parsed = DateTime.tryParse(rawDate?.trim() ?? '');
+    if (parsed == null) return false;
+    final local = parsed.toLocal();
+    final now = DateTime.now();
+    return local.year == now.year &&
+        local.month == now.month &&
+        local.day == now.day;
+  }
+
+  String _formatNum(num value) {
+    if (value % 1 == 0) return value.toInt().toString();
+    return value.toString();
+  }
+
+  String _shortParamTag(String? parameter, String? label) {
+    final p = (parameter ?? '').trim().toLowerCase();
+    switch (p) {
+      case 'free_chlorine':
+      case 'chlorine':
+      case 'fc':
+        return 'FC';
+      case 'ph':
+        return 'pH';
+      case 'alkalinity':
+      case 'total_alkalinity':
+      case 'ta':
+        return 'TA';
+      case 'calcium_hardness':
+      case 'calcium':
+      case 'ch':
+        return 'CH';
+      case 'cyanuric_acid':
+      case 'cya':
+        return 'CYA';
+      case 'salt':
+        return 'Salt';
+      case 'tds':
+        return 'TDS';
+      default:
+        final l = (label ?? '').trim();
+        if (l.isEmpty) return '';
+        return l.split(' ').first;
+    }
+  }
+
+  String _capitalizeWord(String raw) {
+    final t = raw.trim().replaceAll('_', ' ');
+    if (t.isEmpty) return '';
+    return '${t[0].toUpperCase()}${t.substring(1)}';
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (_isLoading && _briefData == null) {
+      return const FullScreenLoader();
+    }
+
+    final data = _briefData;
+    final trends = data != null ? (data.trends ?? const []) : null;
+    final woCustomerNotes = data != null
+        ? (data.openWorkOrders ?? const <BriefWorkOrderModel>[])
+            .where((w) => w.customerNote?.trim().isNotEmpty == true)
+            .toList()
+        : null;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF7FAFC),
       body: SafeArea(
@@ -40,64 +348,136 @@ class TechStopBriefingScreen extends StatelessWidget {
             _buildHeaderBar(context),
 
             Expanded(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 8.h),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Subtitle: "What is different about this pool today"
-                    Text(
-                      'What is different about this pool today',
-                      style: TextStyle(
-                        fontFamily: AppTypography.poppinsFont,
-                        fontSize: 13.5.sp,
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xFF7D8A99),
-                      ),
-                    ),
-                    12.verticalSpace,
+              child: RefreshIndicator(
+                onRefresh: _hasVisitId ? _fetchBrief : () async {},
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                  padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 8.h),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_errorMessage != null && data == null)
+                        _buildErrorBanner(_errorMessage!),
 
-                    // Card 1: Chlorine drifting card
-                    _buildChlorineDriftCard(),
-                    16.verticalSpace,
-
-                    // Card 2: Actions & Info list card (Open work order, Truck items, Gate code, Last visit)
-                    _buildInfoListCard(context),
-                    14.verticalSpace,
-
-                    // Banner 1: Account is in good standing (Light blue banner)
-                    _buildAccountStandingBanner(),
-                    10.verticalSpace,
-
-                    // Banner 2: Customer note (Amber banner)
-                    _buildCustomerNoteBanner(),
-                    20.verticalSpace,
-
-                    // Big "Start the job" button (primary blue pill with checkmark)
-                    _buildStartJobButton(context),
-                    14.verticalSpace,
-
-                    // Footer footnote text
-                    Center(
-                      child: Text(
-                        'Everything here came from data already on the phone — no extra taps, no waiting on signal.',
-                        textAlign: TextAlign.center,
+                      // Static Subtitle: "What is different about this pool today"
+                      Text(
+                        'What is different about this pool today',
                         style: TextStyle(
                           fontFamily: AppTypography.poppinsFont,
-                          fontSize: 12.sp,
+                          fontSize: 13.5.sp,
+                          fontWeight: FontWeight.w500,
                           color: const Color(0xFF7D8A99),
-                          height: 1.4,
                         ),
                       ),
-                    ),
-                    24.verticalSpace,
-                  ],
+                      12.verticalSpace,
+
+                      // Trend Cards (hidden when trends is null or empty in API mode)
+                      if (data == null && !_hasVisitId) ...[
+                        _buildPreviewTrendCard(),
+                        16.verticalSpace,
+                      ] else if (trends != null && trends.isNotEmpty) ...[
+                        for (var i = 0; i < trends.length; i++) ...[
+                          _buildApiTrendCard(trends[i]),
+                          if (i != trends.length - 1) 12.verticalSpace,
+                        ],
+                        16.verticalSpace,
+                      ],
+
+                      // Info List Card (Open work orders, Truck items, Gate code, Last visit)
+                      _buildInfoListSection(context, data),
+
+                      // Account standing banner (hidden when account == null)
+                      if (data == null && !_hasVisitId) ...[
+                        _buildAccountStandingBanner(inGoodStanding: true),
+                        10.verticalSpace,
+                      ] else if (data?.account?.inGoodStanding != null) ...[
+                        _buildAccountStandingBanner(
+                          inGoodStanding: data!.account!.inGoodStanding!,
+                        ),
+                        10.verticalSpace,
+                      ],
+
+                      // Customer notes from openWorkOrders[].customerNote (null -> hide)
+                      if (data == null && !_hasVisitId) ...[
+                        _buildCustomerNoteBanner(
+                          dateLabel: '2 Aug',
+                          note:
+                              '“Please close the side gate, the dog gets out.”',
+                        ),
+                        20.verticalSpace,
+                      ] else if (woCustomerNotes != null &&
+                          woCustomerNotes.isNotEmpty) ...[
+                        for (var i = 0; i < woCustomerNotes.length; i++) ...[
+                          _buildCustomerNoteBanner(
+                            dateLabel: _formatShortDate(
+                              woCustomerNotes[i].scheduledDate,
+                            ),
+                            note: woCustomerNotes[i].customerNote!.trim(),
+                          ),
+                          if (i != woCustomerNotes.length - 1) 8.verticalSpace,
+                        ],
+                        20.verticalSpace,
+                      ] else ...[
+                        10.verticalSpace,
+                      ],
+
+                      // Big "Start the job" button (primary blue pill with checkmark)
+                      _buildStartJobButton(context),
+                      14.verticalSpace,
+
+                      // Static Footer footnote text
+                      Center(
+                        child: Text(
+                          'Everything here came from data already on the phone — no extra taps, no waiting on signal.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: AppTypography.poppinsFont,
+                            fontSize: 12.sp,
+                            color: const Color(0xFF7D8A99),
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                      24.verticalSpace,
+                    ],
+                  ),
                 ),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildErrorBanner(String message) {
+    return Container(
+      width: double.infinity,
+      margin: EdgeInsets.only(bottom: 12.h),
+      padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFDF0F0),
+        borderRadius: BorderRadius.circular(14.r),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                fontFamily: AppTypography.poppinsFont,
+                fontSize: 12.sp,
+                color: const Color(0xFF901815),
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: _fetchBrief,
+            child: const Text('Retry'),
+          ),
+        ],
       ),
     );
   }
@@ -137,13 +517,19 @@ class TechStopBriefingScreen extends StatelessWidget {
               ),
             ),
           ),
-          Text(
-            customerName,
-            style: TextStyle(
-              fontFamily: AppTypography.poppinsFont,
-              fontSize: 17.5.sp,
-              fontWeight: FontWeight.w700,
-              color: AppColors.darkNavy,
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 48.w),
+            child: Text(
+              _customerName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: AppTypography.poppinsFont,
+                fontSize: 17.5.sp,
+                fontWeight: FontWeight.w700,
+                color: AppColors.darkNavy,
+              ),
             ),
           ),
         ],
@@ -151,7 +537,49 @@ class TechStopBriefingScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildChlorineDriftCard() {
+  Widget _buildApiTrendCard(BriefTrendModel trend) {
+    final rawLabel = (trend.label?.trim().isNotEmpty == true)
+        ? trend.label!.trim()
+        : _capitalizeWord(trend.parameter ?? 'Reading');
+    final dir = (trend.direction ?? '').trim().toLowerCase();
+    String titleText;
+    Color pillBg = const Color(0xFFFEF3E2);
+    Color pillText = const Color(0xFFB57008);
+
+    if (dir == 'falling' || dir == 'down' || dir == 'decreasing') {
+      titleText = '$rawLabel has been drifting down';
+    } else if (dir == 'rising' || dir == 'up' || dir == 'increasing') {
+      titleText = '$rawLabel has been drifting up';
+    } else if (dir == 'stable' || dir == 'steady' || dir == 'flat') {
+      titleText = '$rawLabel has been steady';
+      pillBg = const Color(0xFFE2F6EC);
+      pillText = const Color(0xFF0F7645);
+    } else {
+      titleText = dir.isNotEmpty ? '$rawLabel ($dir)' : rawLabel;
+    }
+
+    final paramTag = _shortParamTag(trend.parameter, trend.label);
+    final points = trend.series ?? const <BriefTrendPointModel>[];
+    final chips = <String>[];
+    var hasToday = false;
+    for (final pt in points) {
+      final isToday = _isTodayDate(pt.date);
+      if (isToday) hasToday = true;
+      final dateText = isToday ? 'Today' : _formatShortDate(pt.date);
+      final valueText = pt.value != null ? _formatNum(pt.value!) : '?';
+      final readingPart =
+          paramTag.isNotEmpty ? '$paramTag $valueText' : valueText;
+      chips.add(
+        dateText.isNotEmpty ? '$dateText · $readingPart' : readingPart,
+      );
+    }
+    if (points.isNotEmpty && !hasToday) {
+      final todayReading = paramTag.isNotEmpty ? '$paramTag ?' : '?';
+      chips.add('Today · $todayReading');
+    }
+
+    final note = trend.note?.trim();
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(18.w),
@@ -169,7 +597,84 @@ class TechStopBriefingScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Title + "3 visits" badge
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  titleText,
+                  style: TextStyle(
+                    fontFamily: AppTypography.poppinsFont,
+                    fontSize: 15.sp,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.darkNavy,
+                  ),
+                ),
+              ),
+              if (trend.visits != null) ...[
+                8.horizontalSpace,
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+                  decoration: BoxDecoration(
+                    color: pillBg,
+                    borderRadius: BorderRadius.circular(12.r),
+                  ),
+                  child: Text(
+                    '${trend.visits} ${trend.visits == 1 ? 'visit' : 'visits'}',
+                    style: TextStyle(
+                      fontFamily: AppTypography.poppinsFont,
+                      fontSize: 11.5.sp,
+                      fontWeight: FontWeight.w700,
+                      color: pillText,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if (chips.isNotEmpty) ...[
+            12.verticalSpace,
+            Wrap(
+              spacing: 8.w,
+              runSpacing: 8.h,
+              children: chips.map(_buildHistoryChip).toList(),
+            ),
+          ],
+          if (note != null && note.isNotEmpty) ...[
+            14.verticalSpace,
+            Text(
+              note,
+              style: TextStyle(
+                fontFamily: AppTypography.poppinsFont,
+                fontSize: 13.sp,
+                color: const Color(0xFF5D6B7C),
+                height: 1.45,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPreviewTrendCard() {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(18.w),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(20.r),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x08102A50),
+            blurRadius: 10,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -204,8 +709,6 @@ class TechStopBriefingScreen extends StatelessWidget {
             ],
           ),
           12.verticalSpace,
-
-          // Test History Chips: 21 Jul · FC 2.8 | 28 Jul · FC 2.1 | Today · FC ?
           Wrap(
             spacing: 8.w,
             runSpacing: 8.h,
@@ -216,8 +719,6 @@ class TechStopBriefingScreen extends StatelessWidget {
             ],
           ),
           14.verticalSpace,
-
-          // Description text
           Text(
             'Down each visit even though the dose was followed. Worth checking the salt cell output before you top up again.',
             style: TextStyle(
@@ -251,7 +752,308 @@ class TechStopBriefingScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildInfoListCard(BuildContext context) {
+  Widget _buildInfoListSection(
+    BuildContext context,
+    TechnicianVisitBriefData? data,
+  ) {
+    if (data == null && !_hasVisitId) {
+      return Column(
+        children: [
+          _buildPreviewInfoListCard(context),
+          14.verticalSpace,
+        ],
+      );
+    }
+    if (data == null) {
+      return const SizedBox.shrink();
+    }
+
+    final rowBuilders = <Widget Function(bool isTop, bool isBottom)>[];
+
+    // 1. Open work orders
+    for (final wo in data.openWorkOrders ?? const <BriefWorkOrderModel>[]) {
+      rowBuilders.add(
+        (isTop, isBottom) => _buildWorkOrderBriefRow(
+          context,
+          wo,
+          isTopRounded: isTop,
+          isBottomRounded: isBottom,
+        ),
+      );
+    }
+
+    // 2. On your truck for this stop
+    final truckItems = data.onYourTruck ?? const <BriefTruckItemModel>[];
+    if (truckItems.isNotEmpty) {
+      rowBuilders.add(
+        (isTop, isBottom) => _buildOnYourTruckBriefRow(
+          context,
+          truckItems,
+          isTopRounded: isTop,
+          isBottomRounded: isBottom,
+        ),
+      );
+    }
+
+    // 3. Gate code & access
+    final access = data.access;
+    final gateRaw = access?.gateCode?.trim() ?? '';
+    final notesRaw = access?.accessNotes?.trim() ?? '';
+    final hasDogs = access?.dogsOnSite == true;
+    if (gateRaw.isNotEmpty || notesRaw.isNotEmpty || hasDogs) {
+      final parts = <String>[
+        if (gateRaw.isNotEmpty) gateRaw,
+        if (hasDogs) 'Dog on site',
+        if (notesRaw.isNotEmpty) notesRaw,
+      ];
+      rowBuilders.add(
+        (isTop, isBottom) => _buildInfoRow(
+          icon: SvgPicture.asset(
+            AppAssets.icLock,
+            width: 18.w,
+            height: 18.w,
+            colorFilter: const ColorFilter.mode(
+              AppColors.primaryBlue,
+              BlendMode.srcIn,
+            ),
+          ),
+          title: 'Gate code',
+          subtitle: parts.join(' · '),
+          showChevron: false,
+          isTopRounded: isTop,
+          isBottomRounded: isBottom,
+        ),
+      );
+    }
+
+    // 4. Last visit (null -> hide)
+    final lastVisit = data.lastVisit;
+    if (lastVisit != null) {
+      rowBuilders.add(
+        (isTop, isBottom) => _buildLastVisitBriefRow(
+          context,
+          lastVisit,
+          isTopRounded: isTop,
+          isBottomRounded: isBottom,
+        ),
+      );
+    }
+
+    if (rowBuilders.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final children = <Widget>[];
+    for (var i = 0; i < rowBuilders.length; i++) {
+      if (i > 0) {
+        children.add(
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16.w),
+            child: const Divider(height: 1, color: Color(0xFFF0F3F7)),
+          ),
+        );
+      }
+      children.add(rowBuilders[i](i == 0, i == rowBuilders.length - 1));
+    }
+
+    return Column(
+      children: [
+        Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: AppColors.white,
+            borderRadius: BorderRadius.circular(20.r),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x08102A50),
+                blurRadius: 10,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Column(children: children),
+        ),
+        14.verticalSpace,
+      ],
+    );
+  }
+
+  Widget _buildWorkOrderBriefRow(
+    BuildContext context,
+    BriefWorkOrderModel wo, {
+    required bool isTopRounded,
+    required bool isBottomRounded,
+  }) {
+    final titleText = wo.title?.trim() ?? 'Work order';
+    final statusText = _capitalizeWord(wo.status ?? '');
+    final dateText = _formatShortDate(wo.scheduledDate);
+    final meta = [statusText, dateText].where((s) => s.isNotEmpty).join(' ');
+    final subtitle = meta.isNotEmpty ? '$titleText —\n$meta' : titleText;
+
+    return _buildInfoRow(
+      icon: SvgPicture.asset(
+        AppAssets.icWrench,
+        width: 18.w,
+        height: 18.w,
+        colorFilter: const ColorFilter.mode(
+          AppColors.primaryBlue,
+          BlendMode.srcIn,
+        ),
+      ),
+      title: 'Open work order',
+      subtitle: subtitle,
+      badge: wo.doToday == true
+          ? Container(
+              padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEEF4FF),
+                borderRadius: BorderRadius.circular(12.r),
+              ),
+              child: Text(
+                'Do today',
+                style: TextStyle(
+                  fontFamily: AppTypography.poppinsFont,
+                  fontSize: 11.5.sp,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primaryBlue,
+                ),
+              ),
+            )
+          : null,
+      showChevron: true,
+      isTopRounded: isTopRounded,
+      isBottomRounded: isBottomRounded,
+      onTap: () {
+        Navigator.of(context).pushNamed(
+          Routes.techWorkOrderDetail,
+          arguments: {
+            'workOrderId': wo.id,
+            'orderNumber':
+                (wo.number?.trim().isNotEmpty == true) ? wo.number!.trim() : 'WO',
+            'customer': _customerName,
+            'type': (wo.type?.trim().isNotEmpty == true)
+                ? _capitalizeWord(wo.type!)
+                : 'Repair',
+            'status': statusText.isNotEmpty ? statusText : 'Approved',
+            'dueDate': dateText.isNotEmpty ? dateText : 'Scheduled',
+            'scopeOfWork': titleText,
+            'customerNote': wo.customerNote,
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildOnYourTruckBriefRow(
+    BuildContext context,
+    List<BriefTruckItemModel> items, {
+    required bool isTopRounded,
+    required bool isBottomRounded,
+  }) {
+    final subtitle = items.map((item) {
+      final name = item.name?.trim() ?? 'Item';
+      if (item.quantity != null) {
+        return '$name ×${_formatNum(item.quantity!)}';
+      }
+      return name;
+    }).join(', ');
+
+    final rawStatus = items
+        .map((e) => e.status?.trim() ?? '')
+        .firstWhere((s) => s.isNotEmpty, orElse: () => '');
+    final statusLabel = rawStatus.isNotEmpty ? _capitalizeWord(rawStatus) : '';
+    final isLoaded = rawStatus.toLowerCase() == 'loaded';
+
+    return _buildInfoRow(
+      icon: SvgPicture.asset(
+        AppAssets.icShoppingList,
+        width: 20.w,
+        height: 20.w,
+        colorFilter: const ColorFilter.mode(
+          AppColors.primaryBlue,
+          BlendMode.srcIn,
+        ),
+      ),
+      title: 'On your truck for this stop',
+      subtitle: subtitle,
+      badge: statusLabel.isNotEmpty
+          ? Container(
+              padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+              decoration: BoxDecoration(
+                color:
+                    isLoaded ? const Color(0xFFE2F6EC) : const Color(0xFFFEF3E2),
+                borderRadius: BorderRadius.circular(12.r),
+              ),
+              child: Text(
+                statusLabel,
+                style: TextStyle(
+                  fontFamily: AppTypography.poppinsFont,
+                  fontSize: 11.5.sp,
+                  fontWeight: FontWeight.w700,
+                  color:
+                      isLoaded ? const Color(0xFF0F7645) : const Color(0xFFB57008),
+                ),
+              ),
+            )
+          : null,
+      showChevron: true,
+      isTopRounded: isTopRounded,
+      isBottomRounded: isBottomRounded,
+      onTap: () {
+        Navigator.of(context).pushNamed(
+          Routes.techOnYourTruck,
+          arguments: {
+            'customerName': _customerName,
+            'address': widget.address.isNotEmpty ? widget.address : '',
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildLastVisitBriefRow(
+    BuildContext context,
+    BriefLastVisitModel lastVisit, {
+    required bool isTopRounded,
+    required bool isBottomRounded,
+  }) {
+    final datePart = _formatShortDate(lastVisit.date);
+    final techPart = lastVisit.technicianName?.trim() ?? '';
+    final tasksPart = (lastVisit.tasksCompleted != null &&
+            lastVisit.tasksTotal != null)
+        ? '${lastVisit.tasksCompleted}/${lastVisit.tasksTotal} tasks'
+        : '';
+    final photosPart =
+        lastVisit.photos != null ? '${lastVisit.photos} photos' : '';
+
+    final subtitle = [datePart, techPart, tasksPart, photosPart]
+        .where((s) => s.isNotEmpty)
+        .join(' · ');
+
+    return _buildInfoRow(
+      icon: Icon(
+        Icons.access_time_rounded,
+        size: 20.w,
+        color: AppColors.primaryBlue,
+      ),
+      title: 'Last visit',
+      subtitle: subtitle.isNotEmpty ? subtitle : '—',
+      showChevron: true,
+      isTopRounded: isTopRounded,
+      isBottomRounded: isBottomRounded,
+      onTap: () {
+        Navigator.of(context).pushNamed(
+          Routes.techVisitDetail,
+          arguments: {
+            'visitDate': datePart.isNotEmpty ? datePart : 'Last visit',
+            'technicianName': techPart.isNotEmpty ? techPart : 'Technician',
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildPreviewInfoListCard(BuildContext context) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -267,7 +1069,6 @@ class TechStopBriefingScreen extends StatelessWidget {
       ),
       child: Column(
         children: [
-          // 1. Open work order
           _buildInfoRow(
             icon: SvgPicture.asset(
               AppAssets.icWrench,
@@ -299,28 +1100,13 @@ class TechStopBriefingScreen extends StatelessWidget {
             showChevron: true,
             isTopRounded: true,
             onTap: () {
-              Navigator.of(context).pushNamed(
-                Routes.techWorkOrderDetail,
-                arguments: {
-                  'orderNumber': 'WO #1042',
-                  'type': 'Repair',
-                  'status': 'Approved',
-                  'dueDate': 'Fri 8 Aug',
-                  'scopeOfWork':
-                      'Strip and deep-clean the cartridge filter, replace both O-rings, pressure test, and log the pressure reading before and after.',
-                  'customerNote':
-                      '"Pressure gauge has been reading high since the storm."',
-                  'partsCount': 2,
-                },
-              );
+              Navigator.of(context).pushNamed(Routes.techWorkOrderDetail);
             },
           ),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: 16.w),
             child: const Divider(height: 1, color: Color(0xFFF0F3F7)),
           ),
-
-          // 2. On your truck for this stop
           _buildInfoRow(
             icon: SvgPicture.asset(
               AppAssets.icShoppingList,
@@ -354,7 +1140,7 @@ class TechStopBriefingScreen extends StatelessWidget {
               Navigator.of(context).pushNamed(
                 Routes.techOnYourTruck,
                 arguments: {
-                  'customerName': customerName,
+                  'customerName': _customerName,
                   'address': '26 Marina Way',
                 },
               );
@@ -364,8 +1150,6 @@ class TechStopBriefingScreen extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: 16.w),
             child: const Divider(height: 1, color: Color(0xFFF0F3F7)),
           ),
-
-          // 3. Gate code
           _buildInfoRow(
             icon: SvgPicture.asset(
               AppAssets.icLock,
@@ -377,15 +1161,13 @@ class TechStopBriefingScreen extends StatelessWidget {
               ),
             ),
             title: 'Gate code',
-            subtitle: '$gateCode · $dogStatus',
+            subtitle: '${widget.gateCode} · ${widget.dogStatus}',
             showChevron: false,
           ),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: 16.w),
             child: const Divider(height: 1, color: Color(0xFFF0F3F7)),
           ),
-
-          // 4. Last visit
           _buildInfoRow(
             icon: Icon(
               Icons.access_time_rounded,
@@ -434,7 +1216,6 @@ class TechStopBriefingScreen extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Icon container in soft blue circle
               Container(
                 width: 42.w,
                 height: 42.w,
@@ -445,8 +1226,6 @@ class TechStopBriefingScreen extends StatelessWidget {
                 child: Center(child: icon),
               ),
               14.horizontalSpace,
-
-              // Title and Subtitle
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -475,14 +1254,10 @@ class TechStopBriefingScreen extends StatelessWidget {
                 ),
               ),
               8.horizontalSpace,
-
-              // Badge (e.g. "Do today", "Loaded")
               if (badge != null) ...[
                 badge,
                 6.horizontalSpace,
               ],
-
-              // Chevron right
               if (showChevron)
                 Icon(
                   Icons.chevron_right_rounded,
@@ -496,44 +1271,86 @@ class TechStopBriefingScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildAccountStandingBanner() {
+  Widget _buildAccountStandingBanner({required bool inGoodStanding}) {
+    if (inGoodStanding) {
+      return Container(
+        width: double.infinity,
+        padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+        decoration: BoxDecoration(
+          color: const Color(0xFFEEF4FF),
+          borderRadius: BorderRadius.circular(14.r),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: EdgeInsets.only(top: 2.h),
+              child: Icon(
+                Icons.check_rounded,
+                size: 16.w,
+                color: AppColors.primaryBlue,
+              ),
+            ),
+            8.horizontalSpace,
+            Expanded(
+              child: RichText(
+                text: TextSpan(
+                  style: TextStyle(
+                    fontFamily: AppTypography.poppinsFont,
+                    fontSize: 12.5.sp,
+                    color: AppColors.primaryBlue,
+                    height: 1.4,
+                  ),
+                  children: const [
+                    TextSpan(
+                      text: 'Account is in good standing. ',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    TextSpan(
+                      text: 'Nothing to collect, and no reason to skip.',
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
       decoration: BoxDecoration(
-        color: const Color(0xFFEEF4FF),
+        color: const Color(0xFFFFF9EE),
         borderRadius: BorderRadius.circular(14.r),
+        border: Border.all(color: const Color(0xFFFFECCC), width: 1),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
             padding: EdgeInsets.only(top: 2.h),
-            child: Icon(
-              Icons.check_rounded,
-              size: 16.w,
-              color: AppColors.primaryBlue,
+            child: SvgPicture.asset(
+              AppAssets.icAlert,
+              width: 14.w,
+              height: 14.w,
+              colorFilter: const ColorFilter.mode(
+                Color(0xFF8B5A10),
+                BlendMode.srcIn,
+              ),
             ),
           ),
           8.horizontalSpace,
           Expanded(
-            child: RichText(
-              text: TextSpan(
-                style: TextStyle(
-                  fontFamily: AppTypography.poppinsFont,
-                  fontSize: 12.5.sp,
-                  color: AppColors.primaryBlue,
-                  height: 1.4,
-                ),
-                children: const [
-                  TextSpan(
-                    text: 'Account is in good standing. ',
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  TextSpan(
-                    text: 'Nothing to collect, and no reason to skip.',
-                  ),
-                ],
+            child: Text(
+              'Balance overdue — tell the office',
+              style: TextStyle(
+                fontFamily: AppTypography.poppinsFont,
+                fontSize: 12.5.sp,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF7A4D05),
+                height: 1.4,
               ),
             ),
           ),
@@ -542,7 +1359,13 @@ class TechStopBriefingScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildCustomerNoteBanner() {
+  Widget _buildCustomerNoteBanner({
+    required String dateLabel,
+    required String note,
+  }) {
+    final prefix = dateLabel.isNotEmpty
+        ? 'Customer note ($dateLabel): '
+        : 'Customer note: ';
     return Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
@@ -576,14 +1399,12 @@ class TechStopBriefingScreen extends StatelessWidget {
                   color: const Color(0xFF7A4D05),
                   height: 1.4,
                 ),
-                children: const [
+                children: [
                   TextSpan(
-                    text: 'Customer note (2 Aug): ',
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                    text: prefix,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
-                  TextSpan(
-                    text: '“Please close the side gate, the dog gets out.”',
-                  ),
+                  TextSpan(text: note),
                 ],
               ),
             ),
@@ -598,42 +1419,45 @@ class TechStopBriefingScreen extends StatelessWidget {
       width: double.infinity,
       height: 52.h,
       child: ElevatedButton(
-        onPressed: () {
-          Navigator.of(context).pushNamed(
-            Routes.techChecklist,
-            arguments: {
-              'title': 'Checklist',
-            },
-          );
-        },
+        onPressed: _isStartingJob ? null : _onStartJobPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primaryBlue,
+          disabledBackgroundColor: AppColors.primaryBlue.withValues(alpha: 0.7),
           foregroundColor: AppColors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(26.r),
           ),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.check_rounded,
-              size: 20.w,
-              color: AppColors.white,
-            ),
-            8.horizontalSpace,
-            Text(
-              'Start the job',
-              style: TextStyle(
-                fontFamily: AppTypography.poppinsFont,
-                fontSize: 16.sp,
-                fontWeight: FontWeight.w700,
-                color: AppColors.white,
+        child: _isStartingJob
+            ? SizedBox(
+                width: 20.w,
+                height: 20.w,
+                child: const CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.white,
+                ),
+              )
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.check_rounded,
+                    size: 20.w,
+                    color: AppColors.white,
+                  ),
+                  8.horizontalSpace,
+                  Text(
+                    'Start the job',
+                    style: TextStyle(
+                      fontFamily: AppTypography.poppinsFont,
+                      fontSize: 16.sp,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.white,
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
       ),
     );
   }

@@ -9,6 +9,7 @@ class WorkOrdersHeaderBar extends StatelessWidget {
   final VoidCallback? onBack;
   final VoidCallback? onAddTap;
   final String title;
+  final bool showAddButton;
 
   const WorkOrdersHeaderBar({
     super.key,
@@ -16,6 +17,7 @@ class WorkOrdersHeaderBar extends StatelessWidget {
     this.onBack,
     this.onAddTap,
     this.title = 'Work orders',
+    this.showAddButton = true,
   });
 
   @override
@@ -66,33 +68,36 @@ class WorkOrdersHeaderBar extends StatelessWidget {
             ),
           ),
 
-          /// Plus (+) button
-          InkWell(
-            onTap: onAddTap,
-            borderRadius: BorderRadius.circular(20.r),
-            child: Container(
-              width: 40.w,
-              height: 40.w,
-              decoration: const BoxDecoration(
-                color: AppColors.white,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Color(0x0C102A50),
-                    blurRadius: 8,
-                    offset: Offset(0, 2),
+          /// Plus (+) button (hidden when canCreate is false)
+          if (showAddButton)
+            InkWell(
+              onTap: onAddTap,
+              borderRadius: BorderRadius.circular(20.r),
+              child: Container(
+                width: 40.w,
+                height: 40.w,
+                decoration: const BoxDecoration(
+                  color: AppColors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Color(0x0C102A50),
+                      blurRadius: 8,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Center(
+                  child: Icon(
+                    Icons.add_rounded,
+                    size: 24.w,
+                    color: AppColors.darkNavy,
                   ),
-                ],
-              ),
-              child: Center(
-                child: Icon(
-                  Icons.add_rounded,
-                  size: 24.w,
-                  color: AppColors.darkNavy,
                 ),
               ),
-            ),
-          ),
+            )
+          else
+            SizedBox(width: 40.w),
         ],
       ),
     );

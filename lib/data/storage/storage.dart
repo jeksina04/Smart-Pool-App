@@ -8,6 +8,7 @@ import '../api/api_service.dart';
 import 'storage_constants.dart';
 import '../../domain/model/login_model.dart';
 import '../../domain/model/app_config_model.dart';
+import '../../domain/model/technician_profile_model.dart';
 import '../../domain/model/technician_today_routes_model.dart';
 
 
@@ -126,6 +127,47 @@ class StorageService {
     }
   }
 
+  TechnicianProfileResModel? get technicianProfile {
+    final raw = _box.get(technicianProfileKey);
+    if (raw == null) return null;
+    try {
+      return TechnicianProfileResModel.fromJson(json.decode(raw));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  set technicianProfile(TechnicianProfileResModel? model) {
+    if (model == null) {
+      _box.delete(technicianProfileKey);
+    } else {
+      _box.put(technicianProfileKey, json.encode(model.toJson()));
+    }
+  }
+
+  List<String> get workTypes {
+    final raw = _box.get(technicianWorkTypesKey);
+    if (raw is! String || raw.isEmpty) return const [];
+    try {
+      final decoded = json.decode(raw);
+      if (decoded is List) {
+        return decoded
+            .map((e) => e?.toString().trim() ?? '')
+            .where((e) => e.isNotEmpty)
+            .toList();
+      }
+    } catch (_) {}
+    return const [];
+  }
+
+  set workTypes(List<String> types) {
+    if (types.isEmpty) {
+      _box.delete(technicianWorkTypesKey);
+    } else {
+      _box.put(technicianWorkTypesKey, json.encode(types));
+    }
+  }
+
   int? get cachedPublishVersion {
     return _box.get(cachedPublishVersionKey) as int?;
   }
@@ -154,6 +196,37 @@ class StorageService {
   void setVisitEtag(String visitId, String? etag) {
     if (etag == null || etag.isEmpty) return;
     _box.put('visitEtag_$visitId', etag);
+  }
+
+  List<Map<String, dynamic>> get offlineSyncQueue {
+    final raw = _box.get(offlineSyncQueueKey);
+    if (raw is! String || raw.isEmpty) return const [];
+    try {
+      final decoded = json.decode(raw);
+      if (decoded is List) {
+        return decoded
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
+    } catch (_) {}
+    return const [];
+  }
+
+  void enqueueOfflineAction(Map<String, dynamic> item) {
+    final current = List<Map<String, dynamic>>.from(offlineSyncQueue);
+    final key = item['idempotencyKey']?.toString();
+    if (key != null &&
+        key.isNotEmpty &&
+        current.any((e) => e['idempotencyKey']?.toString() == key)) {
+      return;
+    }
+    current.add(item);
+    _box.put(offlineSyncQueueKey, json.encode(current));
+  }
+
+  void clearOfflineSyncQueue() {
+    _box.delete(offlineSyncQueueKey);
   }
 
   clear() async {

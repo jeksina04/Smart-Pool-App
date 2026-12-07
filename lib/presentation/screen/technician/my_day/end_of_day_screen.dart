@@ -79,7 +79,9 @@ class _EndOfDayScreenState extends State<EndOfDayScreen> {
 
   int get _pendingCount {
     if (_hasSyncedNow) return 0;
-    return _data?.serverSeesPending ?? 0;
+    final serverCount = _data?.serverSeesPending ?? 0;
+    final localCount = GetIt.I.get<StorageService>().offlineSyncQueue.length;
+    return serverCount > localCount ? serverCount : localCount;
   }
 
   bool get _hasPendingWork => _pendingCount > 0;
@@ -95,7 +97,9 @@ class _EndOfDayScreenState extends State<EndOfDayScreen> {
     if (_isSyncing) return;
 
     _pendingSyncIdempotencyKey ??= ApiService.generateUuidV4();
-    final deviceId = GetIt.I.get<StorageService>().techDeviceId;
+    final storage = GetIt.I.get<StorageService>();
+    final deviceId = storage.techDeviceId;
+    final queuedItems = storage.offlineSyncQueue;
 
     setState(() {
       _isSyncing = true;
@@ -106,12 +110,13 @@ class _EndOfDayScreenState extends State<EndOfDayScreen> {
             deviceId: deviceId,
             cursor: 0,
             queueRemaining: _pendingCount,
-            items: const [],
+            items: queuedItems,
             idempotencyKey: _pendingSyncIdempotencyKey,
           );
       if (!mounted) return;
 
       _pendingSyncIdempotencyKey = null;
+      storage.clearOfflineSyncQueue();
       setState(() {
         _hasSyncedNow = true;
         _data?.serverSeesPending = 0;

@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_skeleton/util/app_colors.dart';
-import 'package:flutter_skeleton/util/app_typography.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-import 'package:flutter_skeleton/util/app_assets.dart';
-
 import 'package:flutter_skeleton/data/storage/storage.dart';
+import 'package:flutter_skeleton/domain/model/technician_profile_model.dart';
 import 'package:flutter_skeleton/presentation/service/navigation.dart';
-import 'package:flutter_skeleton/presentation/service/technician_location_tracker.dart';
+import 'package:flutter_skeleton/util/app_assets.dart';
+import 'package:flutter_skeleton/util/app_colors.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get_it/get_it.dart';
 
+import 'widgets/technician_logout_button.dart';
 import 'widgets/technician_menu_header.dart';
 import 'widgets/technician_menu_item.dart';
 
@@ -19,8 +18,11 @@ class TechnicianMenuScreen extends StatelessWidget {
   final VoidCallback? onClose;
   final ValueChanged<int>? onNavigateToTab;
   final VoidCallback? onLogout;
-  final String technicianName;
-  final String technicianRole;
+  final String? technicianName;
+  final String? technicianRole;
+  final String? avatarUrl;
+  final String? initials;
+  final TechnicianProfileData? profile;
   final int? workOrdersCount;
   final int? shoppingListCount;
   final int? syncPendingCount;
@@ -32,8 +34,11 @@ class TechnicianMenuScreen extends StatelessWidget {
     this.onClose,
     this.onNavigateToTab,
     this.onLogout,
-    this.technicianName = 'Ray Delgado',
-    this.technicianRole = 'Lead technician · ID 24',
+    this.technicianName,
+    this.technicianRole,
+    this.avatarUrl,
+    this.initials,
+    this.profile,
     this.workOrdersCount,
     this.shoppingListCount,
     this.syncPendingCount,
@@ -41,8 +46,41 @@ class TechnicianMenuScreen extends StatelessWidget {
     this.isStandalone = false,
   });
 
+  String? _badgeText(int? count) =>
+      (count != null && count > 0) ? '$count' : null;
+
   @override
   Widget build(BuildContext context) {
+    final storage =
+        GetIt.I.isRegistered<StorageService>() ? GetIt.I.get<StorageService>() : null;
+    final resolvedProfile = profile ?? storage?.technicianProfile?.data;
+    final loginPerson = storage?.userInfo?.data?.person;
+
+    final fallbackLoginName = [
+      loginPerson?.firstName?.trim() ?? '',
+      loginPerson?.lastName?.trim() ?? '',
+    ].where((s) => s.isNotEmpty).join(' ');
+
+    final effectiveName = (technicianName?.trim().isNotEmpty ?? false)
+        ? technicianName!.trim()
+        : ((resolvedProfile?.displayName.isNotEmpty ?? false)
+            ? resolvedProfile!.displayName
+            : (fallbackLoginName.isNotEmpty ? fallbackLoginName : 'Technician'));
+
+    final effectiveRole = (technicianRole?.trim().isNotEmpty ?? false)
+        ? technicianRole!.trim()
+        : (resolvedProfile?.formattedRoleWithBadge() ?? '');
+
+    final effectiveAvatarUrl = (avatarUrl?.trim().isNotEmpty ?? false)
+        ? avatarUrl!.trim()
+        : (resolvedProfile?.resolvedAvatarUrl ?? loginPerson?.avatarUrl);
+
+    final effectiveInitials = (initials?.trim().isNotEmpty ?? false)
+        ? initials!.trim()
+        : ((resolvedProfile?.resolvedInitials.isNotEmpty ?? false)
+            ? resolvedProfile!.resolvedInitials
+            : TechnicianProfileData.initialsFromName(effectiveName));
+
     final menuBody = Container(
       width: 290.w,
       height: double.infinity,
@@ -54,8 +92,10 @@ class TechnicianMenuScreen extends StatelessWidget {
           children: [
             /// Top Blue Header with User Info & Close Button
             TechnicianMenuHeader(
-              name: technicianName,
-              roleWithId: technicianRole,
+              name: effectiveName,
+              roleWithId: effectiveRole,
+              avatarUrl: effectiveAvatarUrl,
+              initials: effectiveInitials,
               onClose: onClose,
             ),
 
@@ -97,9 +137,7 @@ class TechnicianMenuScreen extends StatelessWidget {
                         ),
                       ),
                       title: 'Work Orders',
-                      badgeText: (workOrdersCount != null && workOrdersCount! > 0)
-                          ? '$workOrdersCount'
-                          : (workOrdersCount == null ? '3' : null),
+                      badgeText: _badgeText(workOrdersCount),
                       badgeColor: const Color(0xFFE2EDFE),
                       badgeTextColor: AppColors.primaryBlue,
                       onTap: () {
@@ -124,9 +162,7 @@ class TechnicianMenuScreen extends StatelessWidget {
                         ),
                       ),
                       title: 'Shopping List',
-                      badgeText: (shoppingListCount != null && shoppingListCount! > 0)
-                          ? '$shoppingListCount'
-                          : (shoppingListCount == null ? '5' : null),
+                      badgeText: _badgeText(shoppingListCount),
                       badgeColor: const Color(0xFFFFF1D6),
                       badgeTextColor: const Color(0xFFC07000),
                       onTap: () {
@@ -182,9 +218,7 @@ class TechnicianMenuScreen extends StatelessWidget {
                         ),
                       ),
                       title: 'Sync Status',
-                      badgeText: (syncPendingCount != null && syncPendingCount! > 0)
-                          ? '$syncPendingCount'
-                          : (syncPendingCount == null ? '3' : null),
+                      badgeText: _badgeText(syncPendingCount),
                       badgeColor: const Color(0xFFFFE5E5),
                       badgeTextColor: const Color(0xFFD32F2F),
                       onTap: () {
@@ -205,9 +239,7 @@ class TechnicianMenuScreen extends StatelessWidget {
                         ),
                       ),
                       title: 'Notifications',
-                      badgeText: (notificationsCount != null && notificationsCount! > 0)
-                          ? '$notificationsCount'
-                          : (notificationsCount == null ? '29' : null),
+                      badgeText: _badgeText(notificationsCount),
                       badgeColor: const Color(0xFFE2EDFE),
                       badgeTextColor: AppColors.primaryBlue,
                       onTap: () {
@@ -287,7 +319,7 @@ class TechnicianMenuScreen extends StatelessWidget {
             /// Bottom Log out Pill Button
             Padding(
               padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 16.h),
-              child: _buildLogoutButton(context),
+              child: TechnicianLogoutButton(onLogout: onLogout),
             ),
           ],
         ),
@@ -322,63 +354,6 @@ class TechnicianMenuScreen extends StatelessWidget {
       height: 1,
       thickness: 1,
       color: Color(0xFFF0F3F6),
-    );
-  }
-
-  Widget _buildLogoutButton(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      height: 48.h,
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(24.r),
-        border: Border.all(color: const Color(0xFFE5E9F0)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x08102A50),
-            blurRadius: 6,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () async {
-            GetIt.I.get<TechnicianLocationTracker>().stop();
-            if (onLogout != null) {
-              onLogout!();
-            } else {
-              await GetIt.I<StorageService>().clear();
-              Navigator.of(context).pushNamedAndRemoveUntil(
-                Routes.login,
-                (route) => false,
-              );
-            }
-          },
-          borderRadius: BorderRadius.circular(24.r),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.logout_rounded,
-                size: 18.w,
-                color: AppColors.darkNavy,
-              ),
-              8.horizontalSpace,
-              Text(
-                'Log out',
-                style: TextStyle(
-                  fontFamily: AppTypography.poppinsFont,
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.darkNavy,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

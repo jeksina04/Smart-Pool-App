@@ -1,22 +1,60 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter_skeleton/data/storage/storage.dart';
 import 'package:flutter_skeleton/util/app_colors.dart';
 import 'package:flutter_skeleton/util/app_typography.dart';
+import 'package:get_it/get_it.dart';
 
 /// User profile summary card at the top of the settings screen
 class TechnicianProfileCard extends StatelessWidget {
   final String initials;
   final String name;
   final String subtitle;
+  final String? avatarUrl;
   final VoidCallback? onTap;
 
   const TechnicianProfileCard({
     super.key,
-    this.initials = 'RD',
-    this.name = 'Ray Delgado',
-    this.subtitle = 'Technician · ID 24 · ★ 4.8',
+    this.initials = 'T',
+    this.name = 'Technician',
+    this.subtitle = '',
+    this.avatarUrl,
     this.onTap,
   });
+
+  Widget _buildInitials() {
+    return Text(
+      initials,
+      style: TextStyle(
+        fontFamily: AppTypography.poppinsFont,
+        fontSize: 16.sp,
+        fontWeight: FontWeight.w700,
+        color: AppColors.white,
+      ),
+    );
+  }
+
+  Widget _buildAvatar() {
+    final trimmed = avatarUrl?.trim() ?? '';
+    if (trimmed.isNotEmpty) {
+      String token = '';
+      if (GetIt.I.isRegistered<StorageService>()) {
+        token = GetIt.I.get<StorageService>().authToken;
+      }
+      return ClipOval(
+        child: Image.network(
+          trimmed,
+          width: 48.w,
+          height: 48.w,
+          fit: BoxFit.cover,
+          headers:
+              token.isNotEmpty ? {'Authorization': 'Bearer $token'} : null,
+          errorBuilder: (_, __, ___) => Center(child: _buildInitials()),
+        ),
+      );
+    }
+    return _buildInitials();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +77,7 @@ class TechnicianProfileCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            /// Avatar with circular blue background and initials
+            /// Avatar with circular blue background and photo or initials
             Container(
               width: 48.w,
               height: 48.w,
@@ -47,16 +85,9 @@ class TechnicianProfileCard extends StatelessWidget {
                 color: AppColors.primaryBlue,
                 shape: BoxShape.circle,
               ),
+              clipBehavior: Clip.antiAlias,
               alignment: Alignment.center,
-              child: Text(
-                initials,
-                style: TextStyle(
-                  fontFamily: AppTypography.poppinsFont,
-                  fontSize: 16.sp,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.white,
-                ),
-              ),
+              child: _buildAvatar(),
             ),
             14.horizontalSpace,
 

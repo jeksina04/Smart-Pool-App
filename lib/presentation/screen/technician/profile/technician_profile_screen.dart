@@ -2,15 +2,24 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter_skeleton/data/storage/storage.dart';
+import 'package:flutter_skeleton/domain/interactor/technician_profile_interactor.dart';
+import 'package:flutter_skeleton/domain/model/technician_profile_model.dart';
+import 'package:flutter_skeleton/domain/repo/technician_routes_repo.dart';
+import 'package:flutter_skeleton/presentation/custom/full_screen_loader.dart';
+import 'package:flutter_skeleton/presentation/screen/technician/dashboard/data_source/technician_routes_data_source_impl.dart';
 import 'package:flutter_skeleton/presentation/service/navigation.dart';
 import 'package:flutter_skeleton/util/app_colors.dart';
 import 'package:flutter_skeleton/util/app_typography.dart';
+import 'package:get_it/get_it.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 
 import 'widgets/tech_profile_header_bar.dart';
 
 /// Screen: "My profile" for technician
 class TechnicianProfileScreen extends StatefulWidget {
+  final TechnicianProfileData? profile;
   final String technicianName;
   final String roleWithId;
   final String employmentSince;
@@ -24,16 +33,17 @@ class TechnicianProfileScreen extends StatefulWidget {
 
   const TechnicianProfileScreen({
     super.key,
-    this.technicianName = 'Ray Delgado',
-    this.roleWithId = 'Technician · ID 24',
-    this.employmentSince = 'with NSP since Mar 2024',
-    this.rating = '4.8',
-    this.totalRatings = '62 ratings',
-    this.vehicleName = 'White Ford Transit 250',
-    this.vehiclePlate = 'Plate NSP-4471 · assigned by the office',
-    this.payType = 'Hourly',
-    this.skillsCertifications = 'CPO · Salt systems',
-    this.workersCompClass = '5183',
+    this.profile,
+    this.technicianName = 'Technician',
+    this.roleWithId = '',
+    this.employmentSince = '',
+    this.rating = '—',
+    this.totalRatings = '0 ratings',
+    this.vehicleName = 'No vehicle assigned',
+    this.vehiclePlate = 'Assigned by the office',
+    this.payType = '—',
+    this.skillsCertifications = '—',
+    this.workersCompClass = '—',
   });
 
   @override
@@ -42,6 +52,8 @@ class TechnicianProfileScreen extends StatefulWidget {
 }
 
 class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
+  TechnicianProfileData? _profile;
+  bool _isLoading = false;
   late String _technicianName;
   File? _profileImageFile;
   final ImagePicker _imagePicker = ImagePicker();
@@ -49,7 +61,44 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _technicianName = widget.technicianName;
+    _profile = widget.profile ??
+        (GetIt.I.isRegistered<StorageService>()
+            ? GetIt.I.get<StorageService>().technicianProfile?.data
+            : null);
+    _technicianName = (_profile?.displayName.isNotEmpty ?? false)
+        ? _profile!.displayName
+        : widget.technicianName;
+    _fetchProfile();
+  }
+
+  Future<void> _fetchProfile() async {
+    if (_profile == null) {
+      setState(() => _isLoading = true);
+    }
+    try {
+      final res = GetIt.I.isRegistered<GetTechnicianProfile>()
+          ? await GetIt.I.get<GetTechnicianProfile>().invoke()
+          : await TechnicianRoutesRepo(TechnicianRoutesDataSourceImpl())
+              .getProfile();
+      if (!mounted) return;
+      if (res.data != null) {
+        if (GetIt.I.isRegistered<StorageService>()) {
+          GetIt.I.get<StorageService>().technicianProfile = res;
+        }
+        setState(() {
+          _profile = res.data;
+          if (res.data!.displayName.isNotEmpty) {
+            _technicianName = res.data!.displayName;
+          }
+          _isLoading = false;
+        });
+      } else {
+        setState(() => _isLoading = false);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+    }
   }
 
   Future<void> _navigateToEditProfile() async {
@@ -57,6 +106,10 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
       Routes.technicianEditProfile,
       arguments: {
         'name': _technicianName,
+        if (_profile?.contact?.phone != null)
+          'mobile': _profile!.contact!.phone,
+        if (_profile?.contact?.email != null)
+          'email': _profile!.contact!.email,
       },
     );
 
@@ -68,10 +121,55 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
   }
 
   String _getInitials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.isEmpty || parts[0].isEmpty) return 'RD';
-    if (parts.length == 1) return parts[0][0].toUpperCase();
-    return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+    final explicit = _profile?.initials?.trim() ?? '';
+    if (explicit.isNotEmpty) return explicit;
+    final derived = TechnicianProfileData.initialsFromName(name);
+    return derived.isNotEmpty ? derived : 'T';
+  }
+
+  String _formattedMemberSince() {
+    final raw = _profile?.memberSince?.trim();
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final parsed = DateTime.parse(raw).toLocal();
+        return 'since ${DateFormat('MMM yyyy').format(parsed)}';
+      } catch (_) {}
+    }
+    return widget.employmentSince;
+  }
+
+  String _formattedHeaderSubtitle() {
+    final p = _profile;
+    if (p == null) {
+      return [widget.roleWithId, widget.employmentSince]
+          .where((s) => s.trim().isNotEmpty)
+          .join(' · ');
+    }
+    final since = _formattedMemberSince();
+    final parts = <String>[
+      if (p.role?.label?.trim().isNotEmpty ?? false) p.role!.label!.trim(),
+      if (p.badgeId?.trim().isNotEmpty ?? false) p.badgeId!.trim(),
+      if (p.companyName?.trim().isNotEmpty ?? false) p.companyName!.trim(),
+      if (since.trim().isNotEmpty) since.trim(),
+    ];
+    return parts.join(' · ');
+  }
+
+  String _formatSkills() {
+    final skills = _profile?.employment?.skills ?? const [];
+    if (_profile == null) return widget.skillsCertifications;
+    if (skills.isEmpty) return 'None listed';
+    return skills.map((raw) {
+      final words = raw
+          .replaceAll('_', ' ')
+          .trim()
+          .split(RegExp(r'\s+'))
+          .where((w) => w.isNotEmpty)
+          .toList();
+      if (words.isEmpty) return raw;
+      final joined = words.join(' ');
+      return joined[0].toUpperCase() + joined.substring(1);
+    }).join(' · ');
   }
 
   void _showPhotoSourceBottomSheet() {
@@ -203,6 +301,10 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoading && _profile == null) {
+      return const FullScreenLoader();
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFFF7FAFC),
       body: SafeArea(
@@ -274,8 +376,48 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
     );
   }
 
+  Widget _buildInitialsText() {
+    return Text(
+      _getInitials(_technicianName),
+      style: TextStyle(
+        fontFamily: AppTypography.poppinsFont,
+        fontSize: 26.sp,
+        fontWeight: FontWeight.w700,
+        color: AppColors.white,
+      ),
+    );
+  }
+
+  Widget _buildProfileAvatarContent() {
+    if (_profileImageFile != null) {
+      return Image.file(
+        _profileImageFile!,
+        width: 76.w,
+        height: 76.w,
+        fit: BoxFit.cover,
+      );
+    }
+    final avatarUrl = _profile?.resolvedAvatarUrl;
+    if (avatarUrl != null && avatarUrl.isNotEmpty) {
+      String token = '';
+      if (GetIt.I.isRegistered<StorageService>()) {
+        token = GetIt.I.get<StorageService>().authToken;
+      }
+      return Image.network(
+        avatarUrl,
+        width: 76.w,
+        height: 76.w,
+        fit: BoxFit.cover,
+        headers: token.isNotEmpty ? {'Authorization': 'Bearer $token'} : null,
+        errorBuilder: (_, __, ___) => Center(child: _buildInitialsText()),
+      );
+    }
+    return _buildInitialsText();
+  }
+
   /// 1. Top Avatar, Name, ID & Change photo button
   Widget _buildTopProfileCard() {
+    final subtitle = _formattedHeaderSubtitle();
     return Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 24.h),
@@ -304,22 +446,7 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
               ),
               clipBehavior: Clip.antiAlias,
               alignment: Alignment.center,
-              child: _profileImageFile != null
-                  ? Image.file(
-                      _profileImageFile!,
-                      width: 76.w,
-                      height: 76.w,
-                      fit: BoxFit.cover,
-                    )
-                  : Text(
-                      _getInitials(_technicianName),
-                      style: TextStyle(
-                        fontFamily: AppTypography.poppinsFont,
-                        fontSize: 26.sp,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.white,
-                      ),
-                    ),
+              child: _buildProfileAvatarContent(),
             ),
           ),
           14.verticalSpace,
@@ -334,19 +461,21 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
               color: AppColors.darkNavy,
             ),
           ),
-          4.verticalSpace,
+          if (subtitle.isNotEmpty) ...[
+            4.verticalSpace,
 
-          /// Role & Since Info
-          Text(
-            '${widget.roleWithId} · ${widget.employmentSince}',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: AppTypography.poppinsFont,
-              fontSize: 12.sp,
-              fontWeight: FontWeight.w400,
-              color: AppColors.textGrey,
+            /// Role & Since Info
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: AppTypography.poppinsFont,
+                fontSize: 12.sp,
+                fontWeight: FontWeight.w400,
+                color: AppColors.textGrey,
+              ),
             ),
-          ),
+          ],
           16.verticalSpace,
 
           /// Change photo pill button
@@ -401,6 +530,16 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
 
   /// 2. Ratings Score Card
   Widget _buildRatingsCard() {
+    final avgRating = _profile?.rating?.average;
+    final ratingCount =
+        _profile?.rating?.count ?? _profile?.reviews.length ?? 0;
+    final ratingText =
+        avgRating != null ? avgRating.toStringAsFixed(1) : widget.rating;
+    final countText = avgRating != null || _profile != null
+        ? (ratingCount == 1 ? '1 rating' : '$ratingCount ratings')
+        : widget.totalRatings;
+    final filledStars = avgRating != null ? avgRating.round().clamp(0, 5) : 0;
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(18.w),
@@ -422,7 +561,7 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Text(
-                widget.rating,
+                ratingText,
                 style: TextStyle(
                   fontFamily: AppTypography.poppinsFont,
                   fontSize: 28.sp,
@@ -437,16 +576,20 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
                   (index) => Padding(
                     padding: EdgeInsets.only(right: 3.w),
                     child: Icon(
-                      Icons.star_rounded,
+                      index < filledStars
+                          ? Icons.star_rounded
+                          : Icons.star_border_rounded,
                       size: 18.w,
-                      color: const Color(0xFFE59819),
+                      color: index < filledStars
+                          ? const Color(0xFFE59819)
+                          : const Color(0xFFCBD5E1),
                     ),
                   ),
                 ),
               ),
               const Spacer(),
               Text(
-                widget.totalRatings,
+                countText,
                 style: TextStyle(
                   fontFamily: AppTypography.poppinsFont,
                   fontSize: 12.sp,
@@ -487,6 +630,7 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
 
   /// Reviews card container with divider
   Widget _buildCustomerReviewsCard() {
+    final reviews = _profile?.reviews ?? const [];
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -500,23 +644,40 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
           ),
         ],
       ),
-      child: Column(
-        children: [
-          _buildReviewRow(
-            quote: '“Always leaves the gate locked.”',
-            authorDate: 'R. Alvarez · 3 Aug',
-          ),
-          const Divider(
-            height: 1,
-            thickness: 1,
-            color: Color(0xFFF0F3F6),
-          ),
-          _buildReviewRow(
-            quote: '“Explained what the cloudy water was.”',
-            authorDate: 'O. Pike · 28 Jul',
-          ),
-        ],
-      ),
+      child: reviews.isEmpty
+          ? Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
+              child: Text(
+                'No customer reviews yet.',
+                style: TextStyle(
+                  fontFamily: AppTypography.poppinsFont,
+                  fontSize: 13.sp,
+                  fontWeight: FontWeight.w400,
+                  color: AppColors.textGrey,
+                ),
+              ),
+            )
+          : Column(
+              children: [
+                for (int i = 0; i < reviews.length; i++) ...[
+                  _buildReviewRow(
+                    quote: '“${reviews[i].quote}”',
+                    authorDate: [
+                      if (reviews[i].author?.trim().isNotEmpty ?? false)
+                        reviews[i].author!.trim(),
+                      if (reviews[i].date?.trim().isNotEmpty ?? false)
+                        reviews[i].date!.trim(),
+                    ].join(' · '),
+                  ),
+                  if (i < reviews.length - 1)
+                    const Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: Color(0xFFF0F3F6),
+                    ),
+                ],
+              ],
+            ),
     );
   }
 
@@ -559,16 +720,18 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
                     color: AppColors.darkNavy,
                   ),
                 ),
-                3.verticalSpace,
-                Text(
-                  authorDate,
-                  style: TextStyle(
-                    fontFamily: AppTypography.poppinsFont,
-                    fontSize: 11.sp,
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.textGrey,
+                if (authorDate.trim().isNotEmpty) ...[
+                  3.verticalSpace,
+                  Text(
+                    authorDate,
+                    style: TextStyle(
+                      fontFamily: AppTypography.poppinsFont,
+                      fontSize: 11.sp,
+                      fontWeight: FontWeight.w400,
+                      color: AppColors.textGrey,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -579,6 +742,12 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
 
   /// 3. Vehicle Card
   Widget _buildVehicleCard() {
+    final v = _profile?.vehicle;
+    final title = (v?.displayTitle.isNotEmpty ?? false)
+        ? v!.displayTitle
+        : widget.vehicleName;
+    final subtitle = v != null ? v.displaySubtitle : widget.vehiclePlate;
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(18.w),
@@ -621,7 +790,7 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      widget.vehicleName,
+                      title,
                       style: TextStyle(
                         fontFamily: AppTypography.poppinsFont,
                         fontSize: 14.sp,
@@ -631,7 +800,7 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
                     ),
                     3.verticalSpace,
                     Text(
-                      widget.vehiclePlate,
+                      subtitle,
                       style: TextStyle(
                         fontFamily: AppTypography.poppinsFont,
                         fontSize: 11.sp,
@@ -662,6 +831,14 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
 
   /// 4. Employment Card
   Widget _buildEmploymentCard() {
+    final emp = _profile?.employment;
+    final payType = (emp?.payType?.trim().isNotEmpty ?? false)
+        ? emp!.payType!.trim()
+        : widget.payType;
+    final workersComp = (emp?.workersCompClass?.trim().isNotEmpty ?? false)
+        ? emp!.workersCompClass!.trim()
+        : widget.workersCompClass;
+
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -679,7 +856,7 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
         children: [
           _buildEmploymentRow(
             label: 'Pay type',
-            value: widget.payType,
+            value: payType,
           ),
           const Divider(
             height: 1,
@@ -688,7 +865,7 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
           ),
           _buildEmploymentRow(
             label: 'Skills & certifications',
-            value: widget.skillsCertifications,
+            value: _formatSkills(),
           ),
           const Divider(
             height: 1,
@@ -697,7 +874,7 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
           ),
           _buildEmploymentRow(
             label: "Workers' comp class",
-            value: widget.workersCompClass,
+            value: workersComp,
           ),
         ],
       ),
@@ -743,6 +920,10 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
 
   /// 5. Employment Information banner
   Widget _buildEmploymentInfoBanner() {
+    final noteText = (_profile?.employment?.note?.trim().isNotEmpty ?? false)
+        ? _profile!.employment!.note!.trim()
+        : 'Employment details are maintained by the office and are read-only here. Ask the office to change anything on this list.';
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
@@ -764,7 +945,7 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
           8.horizontalSpace,
           Expanded(
             child: Text(
-              'Employment details are maintained by the office and are read-only here. Ask the office to change anything on this list.',
+              noteText,
               style: TextStyle(
                 fontFamily: AppTypography.poppinsFont,
                 fontSize: 12.sp,

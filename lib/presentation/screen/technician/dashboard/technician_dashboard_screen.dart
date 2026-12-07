@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:flutter_skeleton/domain/interactor/interactor.dart';
 import 'package:flutter_skeleton/domain/model/technician_badges_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_optimize_route_model.dart';
+import 'package:flutter_skeleton/domain/model/technician_profile_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_today_routes_model.dart';
 import 'package:flutter_skeleton/presentation/screen/technician/dashboard/bloc/technician_dashboard_bloc.dart';
 import 'package:flutter_skeleton/presentation/screen/technician/dashboard/bloc/technician_dashboard_event.dart';
@@ -16,9 +17,7 @@ import 'package:flutter_skeleton/presentation/screen/technician/today_route/widg
 import 'package:flutter_skeleton/presentation/screen/technician/today_route/widgets/route_progress_card.dart';
 import 'package:flutter_skeleton/presentation/screen/technician/today_route/widgets/route_stop_item.dart';
 import 'package:flutter_skeleton/presentation/screen/technician/today_route/widgets/technician_bottom_nav.dart';
-import 'package:flutter_skeleton/presentation/screen/technician/work_orders/widgets/work_order_item_row.dart';
-import 'package:flutter_skeleton/presentation/screen/technician/work_orders/widgets/work_orders_header_bar.dart';
-import 'package:flutter_skeleton/presentation/screen/technician/work_orders/widgets/work_orders_tab_selector.dart';
+import 'package:flutter_skeleton/presentation/screen/technician/work_orders/widgets/work_orders_page_body.dart';
 import 'package:flutter_skeleton/data/storage/storage.dart';
 import 'package:flutter_skeleton/presentation/custom/full_screen_loader.dart';
 import 'package:flutter_skeleton/presentation/service/navigation.dart';
@@ -51,12 +50,10 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   late int _currentIndex;
 
-  // Work Orders tab state (0: Open, 1: Done)
-  int _workOrdersTab = 0;
-
   late final TechnicianDashboardBloc _dashboardBloc;
   TechnicianTodayRoutesData? _routesData;
   TechnicianBadgesData? _badgesData;
+  TechnicianProfileData? _profileData;
   int? _selectedRouteIndex;
   bool _isLoading = false;
   String? _errorMessage;
@@ -125,55 +122,6 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
 
   List<StopItemModel> get _stops => _mappedStops;
 
-  // Fallback Work orders data
-  final List<WorkOrderItemModel> _fallbackOpenWorkOrders = const [
-    WorkOrderItemModel(
-      title: 'Filter clean · A. Keys',
-      subtitle: 'WO #1042 · due Fri',
-      status: WorkOrderStatus.open,
-      iconType: WorkOrderIconType.repair,
-    ),
-    WorkOrderItemModel(
-      title: 'Repair callback · Roth',
-      subtitle: 'WO #1039 · customer waiting',
-      status: WorkOrderStatus.urgent,
-      iconType: WorkOrderIconType.warning,
-    ),
-    WorkOrderItemModel(
-      title: 'Pump replace · Hull',
-      subtitle: 'WO #1035 · parts ordered',
-      status: WorkOrderStatus.approved,
-      iconType: WorkOrderIconType.repair,
-    ),
-  ];
-
-  final List<WorkOrderItemModel> _fallbackDoneWorkOrders = const [
-    WorkOrderItemModel(
-      title: 'Salt cell service · A. Keys',
-      subtitle: 'WO #1031 · completed Fri 1 Aug',
-      status: WorkOrderStatus.done,
-      iconType: WorkOrderIconType.checkmark,
-    ),
-    WorkOrderItemModel(
-      title: 'Heater ignitor · Pike',
-      subtitle: 'WO #1027 · completed Wed 30 Jul',
-      status: WorkOrderStatus.done,
-      iconType: WorkOrderIconType.checkmark,
-    ),
-    WorkOrderItemModel(
-      title: 'Green pool recovery · Diaz',
-      subtitle: 'WO #1022 · completed Mon 28 Jul',
-      status: WorkOrderStatus.done,
-      iconType: WorkOrderIconType.checkmark,
-    ),
-    WorkOrderItemModel(
-      title: 'Filter deep clean · Shannon',
-      subtitle: 'WO #1018 · completed Thu 24 Jul',
-      status: WorkOrderStatus.done,
-      iconType: WorkOrderIconType.checkmark,
-    ),
-  ];
-
   // Customers filter state: 0: All, 1: Active, 2: Inactive
   int _customerStatusFilter = 0;
   bool _filterTagsSelected = false;
@@ -216,54 +164,6 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
     }
 
     return _fallbackCustomers;
-  }
-
-  // Work orders derived from today's route stops with kind == 'work_order'
-  List<WorkOrderItemModel> get _openWorkOrders {
-    final routeStops = _todayRoute?.stops ?? [];
-    final woStops = routeStops.where((s) =>
-        s.kind == 'work_order' || (s.workOrder != null && s.status != 'completed' && s.status != 'done')
-    ).toList();
-
-    if (woStops.isNotEmpty) {
-      return woStops.map((s) {
-        final wo = s.workOrder;
-        final title = wo?.title ?? '${s.jobType?.label ?? 'Work order'} · ${s.customerName ?? 'Customer'}';
-        final woNum = wo?.number != null && wo!.number!.isNotEmpty ? 'WO #${wo.number}' : 'WO';
-        return WorkOrderItemModel(
-          title: title,
-          subtitle: '$woNum · due Today',
-          status: WorkOrderStatus.open,
-          iconType: WorkOrderIconType.repair,
-        );
-      }).toList();
-    }
-
-    return _fallbackOpenWorkOrders;
-  }
-
-  List<WorkOrderItemModel> get _doneWorkOrders {
-    final routeStops = _todayRoute?.stops ?? [];
-    final doneStops = routeStops.where((s) =>
-        (s.kind == 'work_order' || s.workOrder != null) &&
-        (s.status == 'completed' || s.status == 'done')
-    ).toList();
-
-    if (doneStops.isNotEmpty) {
-      return doneStops.map((s) {
-        final wo = s.workOrder;
-        final title = wo?.title ?? '${s.jobType?.label ?? 'Work order'} · ${s.customerName ?? 'Customer'}';
-        final woNum = wo?.number != null && wo!.number!.isNotEmpty ? 'WO #${wo.number}' : 'WO';
-        return WorkOrderItemModel(
-          title: title,
-          subtitle: '$woNum · completed Today',
-          status: WorkOrderStatus.done,
-          iconType: WorkOrderIconType.checkmark,
-        );
-      }).toList();
-    }
-
-    return _fallbackDoneWorkOrders;
   }
 
   // Fallback customers data
@@ -330,10 +230,13 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
-    _routesData = GetIt.I.get<StorageService>().todayRoutes?.data;
+    final storage = GetIt.I.get<StorageService>();
+    _routesData = storage.todayRoutes?.data;
+    _profileData = storage.technicianProfile?.data;
     _dashboardBloc = TechnicianDashboardBloc(GetIt.I.get<Interactor>());
     _dashboardBloc.add(FetchTodayRoutesEvent());
     _dashboardBloc.add(FetchBadgesEvent());
+    _dashboardBloc.add(FetchProfileEvent());
     _syncShiftLocationTracking();
   }
 
@@ -731,6 +634,10 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
             setState(() {
               _badgesData = state.badgesData;
             });
+          } else if (state is TechnicianProfileLoadedState) {
+            setState(() {
+              _profileData = state.profileData;
+            });
           } else if (state is TechnicianDashboardLoadingState) {
             setState(() {
               _isLoading = true;
@@ -755,7 +662,7 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
             return const FullScreenLoader();
           }
 
-          final notificationsCount = _badgesData?.notifications ?? 29;
+          final notificationsCount = _badgesData?.notifications ?? 0;
           final workOrdersCount = _badgesData?.workOrders;
           final shoppingListCount = _badgesData?.shoppingList;
           final syncPendingCount = _badgesData?.syncPending;
@@ -767,6 +674,7 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
       drawer: Drawer(
         width: 290.w,
         child: TechnicianMenuScreen(
+          profile: _profileData,
           workOrdersCount: workOrdersCount,
           shoppingListCount: shoppingListCount,
           syncPendingCount: syncPendingCount,
@@ -775,15 +683,6 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
           onNavigateToTab: (index) {
             _closeDrawer();
             _switchTab(index);
-          },
-          onLogout: () async {
-            _closeDrawer();
-            GetIt.I.get<TechnicianLocationTracker>().stop();
-            await GetIt.I<StorageService>().clear();
-            Navigator.of(context).pushNamedAndRemoveUntil(
-              Routes.login,
-              (route) => false,
-            );
           },
         ),
       ),
@@ -810,13 +709,30 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
     );
   }
 
+  Future<void> _openNotifications() async {
+    final result = await Navigator.of(context)
+        .pushNamed(Routes.technicianNotifications);
+    if (!mounted) return;
+    if (result is int) {
+      setState(() {
+        _badgesData = TechnicianBadgesData(
+          workOrders: _badgesData?.workOrders,
+          shoppingList: _badgesData?.shoppingList,
+          syncPending: _badgesData?.syncPending,
+          notifications: result,
+        );
+      });
+    }
+    _dashboardBloc.add(FetchBadgesEvent());
+  }
+
   // ─────────────────────────────────────────────────────────────────────────
 
   // TAB 0: TODAY ROUTE
   // ─────────────────────────────────────────────────────────────────────────
   Widget _buildTodayRouteTab() {
     final stops = _mappedStops;
-    final notificationsCount = _badgesData?.notifications ?? 29;
+    final notificationsCount = _badgesData?.notifications ?? 0;
     final routesList = _routesData?.routes ?? [];
     final activeIdx = (_selectedRouteIndex != null &&
             _selectedRouteIndex! >= 0 &&
@@ -830,15 +746,14 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
           title: _routeTitle,
           hasNotification: notificationsCount > 0,
           onMenuTap: _openDrawer,
-          onNotificationTap: () {
-            Navigator.of(context).pushNamed(Routes.technicianNotifications);
-          },
+          onNotificationTap: _openNotifications,
         ),
         Expanded(
           child: RefreshIndicator(
             onRefresh: () async {
               _dashboardBloc.add(FetchTodayRoutesEvent());
               _dashboardBloc.add(FetchBadgesEvent());
+              _dashboardBloc.add(FetchProfileEvent());
             },
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(
@@ -1154,14 +1069,14 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
   // TAB 1: MAP
   // ─────────────────────────────────────────────────────────────────────────
   Widget _buildMapTab() {
+    final notificationsCount = _badgesData?.notifications ?? 0;
     return Column(
       children: [
         RouteHeaderBar(
           title: 'Route Map',
+          hasNotification: notificationsCount > 0,
           onMenuTap: _openDrawer,
-          onNotificationTap: () {
-            Navigator.of(context).pushNamed(Routes.technicianNotifications);
-          },
+          onNotificationTap: _openNotifications,
         ),
         Expanded(
           child: SingleChildScrollView(
@@ -1951,225 +1866,12 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
   // TAB 3: MORE / WORK ORDERS
   // ─────────────────────────────────────────────────────────────────────────
   Widget _buildMoreWorkOrdersTab() {
-    final activeOrders = _workOrdersTab == 0 ? _openWorkOrders : _doneWorkOrders;
-
-    return Column(
-      children: [
-        WorkOrdersHeaderBar(
-          onMenuTap: _openDrawer,
-          onAddTap: () {
-            Navigator.of(context).pushNamed(Routes.newWorkOrder);
-          },
-        ),
-        Expanded(
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 8.h),
-            child: Column(
-              children: [
-                WorkOrdersTabSelector(
-                  selectedIndex: _workOrdersTab,
-                  onTabChanged: (index) {
-                    setState(() => _workOrdersTab = index);
-                  },
-                ),
-                20.verticalSpace,
-                Container(
-                  decoration: BoxDecoration(
-                    color: AppColors.white,
-                    borderRadius: BorderRadius.circular(20.r),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x08102A50),
-                        blurRadius: 10,
-                        offset: Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    children: List.generate(activeOrders.length, (index) {
-                      final item = activeOrders[index];
-                      return Column(
-                        children: [
-                          WorkOrderItemRow(
-                            item: item,
-                            onTap: () {
-                              _navigateToWorkOrderDetail(item);
-                            },
-                          ),
-                          if (index != activeOrders.length - 1)
-                            const Divider(
-                              height: 1,
-                              thickness: 1,
-                              color: Color(0xFFF0F3F6),
-                            ),
-                        ],
-                      );
-                    }),
-                  ),
-                ),
-                if (_workOrdersTab == 0) ...[
-                  32.verticalSpace,
-                  _buildNewWorkOrderButton(),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildNewWorkOrderButton() {
-    return Container(
-      width: double.infinity,
-      height: 52.h,
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(26.r),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x08102A50),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            Navigator.of(context).pushNamed(Routes.newWorkOrder);
-          },
-          borderRadius: BorderRadius.circular(26.r),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.add_rounded,
-                size: 20.w,
-                color: AppColors.darkNavy,
-              ),
-              8.horizontalSpace,
-              Text(
-                'New Work Order',
-                style: TextStyle(
-                  fontFamily: AppTypography.poppinsFont,
-                  fontSize: 15.sp,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.darkNavy,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _showCompletedReadOnlySnackBar() {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: const Color(0xFF1E2837),
-        elevation: 4,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20.r),
-        ),
-        margin: EdgeInsets.only(left: 16.w, right: 16.w, bottom: 16.h),
-        padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 14.h),
-        content: Text(
-          'Completed work orders are read-only.',
-          style: TextStyle(
-            fontFamily: AppTypography.poppinsFont,
-            fontSize: 14.sp,
-            fontWeight: FontWeight.w500,
-            color: AppColors.white,
-          ),
-        ),
-        duration: const Duration(seconds: 2),
-      ),
-    );
-  }
-
-  void _navigateToWorkOrderDetail(WorkOrderItemModel item) {
-    if (_workOrdersTab == 1 || item.status == WorkOrderStatus.done) {
-      _showCompletedReadOnlySnackBar();
-      return;
-    }
-
-    if (item.subtitle.contains('WO #1039') || item.title.contains('Roth')) {
-      Navigator.of(context).pushNamed(
-        Routes.techWorkOrderDetail,
-        arguments: {
-          'orderNumber': 'WO #1039',
-          'customer': 'Kaiden Roth',
-          'type': 'Repair callback',
-          'priority': 'Urgent',
-          'priorityBgColor': const Color(0xFFFFECEB),
-          'priorityTextColor': const Color(0xFFD63B30),
-          'dueDate': 'Today · Mon 4 Aug',
-          'scopeOfWork':
-              'Pump seal is weeping after last week’s service. Replace the shaft seal, run the pump 15 minutes and check for leaks.',
-          'customerNote':
-              '"There’s a puddle under the pump again this morning."',
-          'partsCount': 1,
-        },
-      );
-      return;
-    }
-
-    if (item.subtitle.contains('WO #1035') || item.title.contains('Hull')) {
-      Navigator.of(context).pushNamed(
-        Routes.techWorkOrderDetail,
-        arguments: {
-          'orderNumber': 'WO #1035',
-          'customer': 'Quinn Hull',
-          'type': 'Pump replace',
-          'status': 'Approved',
-          'dueDate': 'Thu 7 Aug',
-          'scopeOfWork':
-              'Disconnect faulty pump motor, mount new variable-speed pump, re-plumb suction/discharge lines, and commission timer cycle.',
-          'customerNote':
-              '"Motor makes a loud screeching noise when it kicks on."',
-          'partsCount': 2,
-        },
-      );
-      return;
-    }
-
-    if (item.subtitle.contains('WO #1031')) {
-      Navigator.of(context).pushNamed(
-        Routes.techWorkOrderDetail,
-        arguments: {
-          'orderNumber': 'WO #1031',
-          'customer': 'Alicia Keys',
-          'type': 'Salt cell service',
-          'status': 'Completed',
-          'dueDate': 'Fri 1 Aug',
-          'scopeOfWork':
-              'Inspect and acid wash titanium cell plates, check salinity sensor calibration, and clear low salt warning on control panel.',
-          'customerNote': '"Check cell light has been flashing for three days."',
-          'partsCount': 1,
-        },
-      );
-      return;
-    }
-
-    Navigator.of(context).pushNamed(
-      Routes.techWorkOrderDetail,
-      arguments: {
-        'orderNumber': 'WO #1042',
-        'customer': 'Alicia Keys',
-        'type': 'Filter clean',
-        'status': 'Approved',
-        'dueDate': 'Fri 8 Aug',
-        'scopeOfWork':
-            'Strip and deep-clean the cartridge filter, replace both O-rings, pressure test, and log the pressure reading before and after.',
-        'customerNote':
-            '"Pressure gauge has been reading high since the storm."',
-        'partsCount': 2,
+    return WorkOrdersPageBody(
+      onMenuTap: _openDrawer,
+      isActive: _currentIndex == 3,
+      onWorkOrderUpdated: () {
+        _dashboardBloc.add(FetchTodayRoutesEvent());
+        _dashboardBloc.add(FetchBadgesEvent());
       },
     );
   }

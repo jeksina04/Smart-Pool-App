@@ -1397,7 +1397,11 @@ class _StopDetailInfoScreenState extends State<StopDetailInfoScreen> {
                         'customerName': _customerName,
                         'visitData': _visitDetail,
                       },
-                    );
+                    ).then((_) {
+                      if (mounted && _visitId != null) {
+                        _fetchVisitDetail();
+                      }
+                    });
                   } else {
                     Navigator.of(context).pushNamed(
                       Routes.techStopBriefing,
@@ -1405,12 +1409,17 @@ class _StopDetailInfoScreenState extends State<StopDetailInfoScreen> {
                         'visitId': _visitId,
                         'etag': _etag,
                         'customerName': _customerName,
+                        'address': _addressLine1,
                         'gateCode': _formattedGateChip ?? '',
                         'dogStatus':
                             _hasDogOnSite ? 'Dog on site' : 'No dog on site',
                         'visitData': _visitDetail,
                       },
-                    );
+                    ).then((_) {
+                      if (mounted && _visitId != null) {
+                        _fetchVisitDetail();
+                      }
+                    });
                   }
                 },
                 style: ElevatedButton.styleFrom(

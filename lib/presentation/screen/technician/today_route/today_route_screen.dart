@@ -105,9 +105,6 @@ class _TodayRouteScreenState extends State<TodayRouteScreen> {
         width: 290.w,
         child: TechnicianMenuScreen(
           onClose: _closeDrawer,
-          onLogout: () {
-            // Handle logout
-          },
         ),
       ),
       bottomNavigationBar: TechnicianBottomNav(

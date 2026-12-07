@@ -3,17 +3,29 @@ import '../model/technician_current_shift_model.dart';
 import '../model/technician_end_of_day_model.dart';
 import '../model/technician_equipment_detail_model.dart';
 import '../model/technician_location_model.dart';
+import '../model/technician_notifications_model.dart';
 import '../model/technician_on_my_way_model.dart';
 import '../model/technician_optimize_route_model.dart';
 import '../model/technician_pool_equipment_model.dart';
 import '../model/technician_pool_health_model.dart';
+import '../model/technician_profile_model.dart';
 import '../model/technician_sync_flush_model.dart';
 import '../model/technician_today_routes_model.dart';
+import '../model/technician_visit_brief_model.dart';
 import '../model/technician_visit_detail_model.dart';
+import '../model/technician_visit_start_model.dart';
+import '../model/technician_work_orders_model.dart';
 
 abstract class TechnicianRoutesDataSource {
   Future<TechnicianTodayRoutesResModel> getTodayRoutes();
   Future<TechnicianBadgesResModel> getBadges();
+  Future<TechnicianProfileResModel> getProfile();
+  Future<TechnicianNotificationsResModel> getNotifications({int limit = 50});
+  Future<TechnicianNotificationsReadResModel> markAllNotificationsRead({
+    String? through,
+    String? idempotencyKey,
+  });
+  Future<TechnicianWorkOrdersResModel> getWorkOrders({String tab = 'open'});
   Future<TechnicianCurrentShiftResModel> getCurrentShift();
   Future<TechnicianOptimizeRouteResModel> optimizeRoute(String routeId);
   Future<TechnicianUpdateRouteOrderResModel> updateRouteOrder(
@@ -58,5 +70,10 @@ abstract class TechnicianRoutesDataSource {
   Future<TechnicianEquipmentDetailResModel> getEquipmentDetail(
       String equipmentId);
   Future<TechnicianPoolHealthResModel> getPoolHealth(String poolId);
+  Future<TechnicianVisitBriefResModel> getVisitBrief(String visitId);
+  Future<TechnicianVisitStartResModel> startVisit({
+    required String visitId,
+    String? idempotencyKey,
+  });
 }
 

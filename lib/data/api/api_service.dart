@@ -42,6 +42,8 @@ class ApiService {
           return handler.next(options);
         },
         onError: (dio.DioException error, dio.ErrorInterceptorHandler handler) {
+          final isLogoutRequest =
+              error.requestOptions.path.contains(logout);
           final statusCode = error.response?.statusCode;
           final dynamic data = error.response?.data;
           String errorMsg = '';
@@ -49,10 +51,11 @@ class ApiService {
             errorMsg = (data['message'] ?? data['error'] ?? '').toString().toUpperCase();
           }
 
-          if (statusCode == 401 ||
-              errorMsg.contains('UNAUTHORIZED') ||
-              errorMsg.contains('TOKEN_EXPIRED') ||
-              errorMsg.contains('INVALID_TOKEN')) {
+          if (!isLogoutRequest &&
+              (statusCode == 401 ||
+                  errorMsg.contains('UNAUTHORIZED') ||
+                  errorMsg.contains('TOKEN_EXPIRED') ||
+                  errorMsg.contains('INVALID_TOKEN'))) {
             try {
               GetIt.I.get<TechnicianLocationTracker>().stop();
             } catch (_) {}

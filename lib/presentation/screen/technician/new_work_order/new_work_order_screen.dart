@@ -1,14 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter_skeleton/data/storage/storage.dart';
 import 'package:flutter_skeleton/util/app_colors.dart';
 import 'package:flutter_skeleton/util/app_typography.dart';
+import 'package:get_it/get_it.dart';
 
 import 'widgets/new_work_order_header_bar.dart';
 import 'widgets/selectable_field_tile.dart';
 
 /// Screen for creating a "New work order"
 class NewWorkOrderScreen extends StatefulWidget {
-  const NewWorkOrderScreen({super.key});
+  final List<String> workTypes;
+
+  const NewWorkOrderScreen({
+    super.key,
+    this.workTypes = const [],
+  });
 
   @override
   State<NewWorkOrderScreen> createState() => _NewWorkOrderScreenState();
@@ -18,6 +25,108 @@ class _NewWorkOrderScreenState extends State<NewWorkOrderScreen> {
   String? _selectedCustomer;
   String? _selectedWorkType;
   final TextEditingController _descriptionController = TextEditingController();
+
+  List<String> get _resolvedWorkTypes {
+    if (widget.workTypes.isNotEmpty) return widget.workTypes;
+    if (GetIt.I.isRegistered<StorageService>()) {
+      final cached = GetIt.I.get<StorageService>().workTypes;
+      if (cached.isNotEmpty) return cached;
+    }
+    return const ['Repair'];
+  }
+
+  List<String> get _availableCustomers {
+    if (GetIt.I.isRegistered<StorageService>()) {
+      final customers = GetIt.I.get<StorageService>().todayRoutes?.data?.customers;
+      if (customers != null && customers.isNotEmpty) {
+        final names = customers
+            .map((c) => c.name?.trim() ?? '')
+            .where((n) => n.isNotEmpty)
+            .toSet()
+            .toList();
+        if (names.isNotEmpty) return names;
+      }
+    }
+    return const [];
+  }
+
+  void _showOptionPicker({
+    required String title,
+    required List<String> options,
+    required String? selectedValue,
+    required ValueChanged<String> onSelected,
+  }) {
+    if (options.isEmpty) return;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 20.h),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontFamily: AppTypography.poppinsFont,
+                    fontSize: 16.sp,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.darkNavy,
+                  ),
+                ),
+                12.verticalSpace,
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: options.length,
+                    separatorBuilder: (_, __) => const Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: Color(0xFFF0F3F6),
+                    ),
+                    itemBuilder: (_, index) {
+                      final option = options[index];
+                      final isSelected = option == selectedValue;
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          option,
+                          style: TextStyle(
+                            fontFamily: AppTypography.poppinsFont,
+                            fontSize: 14.sp,
+                            fontWeight: isSelected
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: AppColors.darkNavy,
+                          ),
+                        ),
+                        trailing: isSelected
+                            ? const Icon(
+                                Icons.check_rounded,
+                                color: AppColors.primaryBlue,
+                              )
+                            : null,
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          onSelected(option);
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   @override
   void dispose() {
@@ -51,7 +160,13 @@ class _NewWorkOrderScreenState extends State<NewWorkOrderScreen> {
                       value: _selectedCustomer,
                       placeholder: 'Select customer',
                       onTap: () {
-                        // Open customer selection dialog / sheet
+                        _showOptionPicker(
+                          title: 'Select customer',
+                          options: _availableCustomers,
+                          selectedValue: _selectedCustomer,
+                          onSelected: (val) =>
+                              setState(() => _selectedCustomer = val),
+                        );
                       },
                     ),
                     18.verticalSpace,
@@ -62,7 +177,13 @@ class _NewWorkOrderScreenState extends State<NewWorkOrderScreen> {
                       value: _selectedWorkType,
                       placeholder: 'Select type of work',
                       onTap: () {
-                        // Open type of work selection dialog / sheet
+                        _showOptionPicker(
+                          title: 'Select type of work',
+                          options: _resolvedWorkTypes,
+                          selectedValue: _selectedWorkType,
+                          onSelected: (val) =>
+                              setState(() => _selectedWorkType = val),
+                        );
                       },
                     ),
                     18.verticalSpace,

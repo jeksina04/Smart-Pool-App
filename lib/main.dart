@@ -18,6 +18,7 @@ import 'package:hive_flutter/adapters.dart';
 
 import 'data/storage/storage_constants.dart';
 import 'domain/interactor/login_interactor.dart';
+import 'domain/interactor/logout_interactor.dart';
 import 'domain/interactor/otp_interactor.dart';
 import 'domain/interactor/register_interactor.dart';
 import 'domain/interactor/technician_badges_interactor.dart';
@@ -27,15 +28,21 @@ import 'domain/interactor/technician_clock_out_interactor.dart';
 import 'domain/interactor/technician_current_shift_interactor.dart';
 import 'domain/interactor/technician_end_of_day_interactor.dart';
 import 'domain/interactor/technician_equipment_detail_interactor.dart';
+import 'domain/interactor/technician_notifications_interactor.dart';
+import 'domain/interactor/technician_notifications_read_interactor.dart';
 import 'domain/interactor/technician_on_my_way_interactor.dart';
 import 'domain/interactor/technician_optimize_route_interactor.dart';
 import 'domain/interactor/technician_pool_equipment_interactor.dart';
 import 'domain/interactor/technician_pool_health_interactor.dart';
+import 'domain/interactor/technician_profile_interactor.dart';
 import 'domain/interactor/technician_send_location_interactor.dart';
 import 'domain/interactor/technician_sync_flush_interactor.dart';
 import 'domain/interactor/technician_today_routes_interactor.dart';
 import 'domain/interactor/technician_update_route_order_interactor.dart';
+import 'domain/interactor/technician_visit_brief_interactor.dart';
 import 'domain/interactor/technician_visit_detail_interactor.dart';
+import 'domain/interactor/technician_visit_start_interactor.dart';
+import 'domain/interactor/technician_work_orders_interactor.dart';
 import 'domain/repo/login_repo.dart';
 import 'domain/repo/otp_repo.dart';
 import 'domain/repo/register_repo.dart';
@@ -98,7 +105,9 @@ void registerDi() {
   getIt.registerLazySingleton<MiscService>(() => MiscService());
 
   //interactors
-  final login = Login(LoginRepo(LoginDataSourceImpl()));
+  final loginRepo = LoginRepo(LoginDataSourceImpl());
+  final login = Login(loginRepo);
+  final logout = Logout(loginRepo);
   final otpRepo = OtpRepo(OtpDataSourceImpl());
   final sendOtp = SendOtp(otpRepo);
   final verifyOtp = VerifyOtp(otpRepo);
@@ -108,6 +117,13 @@ void registerDi() {
   final technicianRoutesRepo = TechnicianRoutesRepo(TechnicianRoutesDataSourceImpl());
   final technicianTodayRoutes = GetTechnicianTodayRoutes(technicianRoutesRepo);
   final technicianBadges = GetTechnicianBadges(technicianRoutesRepo);
+  final getTechnicianProfile = GetTechnicianProfile(technicianRoutesRepo);
+  final getTechnicianNotifications =
+      GetTechnicianNotifications(technicianRoutesRepo);
+  final markAllTechnicianNotificationsRead =
+      MarkAllTechnicianNotificationsRead(technicianRoutesRepo);
+  final getTechnicianWorkOrders =
+      GetTechnicianWorkOrders(technicianRoutesRepo);
   final technicianCurrentShift = GetTechnicianCurrentShift(technicianRoutesRepo);
   final optimizeTechnicianRoute = OptimizeTechnicianRoute(technicianRoutesRepo);
   final updateTechnicianRouteOrder = UpdateTechnicianRouteOrder(technicianRoutesRepo);
@@ -123,8 +139,11 @@ void registerDi() {
   final getTechnicianEquipmentDetail =
       GetTechnicianEquipmentDetail(technicianRoutesRepo);
   final getTechnicianPoolHealth = GetTechnicianPoolHealth(technicianRoutesRepo);
+  final getTechnicianVisitBrief = GetTechnicianVisitBrief(technicianRoutesRepo);
+  final startTechnicianVisit = StartTechnicianVisit(technicianRoutesRepo);
 
   getIt.registerSingleton<Login>(login);
+  getIt.registerSingleton<Logout>(logout);
   getIt.registerSingleton<SendOtp>(sendOtp);
   getIt.registerSingleton<VerifyOtp>(verifyOtp);
   getIt.registerSingleton<RegisterUser>(registerUser);
@@ -132,6 +151,11 @@ void registerDi() {
   getIt.registerSingleton<GetAppConfig>(appConfig);
   getIt.registerSingleton<GetTechnicianTodayRoutes>(technicianTodayRoutes);
   getIt.registerSingleton<GetTechnicianBadges>(technicianBadges);
+  getIt.registerSingleton<GetTechnicianProfile>(getTechnicianProfile);
+  getIt.registerSingleton<GetTechnicianNotifications>(getTechnicianNotifications);
+  getIt.registerSingleton<MarkAllTechnicianNotificationsRead>(
+      markAllTechnicianNotificationsRead);
+  getIt.registerSingleton<GetTechnicianWorkOrders>(getTechnicianWorkOrders);
   getIt.registerSingleton<GetTechnicianCurrentShift>(technicianCurrentShift);
   getIt.registerSingleton<OptimizeTechnicianRoute>(optimizeTechnicianRoute);
   getIt.registerSingleton<UpdateTechnicianRouteOrder>(updateTechnicianRouteOrder);
@@ -147,9 +171,12 @@ void registerDi() {
   getIt.registerSingleton<GetTechnicianEquipmentDetail>(
       getTechnicianEquipmentDetail);
   getIt.registerSingleton<GetTechnicianPoolHealth>(getTechnicianPoolHealth);
+  getIt.registerSingleton<GetTechnicianVisitBrief>(getTechnicianVisitBrief);
+  getIt.registerSingleton<StartTechnicianVisit>(startTechnicianVisit);
 
   getIt.registerLazySingleton<Interactor>(() => Interactor(
         login,
+        logout: logout,
         sendOtp: sendOtp,
         verifyOtp: verifyOtp,
         register: registerUser,
@@ -157,6 +184,10 @@ void registerDi() {
         getAppConfig: appConfig,
         getTechnicianTodayRoutes: technicianTodayRoutes,
         getTechnicianBadges: technicianBadges,
+        getTechnicianProfile: getTechnicianProfile,
+        getTechnicianNotifications: getTechnicianNotifications,
+        markAllTechnicianNotificationsRead: markAllTechnicianNotificationsRead,
+        getTechnicianWorkOrders: getTechnicianWorkOrders,
         getTechnicianCurrentShift: technicianCurrentShift,
         optimizeTechnicianRoute: optimizeTechnicianRoute,
         updateTechnicianRouteOrder: updateTechnicianRouteOrder,
@@ -171,6 +202,8 @@ void registerDi() {
         getTechnicianPoolEquipment: getTechnicianPoolEquipment,
         getTechnicianEquipmentDetail: getTechnicianEquipmentDetail,
         getTechnicianPoolHealth: getTechnicianPoolHealth,
+        getTechnicianVisitBrief: getTechnicianVisitBrief,
+        startTechnicianVisit: startTechnicianVisit,
       ));
 }
 

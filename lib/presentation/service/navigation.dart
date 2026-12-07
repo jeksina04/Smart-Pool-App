@@ -63,6 +63,7 @@ import '../screen/technician/my_day/my_day_break_screen.dart';
 import '../screen/technician/my_day/my_day_screen.dart';
 import '../screen/technician/new_work_order/new_work_order_screen.dart';
 import '../screen/technician/notifications/technician_notifications_screen.dart';
+import '../../domain/model/technician_profile_model.dart';
 import '../screen/technician/profile/technician_edit_profile_screen.dart';
 import '../screen/technician/profile/technician_profile_screen.dart';
 import '../screen/technician/service_history/service_history_screen.dart';
@@ -401,7 +402,12 @@ Route? onGenerateRoute(RouteSettings settings) {
       page = WorkOrdersScreen(customerName: customerName);
       break;
     case Routes.newWorkOrder:
-      page = const NewWorkOrderScreen();
+      final args = settings.arguments as Map<String, dynamic>?;
+      final rawTypes = args?['workTypes'];
+      final workTypes = rawTypes is List
+          ? rawTypes.map((e) => e.toString()).toList()
+          : const <String>[];
+      page = NewWorkOrderScreen(workTypes: workTypes);
       break;
     case Routes.shoppingList:
       page = const ShoppingListScreen();
@@ -438,7 +444,10 @@ Route? onGenerateRoute(RouteSettings settings) {
       page = const TechnicianSettingsScreen();
       break;
     case Routes.technicianMyProfile:
-      page = const TechnicianProfileScreen();
+      final profileArg = settings.arguments is TechnicianProfileData
+          ? settings.arguments as TechnicianProfileData
+          : null;
+      page = TechnicianProfileScreen(profile: profileArg);
       break;
     case Routes.technicianEditProfile:
       final args = settings.arguments as Map<String, dynamic>?;
@@ -597,10 +606,17 @@ Route? onGenerateRoute(RouteSettings settings) {
       break;
     case Routes.techStopBriefing:
       final args = settings.arguments as Map<String, dynamic>?;
+      final briefVisitId = args?['visitId']?.toString();
+      final hasBriefVisit =
+          briefVisitId != null && briefVisitId.trim().isNotEmpty;
       page = TechStopBriefingScreen(
+        visitId: briefVisitId,
+        etag: args?['etag']?.toString(),
+        address: args?['address']?.toString() ?? '',
         customerName: args?['customerName'] ?? 'Alicia Keys',
-        gateCode: args?['gateCode'] ?? '#1324',
-        dogStatus: args?['dogStatus'] ?? 'dog in the garden',
+        gateCode: args?['gateCode'] ?? (hasBriefVisit ? '' : '#1324'),
+        dogStatus:
+            args?['dogStatus'] ?? (hasBriefVisit ? '' : 'dog in the garden'),
       );
       break;
     case Routes.techWorkOrderDetail:
@@ -627,6 +643,9 @@ Route? onGenerateRoute(RouteSettings settings) {
       final args = settings.arguments as Map<String, dynamic>?;
       page = TechChecklistScreen(
         title: args?['title'] ?? 'Checklist',
+        visitId: args?['visitId']?.toString(),
+        etag: args?['etag']?.toString(),
+        customerName: args?['customerName']?.toString(),
       );
       break;
     case Routes.techWaterReadings:

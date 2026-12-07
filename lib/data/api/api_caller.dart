@@ -27,12 +27,18 @@ class ApiException implements HttpException {
 mixin class ApiCaller {
   final apiCaller = GetIt.I.get<ApiService>();
 
-  execute(Future<Response> apiCall) async {
-    final response = await executeResponse(apiCall);
+  execute(Future<Response> apiCall, {bool redirectOnUnauthorized = true}) async {
+    final response = await executeResponse(
+      apiCall,
+      redirectOnUnauthorized: redirectOnUnauthorized,
+    );
     return response?.data;
   }
 
-  Future<Response?> executeResponse(Future<Response> apiCall) async {
+  Future<Response?> executeResponse(
+    Future<Response> apiCall, {
+    bool redirectOnUnauthorized = true,
+  }) async {
     var message = "Something went wrong";
     int? statusCode;
     String? errorCode;
@@ -70,18 +76,20 @@ mixin class ApiCaller {
 
         // If unauthorized (401 or message contains UNAUTHORIZED), log out the app
         final upperMsg = message.toUpperCase();
-        if (statusCode == 401 ||
-            upperMsg.contains('UNAUTHORIZED') ||
-            upperMsg.contains('TOKEN_EXPIRED') ||
-            upperMsg.contains('INVALID_TOKEN')) {
+        if (redirectOnUnauthorized &&
+            (statusCode == 401 ||
+                upperMsg.contains('UNAUTHORIZED') ||
+                upperMsg.contains('TOKEN_EXPIRED') ||
+                upperMsg.contains('INVALID_TOKEN'))) {
           _handleUnauthorized();
         }
       } else if (e is HttpException) {
         message = e.message;
         final upperMsg = message.toUpperCase();
-        if (upperMsg.contains('UNAUTHORIZED') ||
-            upperMsg.contains('TOKEN_EXPIRED') ||
-            upperMsg.contains('INVALID_TOKEN')) {
+        if (redirectOnUnauthorized &&
+            (upperMsg.contains('UNAUTHORIZED') ||
+                upperMsg.contains('TOKEN_EXPIRED') ||
+                upperMsg.contains('INVALID_TOKEN'))) {
           _handleUnauthorized();
         }
       }

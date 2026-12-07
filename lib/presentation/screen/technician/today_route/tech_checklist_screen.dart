@@ -25,10 +25,16 @@ import 'package:flutter_skeleton/util/app_typography.dart';
 /// - Footnote: "Complete the required tasks — some need a photo to continue"
 class TechChecklistScreen extends StatefulWidget {
   final String title;
+  final String? visitId;
+  final String? etag;
+  final String? customerName;
 
   const TechChecklistScreen({
     super.key,
     this.title = 'Checklist',
+    this.visitId,
+    this.etag,
+    this.customerName,
   });
 
   @override

@@ -7,13 +7,18 @@ import 'package:flutter_skeleton/domain/model/technician_current_shift_model.dar
 import 'package:flutter_skeleton/domain/model/technician_end_of_day_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_equipment_detail_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_location_model.dart';
+import 'package:flutter_skeleton/domain/model/technician_notifications_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_on_my_way_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_optimize_route_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_pool_equipment_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_pool_health_model.dart';
+import 'package:flutter_skeleton/domain/model/technician_profile_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_sync_flush_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_today_routes_model.dart';
+import 'package:flutter_skeleton/domain/model/technician_visit_brief_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_visit_detail_model.dart';
+import 'package:flutter_skeleton/domain/model/technician_visit_start_model.dart';
+import 'package:flutter_skeleton/domain/model/technician_work_orders_model.dart';
 import 'package:flutter_skeleton/domain/repo/technician_routes_data_source.dart';
 import 'package:get_it/get_it.dart';
 
@@ -38,6 +43,65 @@ class TechnicianRoutesDataSourceImpl extends TechnicianRoutesDataSource with Api
     );
 
     return TechnicianBadgesResModel.fromJson(data);
+  }
+
+  @override
+  Future<TechnicianProfileResModel> getProfile() async {
+    var data = await execute(
+      apiCaller.get(
+        url: api_constants.technicianProfile,
+      ),
+    );
+
+    return TechnicianProfileResModel.fromJson(data);
+  }
+
+  @override
+  Future<TechnicianNotificationsResModel> getNotifications({
+    int limit = 50,
+  }) async {
+    var data = await execute(
+      apiCaller.get(
+        url: api_constants.technicianNotifications,
+        queryParams: {'limit': limit},
+      ),
+    );
+
+    return TechnicianNotificationsResModel.fromJson(data);
+  }
+
+  @override
+  Future<TechnicianNotificationsReadResModel> markAllNotificationsRead({
+    String? through,
+    String? idempotencyKey,
+  }) async {
+    final body = <String, dynamic>{
+      if (through != null && through.trim().isNotEmpty)
+        'through': through.trim(),
+    };
+    var data = await execute(
+      apiCaller.post(
+        url: api_constants.technicianNotificationsRead,
+        data: body,
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
+    );
+
+    return TechnicianNotificationsReadResModel.fromJson(data);
+  }
+
+  @override
+  Future<TechnicianWorkOrdersResModel> getWorkOrders({
+    String tab = 'open',
+  }) async {
+    var data = await execute(
+      apiCaller.get(
+        url: api_constants.technicianWorkOrders,
+        queryParams: {'tab': tab},
+      ),
+    );
+
+    return TechnicianWorkOrdersResModel.fromJson(data);
   }
 
   @override
@@ -289,6 +353,42 @@ class TechnicianRoutesDataSourceImpl extends TechnicianRoutesDataSource with Api
     );
 
     return TechnicianPoolHealthResModel.fromJson(data);
+  }
+
+  @override
+  Future<TechnicianVisitBriefResModel> getVisitBrief(String visitId) async {
+    var data = await execute(
+      apiCaller.get(
+        url: '${api_constants.technicianVisits}/$visitId/brief',
+      ),
+    );
+
+    return TechnicianVisitBriefResModel.fromJson(data);
+  }
+
+  @override
+  Future<TechnicianVisitStartResModel> startVisit({
+    required String visitId,
+    String? idempotencyKey,
+  }) async {
+    final response = await executeResponse(
+      apiCaller.post(
+        url: '${api_constants.technicianVisits}/$visitId/start',
+        data: const <String, dynamic>{},
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
+    );
+    final raw = response?.data;
+    final headerEtag = response?.headers.value('etag');
+    final model = TechnicianVisitStartResModel.fromJson(
+      raw,
+      headerEtag: headerEtag,
+    );
+    final resolvedEtag = model.etag;
+    if (resolvedEtag != null && resolvedEtag.isNotEmpty) {
+      GetIt.I.get<StorageService>().setVisitEtag(visitId, resolvedEtag);
+    }
+    return model;
   }
 }
 

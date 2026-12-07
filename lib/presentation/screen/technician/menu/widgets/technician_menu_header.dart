@@ -1,27 +1,84 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter_skeleton/data/storage/storage.dart';
 import 'package:flutter_skeleton/util/app_assets.dart';
 import 'package:flutter_skeleton/util/app_colors.dart';
 import 'package:flutter_skeleton/util/app_typography.dart';
+import 'package:get_it/get_it.dart';
 
 /// Top header banner showing the Smart Pool logo, brand title, close button,
 /// and the technician's profile summary.
 class TechnicianMenuHeader extends StatelessWidget {
   final String name;
   final String roleWithId;
+  final String? avatarUrl;
+  final String? initials;
   final VoidCallback? onClose;
 
   const TechnicianMenuHeader({
     super.key,
-    this.name = 'Ray Delgado',
-    this.roleWithId = 'Lead technician · ID 24',
+    this.name = 'Technician',
+    this.roleWithId = '',
+    this.avatarUrl,
+    this.initials,
     this.onClose,
   });
+
+  Widget _buildFallbackAvatar() {
+    final trimmedInitials = initials?.trim() ?? '';
+    if (trimmedInitials.isNotEmpty) {
+      return Center(
+        child: Text(
+          trimmedInitials,
+          style: TextStyle(
+            fontFamily: AppTypography.poppinsFont,
+            fontSize: 16.sp,
+            fontWeight: FontWeight.w700,
+            color: AppColors.white,
+          ),
+        ),
+      );
+    }
+    return Center(
+      child: SvgPicture.asset(
+        AppAssets.icProfile,
+        width: 24.w,
+        height: 24.w,
+        colorFilter: const ColorFilter.mode(
+          AppColors.white,
+          BlendMode.srcIn,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAvatar() {
+    final trimmedUrl = avatarUrl?.trim() ?? '';
+    if (trimmedUrl.isNotEmpty) {
+      String token = '';
+      if (GetIt.I.isRegistered<StorageService>()) {
+        token = GetIt.I.get<StorageService>().authToken;
+      }
+      return ClipOval(
+        child: Image.network(
+          trimmedUrl,
+          width: 48.w,
+          height: 48.w,
+          fit: BoxFit.cover,
+          headers:
+              token.isNotEmpty ? {'Authorization': 'Bearer $token'} : null,
+          errorBuilder: (_, __, ___) => _buildFallbackAvatar(),
+        ),
+      );
+    }
+    return _buildFallbackAvatar();
+  }
 
   @override
   Widget build(BuildContext context) {
     final topPadding = MediaQuery.paddingOf(context).top;
+    final trimmedRole = roleWithId.trim();
 
     return Container(
       width: double.infinity,
@@ -98,17 +155,8 @@ class TechnicianMenuHeader extends StatelessWidget {
                   color: AppColors.white.withValues(alpha: 0.2),
                   shape: BoxShape.circle,
                 ),
-                child: Center(
-                  child: SvgPicture.asset(
-                    AppAssets.icProfile,
-                    width: 24.w,
-                    height: 24.w,
-                    colorFilter: const ColorFilter.mode(
-                      AppColors.white,
-                      BlendMode.srcIn,
-                    ),
-                  ),
-                ),
+                clipBehavior: Clip.antiAlias,
+                child: _buildAvatar(),
               ),
               12.horizontalSpace,
               Expanded(
@@ -124,16 +172,18 @@ class TechnicianMenuHeader extends StatelessWidget {
                         color: AppColors.white,
                       ),
                     ),
-                    2.verticalSpace,
-                    Text(
-                      roleWithId,
-                      style: TextStyle(
-                        fontFamily: AppTypography.poppinsFont,
-                        fontSize: 11.sp,
-                        fontWeight: FontWeight.w400,
-                        color: AppColors.white.withValues(alpha: 0.8),
+                    if (trimmedRole.isNotEmpty) ...[
+                      2.verticalSpace,
+                      Text(
+                        trimmedRole,
+                        style: TextStyle(
+                          fontFamily: AppTypography.poppinsFont,
+                          fontSize: 11.sp,
+                          fontWeight: FontWeight.w400,
+                          color: AppColors.white.withValues(alpha: 0.8),
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),

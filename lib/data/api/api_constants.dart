@@ -22,6 +22,12 @@ const String technicianRoutes = "/api/mob/technician/routes";
 const String technicianVisits = "/api/mob/technician/visits";
 const String technicianPools = "/api/mob/technician/pools";
 const String technicianEquipment = "/api/mob/technician/equipment";
+const String technicianProfile = "/api/mob/technician/profile";
+const String technicianNotifications = "/api/mob/technician/notifications";
+const String technicianNotificationsRead =
+    "/api/mob/technician/notifications/read";
+const String technicianWorkOrders = "/api/mob/technician/work-orders";
+const String logout = "/api/mob/logout";
 
 // Request codes
 const int loginApiReq = 1;
@@ -46,6 +52,13 @@ const int technicianVisitOnMyWayReq = 19;
 const int technicianPoolEquipmentReq = 20;
 const int technicianEquipmentDetailReq = 21;
 const int technicianPoolHealthReq = 22;
+const int technicianVisitBriefReq = 23;
+const int technicianVisitStartReq = 24;
+const int technicianProfileReq = 25;
+const int logoutReq = 26;
+const int technicianNotificationsReq = 27;
+const int technicianNotificationsReadReq = 28;
+const int technicianWorkOrdersReq = 29;
 
 
 

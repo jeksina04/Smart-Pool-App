@@ -10,3 +10,6 @@ const String techDeviceIdKey = "techDeviceIdKey";
 const String todayRoutesKey = "todayRoutesKey";
 const String cachedPublishVersionKey = "cachedPublishVersionKey";
 const String routeUpdatedFlagKey = "routeUpdatedFlagKey";
+const String offlineSyncQueueKey = "offlineSyncQueueKey";
+const String technicianProfileKey = "technicianProfileKey";
+const String technicianWorkTypesKey = "technicianWorkTypesKey";

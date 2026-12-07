@@ -3,13 +3,18 @@ import '../model/technician_current_shift_model.dart';
 import '../model/technician_end_of_day_model.dart';
 import '../model/technician_equipment_detail_model.dart';
 import '../model/technician_location_model.dart';
+import '../model/technician_notifications_model.dart';
 import '../model/technician_on_my_way_model.dart';
 import '../model/technician_optimize_route_model.dart';
 import '../model/technician_pool_equipment_model.dart';
 import '../model/technician_pool_health_model.dart';
+import '../model/technician_profile_model.dart';
 import '../model/technician_sync_flush_model.dart';
 import '../model/technician_today_routes_model.dart';
+import '../model/technician_visit_brief_model.dart';
 import '../model/technician_visit_detail_model.dart';
+import '../model/technician_visit_start_model.dart';
+import '../model/technician_work_orders_model.dart';
 import 'technician_routes_data_source.dart';
 
 class TechnicianRoutesRepo {
@@ -23,6 +28,28 @@ class TechnicianRoutesRepo {
 
   Future<TechnicianBadgesResModel> getBadges() {
     return dataSource.getBadges();
+  }
+
+  Future<TechnicianProfileResModel> getProfile() {
+    return dataSource.getProfile();
+  }
+
+  Future<TechnicianNotificationsResModel> getNotifications({int limit = 50}) {
+    return dataSource.getNotifications(limit: limit);
+  }
+
+  Future<TechnicianNotificationsReadResModel> markAllNotificationsRead({
+    String? through,
+    String? idempotencyKey,
+  }) {
+    return dataSource.markAllNotificationsRead(
+      through: through,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  Future<TechnicianWorkOrdersResModel> getWorkOrders({String tab = 'open'}) {
+    return dataSource.getWorkOrders(tab: tab);
   }
 
   Future<TechnicianCurrentShiftResModel> getCurrentShift() {
@@ -133,6 +160,20 @@ class TechnicianRoutesRepo {
 
   Future<TechnicianPoolHealthResModel> getPoolHealth(String poolId) {
     return dataSource.getPoolHealth(poolId);
+  }
+
+  Future<TechnicianVisitBriefResModel> getVisitBrief(String visitId) {
+    return dataSource.getVisitBrief(visitId);
+  }
+
+  Future<TechnicianVisitStartResModel> startVisit({
+    required String visitId,
+    String? idempotencyKey,
+  }) {
+    return dataSource.startVisit(
+      visitId: visitId,
+      idempotencyKey: idempotencyKey,
+    );
   }
 }
 
