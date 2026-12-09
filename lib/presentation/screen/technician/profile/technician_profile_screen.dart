@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter_skeleton/data/api/api_caller.dart';
 import 'package:flutter_skeleton/data/storage/storage.dart';
 import 'package:flutter_skeleton/domain/interactor/technician_profile_interactor.dart';
 import 'package:flutter_skeleton/domain/model/technician_profile_model.dart';
@@ -54,6 +55,7 @@ class TechnicianProfileScreen extends StatefulWidget {
 class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
   TechnicianProfileData? _profile;
   bool _isLoading = false;
+  String? _errorMessage;
   late String _technicianName;
   File? _profileImageFile;
   final ImagePicker _imagePicker = ImagePicker();
@@ -71,9 +73,12 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
     _fetchProfile();
   }
 
-  Future<void> _fetchProfile() async {
-    if (_profile == null) {
-      setState(() => _isLoading = true);
+  Future<void> _fetchProfile({bool showFullLoader = true}) async {
+    if (_profile == null && showFullLoader) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
     }
     try {
       final res = GetIt.I.isRegistered<GetTechnicianProfile>()
@@ -91,13 +96,34 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
             _technicianName = res.data!.displayName;
           }
           _isLoading = false;
+          _errorMessage = null;
         });
       } else {
-        setState(() => _isLoading = false);
+        setState(() {
+          _isLoading = false;
+          if (_profile == null) {
+            _errorMessage = res.message?.trim().isNotEmpty == true
+                ? res.message!.trim()
+                : 'Unable to load profile.';
+          }
+        });
       }
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      setState(() => _isLoading = false);
+      String msg = 'Unable to load profile.';
+      if (e is ApiException) {
+        msg = e.message;
+      } else if (e is HttpException) {
+        msg = e.message;
+      } else if (e is SocketException) {
+        msg = 'Internet not connected';
+      }
+      setState(() {
+        _isLoading = false;
+        if (_profile == null) {
+          _errorMessage = msg;
+        }
+      });
     }
   }
 
@@ -106,15 +132,17 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
       Routes.technicianEditProfile,
       arguments: {
         'name': _technicianName,
-        if (_profile?.contact?.phone != null)
-          'mobile': _profile!.contact!.phone,
-        if (_profile?.contact?.email != null)
-          'email': _profile!.contact!.email,
+        'mobile': _profile?.contact?.phone ?? '',
+        'email': _profile?.contact?.email ?? '',
       },
     );
 
     if (result is String && result.isNotEmpty && mounted) {
       setState(() {
+        if (GetIt.I.isRegistered<StorageService>()) {
+          _profile =
+              GetIt.I.get<StorageService>().technicianProfile?.data ?? _profile;
+        }
         _technicianName = result;
       });
     }
@@ -146,9 +174,10 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
           .join(' · ');
     }
     final since = _formattedMemberSince();
+    final badgeText = p.formattedBadgeId;
     final parts = <String>[
       if (p.role?.label?.trim().isNotEmpty ?? false) p.role!.label!.trim(),
-      if (p.badgeId?.trim().isNotEmpty ?? false) p.badgeId!.trim(),
+      if (badgeText != null) badgeText,
       if (p.companyName?.trim().isNotEmpty ?? false) p.companyName!.trim(),
       if (since.trim().isNotEmpty) since.trim(),
     ];
@@ -301,10 +330,6 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading && _profile == null) {
-      return const FullScreenLoader();
-    }
-
     return Scaffold(
       backgroundColor: const Color(0xFFF7FAFC),
       body: SafeArea(
@@ -317,46 +342,93 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
               onEdit: _navigateToEditProfile,
             ),
 
-            /// Scrollable content
+            /// Body content
             Expanded(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 8.h),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    /// 1. Top Avatar & Details Card
-                    _buildTopProfileCard(),
-                    24.verticalSpace,
+              child: (_isLoading && _profile == null)
+                  ? const FullScreenLoader()
+                  : (_profile == null && _errorMessage != null)
+                      ? _buildErrorState(_errorMessage!)
+                      : RefreshIndicator(
+                          onRefresh: () =>
+                              _fetchProfile(showFullLoader: false),
+                          child: SingleChildScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(
+                              parent: BouncingScrollPhysics(),
+                            ),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 20.w,
+                              vertical: 8.h,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                /// 1. Top Avatar & Details Card
+                                _buildTopProfileCard(),
+                                24.verticalSpace,
 
-                    /// 2. "How customers rate you" Section
-                    _buildSectionTitle('How customers rate you'),
-                    12.verticalSpace,
-                    _buildRatingsCard(),
-                    12.verticalSpace,
+                                /// 2. "How customers rate you" Section
+                                _buildSectionTitle('How customers rate you'),
+                                12.verticalSpace,
+                                _buildRatingsCard(),
+                                12.verticalSpace,
 
-                    /// Customer review cards
-                    _buildCustomerReviewsCard(),
-                    24.verticalSpace,
+                                /// Customer review cards
+                                _buildCustomerReviewsCard(),
+                                24.verticalSpace,
 
-                    /// 3. "My vehicle" Section
-                    _buildSectionTitle('My vehicle'),
-                    12.verticalSpace,
-                    _buildVehicleCard(),
-                    24.verticalSpace,
+                                /// 3. "My vehicle" Section
+                                _buildSectionTitle('My vehicle'),
+                                12.verticalSpace,
+                                _buildVehicleCard(),
+                                24.verticalSpace,
 
-                    /// 4. "Employment" Section
-                    _buildSectionTitle('Employment'),
-                    12.verticalSpace,
-                    _buildEmploymentCard(),
-                    12.verticalSpace,
+                                /// 4. "Employment" Section
+                                _buildSectionTitle('Employment'),
+                                12.verticalSpace,
+                                _buildEmploymentCard(),
+                                12.verticalSpace,
 
-                    /// Bottom info note
-                    _buildEmploymentInfoBanner(),
-                    24.verticalSpace,
-                  ],
+                                /// Bottom info note
+                                _buildEmploymentInfoBanner(),
+                                24.verticalSpace,
+                              ],
+                            ),
+                          ),
+                        ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildErrorState(String message) {
+    return Center(
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 24.w),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: AppTypography.poppinsFont,
+                fontSize: 14.sp,
+                color: const Color(0xFF64748B),
+              ),
+            ),
+            16.verticalSpace,
+            ElevatedButton(
+              onPressed: () => _fetchProfile(showFullLoader: true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryBlue,
+                foregroundColor: AppColors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24.r),
                 ),
               ),
+              child: const Text('Retry'),
             ),
           ],
         ),
@@ -403,13 +475,20 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
       if (GetIt.I.isRegistered<StorageService>()) {
         token = GetIt.I.get<StorageService>().authToken;
       }
-      return Image.network(
-        avatarUrl,
-        width: 76.w,
-        height: 76.w,
-        fit: BoxFit.cover,
-        headers: token.isNotEmpty ? {'Authorization': 'Bearer $token'} : null,
-        errorBuilder: (_, __, ___) => Center(child: _buildInitialsText()),
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Center(child: _buildInitialsText()),
+          Image.network(
+            avatarUrl,
+            width: 76.w,
+            height: 76.w,
+            fit: BoxFit.cover,
+            headers:
+                token.isNotEmpty ? {'Authorization': 'Bearer $token'} : null,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+          ),
+        ],
       );
     }
     return _buildInitialsText();
@@ -557,48 +636,59 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(
-                ratingText,
-                style: TextStyle(
-                  fontFamily: AppTypography.poppinsFont,
-                  fontSize: 28.sp,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.darkNavy,
+          if (avgRating != null)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  ratingText,
+                  style: TextStyle(
+                    fontFamily: AppTypography.poppinsFont,
+                    fontSize: 28.sp,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.darkNavy,
+                  ),
                 ),
-              ),
-              10.horizontalSpace,
-              Row(
-                children: List.generate(
-                  5,
-                  (index) => Padding(
-                    padding: EdgeInsets.only(right: 3.w),
-                    child: Icon(
-                      index < filledStars
-                          ? Icons.star_rounded
-                          : Icons.star_border_rounded,
-                      size: 18.w,
-                      color: index < filledStars
-                          ? const Color(0xFFE59819)
-                          : const Color(0xFFCBD5E1),
+                10.horizontalSpace,
+                Row(
+                  children: List.generate(
+                    5,
+                    (index) => Padding(
+                      padding: EdgeInsets.only(right: 3.w),
+                      child: Icon(
+                        index < filledStars
+                            ? Icons.star_rounded
+                            : Icons.star_border_rounded,
+                        size: 18.w,
+                        color: index < filledStars
+                            ? const Color(0xFFE59819)
+                            : const Color(0xFFCBD5E1),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const Spacer(),
-              Text(
-                countText,
-                style: TextStyle(
-                  fontFamily: AppTypography.poppinsFont,
-                  fontSize: 12.sp,
-                  fontWeight: FontWeight.w400,
-                  color: AppColors.textGrey,
+                const Spacer(),
+                Text(
+                  countText,
+                  style: TextStyle(
+                    fontFamily: AppTypography.poppinsFont,
+                    fontSize: 12.sp,
+                    fontWeight: FontWeight.w400,
+                    color: AppColors.textGrey,
+                  ),
                 ),
+              ],
+            )
+          else
+            Text(
+              'No ratings yet',
+              style: TextStyle(
+                fontFamily: AppTypography.poppinsFont,
+                fontSize: 15.sp,
+                fontWeight: FontWeight.w700,
+                color: AppColors.darkNavy,
               ),
-            ],
-          ),
+            ),
           12.verticalSpace,
           RichText(
             text: TextSpan(

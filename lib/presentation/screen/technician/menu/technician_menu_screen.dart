@@ -293,7 +293,12 @@ class TechnicianMenuScreen extends StatelessWidget {
                         color: AppColors.primaryBlue,
                       ),
                       title: 'Help & Support',
-                      onTap: () {},
+                      onTap: () {
+                        onClose?.call();
+                        Navigator.of(context).pushNamed(
+                          Routes.technicianHelpSupport,
+                        );
+                      },
                     ),
                     _buildDivider(),
 

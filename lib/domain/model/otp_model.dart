@@ -1,7 +1,9 @@
 enum OtpPurpose {
   register,
   // ignore: constant_identifier_names
-  forgot_password;
+  forgot_password,
+  // ignore: constant_identifier_names
+  change_phone;
 
   String get value {
     switch (this) {
@@ -9,11 +11,14 @@ enum OtpPurpose {
         return 'register';
       case OtpPurpose.forgot_password:
         return 'forgot_password';
+      case OtpPurpose.change_phone:
+        return 'change_phone';
     }
   }
 
   static OtpPurpose fromString(String? val) {
     if (val == 'forgot_password') return OtpPurpose.forgot_password;
+    if (val == 'change_phone') return OtpPurpose.change_phone;
     return OtpPurpose.register;
   }
 }
@@ -59,8 +64,13 @@ class SendOtpData {
   final String? phone;
   final String? maskedPhone;
   final int? resendInSeconds;
+  final String? countdownLabel;
   final int? expiresInSeconds;
+  final String? codeSectionTitle;
+  final String? instructions;
+  final String? autoFillNote;
   final String? nextStep;
+  final String? devOtp;
 
   SendOtpData({
     this.message,
@@ -68,8 +78,13 @@ class SendOtpData {
     this.phone,
     this.maskedPhone,
     this.resendInSeconds,
+    this.countdownLabel,
     this.expiresInSeconds,
+    this.codeSectionTitle,
+    this.instructions,
+    this.autoFillNote,
     this.nextStep,
+    this.devOtp,
   });
 
   factory SendOtpData.fromJson(dynamic json) {
@@ -88,10 +103,15 @@ class SendOtpData {
       resendInSeconds: json['resendInSeconds'] is int
           ? json['resendInSeconds'] as int
           : int.tryParse(json['resendInSeconds']?.toString() ?? ''),
+      countdownLabel: json['countdownLabel']?.toString(),
       expiresInSeconds: json['expiresInSeconds'] is int
           ? json['expiresInSeconds'] as int
           : int.tryParse(json['expiresInSeconds']?.toString() ?? ''),
+      codeSectionTitle: json['codeSectionTitle']?.toString(),
+      instructions: json['instructions']?.toString(),
+      autoFillNote: json['autoFillNote']?.toString(),
       nextStep: json['nextStep'] as String?,
+      devOtp: json['devOtp']?.toString(),
     );
   }
 
@@ -102,8 +122,13 @@ class SendOtpData {
     if (phone != null) map['phone'] = phone;
     if (maskedPhone != null) map['maskedPhone'] = maskedPhone;
     if (resendInSeconds != null) map['resendInSeconds'] = resendInSeconds;
+    if (countdownLabel != null) map['countdownLabel'] = countdownLabel;
     if (expiresInSeconds != null) map['expiresInSeconds'] = expiresInSeconds;
+    if (codeSectionTitle != null) map['codeSectionTitle'] = codeSectionTitle;
+    if (instructions != null) map['instructions'] = instructions;
+    if (autoFillNote != null) map['autoFillNote'] = autoFillNote;
     if (nextStep != null) map['nextStep'] = nextStep;
+    if (devOtp != null) map['devOtp'] = devOtp;
     return map;
   }
 }

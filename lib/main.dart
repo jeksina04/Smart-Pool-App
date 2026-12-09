@@ -17,6 +17,8 @@ import 'package:get_it/get_it.dart';
 import 'package:hive_flutter/adapters.dart';
 
 import 'data/storage/storage_constants.dart';
+import 'domain/interactor/countries_interactor.dart';
+import 'domain/interactor/location_lookup_interactor.dart';
 import 'domain/interactor/login_interactor.dart';
 import 'domain/interactor/logout_interactor.dart';
 import 'domain/interactor/otp_interactor.dart';
@@ -26,6 +28,10 @@ import 'domain/interactor/technician_break_interactor.dart';
 import 'domain/interactor/technician_clock_in_interactor.dart';
 import 'domain/interactor/technician_clock_out_interactor.dart';
 import 'domain/interactor/technician_current_shift_interactor.dart';
+import 'domain/interactor/technician_customer_detail_interactor.dart';
+import 'domain/interactor/technician_customer_visits_interactor.dart';
+import 'domain/interactor/technician_visit_report_interactor.dart';
+import 'domain/interactor/technician_customers_interactor.dart';
 import 'domain/interactor/technician_end_of_day_interactor.dart';
 import 'domain/interactor/technician_equipment_detail_interactor.dart';
 import 'domain/interactor/technician_notifications_interactor.dart';
@@ -35,13 +41,17 @@ import 'domain/interactor/technician_optimize_route_interactor.dart';
 import 'domain/interactor/technician_pool_equipment_interactor.dart';
 import 'domain/interactor/technician_pool_health_interactor.dart';
 import 'domain/interactor/technician_profile_interactor.dart';
+import 'domain/interactor/technician_roles_interactor.dart';
 import 'domain/interactor/technician_send_location_interactor.dart';
 import 'domain/interactor/technician_sync_flush_interactor.dart';
 import 'domain/interactor/technician_today_routes_interactor.dart';
 import 'domain/interactor/technician_update_route_order_interactor.dart';
 import 'domain/interactor/technician_visit_brief_interactor.dart';
 import 'domain/interactor/technician_visit_detail_interactor.dart';
+import 'domain/interactor/technician_visit_dosage_interactor.dart';
+import 'domain/interactor/technician_visit_patch_interactor.dart';
 import 'domain/interactor/technician_visit_start_interactor.dart';
+import 'domain/interactor/technician_water_lsi_interactor.dart';
 import 'domain/interactor/technician_work_orders_interactor.dart';
 import 'domain/repo/login_repo.dart';
 import 'domain/repo/otp_repo.dart';
@@ -118,12 +128,26 @@ void registerDi() {
   final technicianTodayRoutes = GetTechnicianTodayRoutes(technicianRoutesRepo);
   final technicianBadges = GetTechnicianBadges(technicianRoutesRepo);
   final getTechnicianProfile = GetTechnicianProfile(technicianRoutesRepo);
+  final patchTechnicianProfile = PatchTechnicianProfile(technicianRoutesRepo);
+  final getTechnicianRoles = GetTechnicianRoles(technicianRoutesRepo);
   final getTechnicianNotifications =
       GetTechnicianNotifications(technicianRoutesRepo);
   final markAllTechnicianNotificationsRead =
       MarkAllTechnicianNotificationsRead(technicianRoutesRepo);
   final getTechnicianWorkOrders =
       GetTechnicianWorkOrders(technicianRoutesRepo);
+  final getTechnicianCustomers =
+      GetTechnicianCustomers(technicianRoutesRepo);
+  final getTechnicianCustomerDetail =
+      GetTechnicianCustomerDetail(technicianRoutesRepo);
+  final getTechnicianCustomerVisits =
+      GetTechnicianCustomerVisits(technicianRoutesRepo);
+  final getTechnicianVisitReport =
+      GetTechnicianVisitReport(technicianRoutesRepo);
+  final getCountries = GetCountries(technicianRoutesRepo);
+  final lookupZipcode = LookupZipcode(technicianRoutesRepo);
+  final getStates = GetStates(technicianRoutesRepo);
+  final getCities = GetCities(technicianRoutesRepo);
   final technicianCurrentShift = GetTechnicianCurrentShift(technicianRoutesRepo);
   final optimizeTechnicianRoute = OptimizeTechnicianRoute(technicianRoutesRepo);
   final updateTechnicianRouteOrder = UpdateTechnicianRouteOrder(technicianRoutesRepo);
@@ -141,6 +165,10 @@ void registerDi() {
   final getTechnicianPoolHealth = GetTechnicianPoolHealth(technicianRoutesRepo);
   final getTechnicianVisitBrief = GetTechnicianVisitBrief(technicianRoutesRepo);
   final startTechnicianVisit = StartTechnicianVisit(technicianRoutesRepo);
+  final patchTechnicianVisit = PatchTechnicianVisit(technicianRoutesRepo);
+  final calculateWaterLsi = CalculateWaterLsi(technicianRoutesRepo);
+  final getTechnicianDosageRecommendation =
+      GetTechnicianDosageRecommendation(technicianRoutesRepo);
 
   getIt.registerSingleton<Login>(login);
   getIt.registerSingleton<Logout>(logout);
@@ -152,10 +180,23 @@ void registerDi() {
   getIt.registerSingleton<GetTechnicianTodayRoutes>(technicianTodayRoutes);
   getIt.registerSingleton<GetTechnicianBadges>(technicianBadges);
   getIt.registerSingleton<GetTechnicianProfile>(getTechnicianProfile);
+  getIt.registerSingleton<PatchTechnicianProfile>(patchTechnicianProfile);
+  getIt.registerSingleton<GetTechnicianRoles>(getTechnicianRoles);
   getIt.registerSingleton<GetTechnicianNotifications>(getTechnicianNotifications);
   getIt.registerSingleton<MarkAllTechnicianNotificationsRead>(
       markAllTechnicianNotificationsRead);
   getIt.registerSingleton<GetTechnicianWorkOrders>(getTechnicianWorkOrders);
+  getIt.registerSingleton<GetTechnicianCustomers>(getTechnicianCustomers);
+  getIt.registerSingleton<GetTechnicianCustomerDetail>(
+      getTechnicianCustomerDetail);
+  getIt.registerSingleton<GetTechnicianCustomerVisits>(
+      getTechnicianCustomerVisits);
+  getIt.registerSingleton<GetTechnicianVisitReport>(
+      getTechnicianVisitReport);
+  getIt.registerSingleton<GetCountries>(getCountries);
+  getIt.registerSingleton<LookupZipcode>(lookupZipcode);
+  getIt.registerSingleton<GetStates>(getStates);
+  getIt.registerSingleton<GetCities>(getCities);
   getIt.registerSingleton<GetTechnicianCurrentShift>(technicianCurrentShift);
   getIt.registerSingleton<OptimizeTechnicianRoute>(optimizeTechnicianRoute);
   getIt.registerSingleton<UpdateTechnicianRouteOrder>(updateTechnicianRouteOrder);
@@ -173,6 +214,10 @@ void registerDi() {
   getIt.registerSingleton<GetTechnicianPoolHealth>(getTechnicianPoolHealth);
   getIt.registerSingleton<GetTechnicianVisitBrief>(getTechnicianVisitBrief);
   getIt.registerSingleton<StartTechnicianVisit>(startTechnicianVisit);
+  getIt.registerSingleton<PatchTechnicianVisit>(patchTechnicianVisit);
+  getIt.registerSingleton<CalculateWaterLsi>(calculateWaterLsi);
+  getIt.registerSingleton<GetTechnicianDosageRecommendation>(
+      getTechnicianDosageRecommendation);
 
   getIt.registerLazySingleton<Interactor>(() => Interactor(
         login,
@@ -182,12 +227,22 @@ void registerDi() {
         register: registerUser,
         resetPassword: resetPassword,
         getAppConfig: appConfig,
+        getCountries: getCountries,
+        lookupZipcode: lookupZipcode,
+        getStates: getStates,
+        getCities: getCities,
         getTechnicianTodayRoutes: technicianTodayRoutes,
         getTechnicianBadges: technicianBadges,
         getTechnicianProfile: getTechnicianProfile,
+        patchTechnicianProfile: patchTechnicianProfile,
+        getTechnicianRoles: getTechnicianRoles,
         getTechnicianNotifications: getTechnicianNotifications,
         markAllTechnicianNotificationsRead: markAllTechnicianNotificationsRead,
         getTechnicianWorkOrders: getTechnicianWorkOrders,
+        getTechnicianCustomers: getTechnicianCustomers,
+        getTechnicianCustomerDetail: getTechnicianCustomerDetail,
+        getTechnicianCustomerVisits: getTechnicianCustomerVisits,
+        getTechnicianVisitReport: getTechnicianVisitReport,
         getTechnicianCurrentShift: technicianCurrentShift,
         optimizeTechnicianRoute: optimizeTechnicianRoute,
         updateTechnicianRouteOrder: updateTechnicianRouteOrder,
@@ -198,6 +253,9 @@ void registerDi() {
         clockOutTechnicianShift: clockOutTechnicianShift,
         flushTechnicianSyncQueue: flushTechnicianSyncQueue,
         getTechnicianVisitDetail: getTechnicianVisitDetail,
+        patchTechnicianVisit: patchTechnicianVisit,
+        calculateWaterLsi: calculateWaterLsi,
+        getTechnicianDosageRecommendation: getTechnicianDosageRecommendation,
         sendTechnicianOnMyWay: sendTechnicianOnMyWay,
         getTechnicianPoolEquipment: getTechnicianPoolEquipment,
         getTechnicianEquipmentDetail: getTechnicianEquipmentDetail,

@@ -22,6 +22,60 @@ class TechnicianLogoutButton extends StatefulWidget {
     this.onLogout,
   });
 
+  /// Logs out the current technician session, stops location tracking, clears
+  /// stored tokens, and navigates to the Sign In screen.
+  static Future<void> performLogout(
+    BuildContext context, {
+    String? idempotencyKey,
+    VoidCallback? beforeNavigate,
+    VoidCallback? onLogout,
+  }) async {
+    final key = idempotencyKey ?? ApiService.generateUuidV4();
+    final storage =
+        GetIt.I.isRegistered<StorageService>() ? GetIt.I.get<StorageService>() : null;
+    final storedRefresh = storage == null
+        ? ''
+        : (storage.refreshToken.trim().isNotEmpty
+            ? storage.refreshToken.trim()
+            : (storage.userInfo?.data?.refreshToken?.trim() ?? ''));
+
+    try {
+      await (GetIt.I.isRegistered<Logout>()
+          ? GetIt.I.get<Logout>()(
+              refreshToken: storedRefresh,
+              idempotencyKey: key,
+            )
+          : LoginRepo(LoginDataSourceImpl()).logout(
+              refreshToken: storedRefresh,
+              idempotencyKey: key,
+            ));
+    } catch (e) {
+      // 401 means the session had already ended; network/other failures also
+      // proceed with local token cleanup and redirect to Sign In.
+      debugPrint('Logout API call completed with error (clearing local tokens): $e');
+    } finally {
+      try {
+        GetIt.I.get<TechnicianLocationTracker>().stop();
+      } catch (_) {}
+      if (storage != null) {
+        await storage.clear();
+      }
+      beforeNavigate?.call();
+      if (onLogout != null) {
+        onLogout();
+      } else if (context.mounted) {
+        Navigator.of(context).pushNamedAndRemoveUntil(
+          Routes.login,
+          (route) => false,
+        );
+      } else if (GetIt.I.isRegistered<NavigationService>()) {
+        GetIt.I.get<NavigationService>().pushNamedAndRemoveUntil(
+              Routes.login,
+            );
+      }
+    }
+  }
+
   @override
   State<TechnicianLogoutButton> createState() => _TechnicianLogoutButtonState();
 }
@@ -35,47 +89,17 @@ class _TechnicianLogoutButtonState extends State<TechnicianLogoutButton> {
     setState(() => _isLoggingOut = true);
 
     _pendingLogoutIdempotencyKey ??= ApiService.generateUuidV4();
-    final storage = GetIt.I.get<StorageService>();
-    final storedRefresh = storage.refreshToken.trim().isNotEmpty
-        ? storage.refreshToken.trim()
-        : (storage.userInfo?.data?.refreshToken?.trim() ?? '');
-
-    try {
-      await (GetIt.I.isRegistered<Logout>()
-          ? GetIt.I.get<Logout>()(
-              refreshToken: storedRefresh,
-              idempotencyKey: _pendingLogoutIdempotencyKey,
-            )
-          : LoginRepo(LoginDataSourceImpl()).logout(
-              refreshToken: storedRefresh,
-              idempotencyKey: _pendingLogoutIdempotencyKey,
-            ));
-    } catch (e) {
-      // 401 means the session had already ended; network/other failures also
-      // proceed with local token cleanup and redirect to Sign In.
-      debugPrint('Logout API call completed with error (clearing local tokens): $e');
-    } finally {
-      _pendingLogoutIdempotencyKey = null;
-      try {
-        GetIt.I.get<TechnicianLocationTracker>().stop();
-      } catch (_) {}
-      await storage.clear();
-      if (mounted) {
-        setState(() => _isLoggingOut = false);
-      }
-      if (widget.onLogout != null) {
-        widget.onLogout!();
-      } else if (mounted) {
-        Navigator.of(context).pushNamedAndRemoveUntil(
-          Routes.login,
-          (route) => false,
-        );
-      } else if (GetIt.I.isRegistered<NavigationService>()) {
-        GetIt.I.get<NavigationService>().pushNamedAndRemoveUntil(
-              Routes.login,
-            );
-      }
-    }
+    await TechnicianLogoutButton.performLogout(
+      context,
+      idempotencyKey: _pendingLogoutIdempotencyKey,
+      beforeNavigate: () {
+        _pendingLogoutIdempotencyKey = null;
+        if (mounted) {
+          setState(() => _isLoggingOut = false);
+        }
+      },
+      onLogout: widget.onLogout,
+    );
   }
 
   @override

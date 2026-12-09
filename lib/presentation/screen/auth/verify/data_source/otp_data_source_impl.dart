@@ -13,15 +13,31 @@ class OtpDataSourceImpl extends OtpDataSource with ApiCaller {
     return digits.isNotEmpty ? digits : raw;
   }
 
+  String _formatPhoneForPurpose(String raw, OtpPurpose purpose) {
+    if (purpose == OtpPurpose.change_phone) {
+      final trimmed = raw.trim();
+      final digits = trimmed.replaceAll(RegExp(r'\D'), '');
+      if (digits.isEmpty) return trimmed;
+      return trimmed.startsWith('+') ? '+$digits' : '+$digits';
+    }
+    return _cleanPhone(raw);
+  }
+
+  Map<String, dynamic>? _idempotencyHeaders(String? idempotencyKey) {
+    if (idempotencyKey == null || idempotencyKey.trim().isEmpty) return null;
+    return {'Idempotency-Key': idempotencyKey.trim()};
+  }
+
   @override
   Future<SendOtpResModel> sendOtp({
     required String phone,
     required String email,
     required OtpPurpose purpose,
     String countryCode = "US",
+    String? idempotencyKey,
   }) async {
     final Map<String, dynamic> body = {
-      "phone": _cleanPhone(phone),
+      "phone": _formatPhoneForPurpose(phone, purpose),
       "countryCode": countryCode,
       "purpose": purpose.value,
     };
@@ -29,7 +45,11 @@ class OtpDataSourceImpl extends OtpDataSource with ApiCaller {
       body["email"] = email;
     }
     var data = await execute(
-      apiCaller.post(url: api_constants.sendOtp, data: body),
+      apiCaller.post(
+        url: api_constants.sendOtp,
+        data: body,
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
     );
     return SendOtpResModel.fromJson(data);
   }
@@ -40,23 +60,36 @@ class OtpDataSourceImpl extends OtpDataSource with ApiCaller {
     required String code,
     required OtpPurpose purpose,
     String countryCode = "US",
+    String? idempotencyKey,
   }) async {
     final Map<String, dynamic> body = {
-      "phone": _cleanPhone(phone),
+      "phone": _formatPhoneForPurpose(phone, purpose),
       "countryCode": countryCode,
       "purpose": purpose.value,
       "code": code,
     };
     var data = await execute(
-      apiCaller.post(url: api_constants.verifyOtp, data: body),
+      apiCaller.post(
+        url: api_constants.verifyOtp,
+        data: body,
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
+      redirectOnUnauthorized: purpose != OtpPurpose.change_phone,
     );
     return VerifyOtpResModel.fromJson(data);
   }
 
   @override
-  Future<ResetPasswordResModel> resetPassword(ResetPasswordReqModel request) async {
+  Future<ResetPasswordResModel> resetPassword(
+    ResetPasswordReqModel request, {
+    String? idempotencyKey,
+  }) async {
     var data = await execute(
-      apiCaller.post(url: api_constants.resetPassword, data: request.toJson()),
+      apiCaller.post(
+        url: api_constants.resetPassword,
+        data: request.toJson(),
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
     );
     return ResetPasswordResModel.fromJson(data);
   }

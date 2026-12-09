@@ -307,9 +307,12 @@ class _TechnicianNotificationsScreenState
       final customerName = stop?.customerName ?? ctx.customer?.name;
       final poolId = stop?.poolId ?? ctx.customer?.pool?.id;
       final contractId = stop?.contractId ?? ctx.customer?.contractId;
+      final customerId = ctx.customer?.customerId ?? targetId;
       Navigator.of(context).pushNamed(
         Routes.techCustomerDetail,
         arguments: {
+          if (customerId != null && customerId.isNotEmpty)
+            'customerId': customerId,
           if (stop?.visitId != null) 'visitId': stop!.visitId,
           if (poolId != null) 'poolId': poolId,
           if (contractId != null) 'contractId': contractId,

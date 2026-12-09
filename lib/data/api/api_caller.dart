@@ -12,10 +12,16 @@ import 'api_service.dart';
 class ApiException implements HttpException {
   final int? statusCode;
   final String? code;
+  final Map<String, dynamic>? details;
   @override
   final String message;
 
-  const ApiException(this.message, {this.statusCode, this.code});
+  const ApiException(
+    this.message, {
+    this.statusCode,
+    this.code,
+    this.details,
+  });
 
   @override
   Uri? get uri => null;
@@ -42,6 +48,7 @@ mixin class ApiCaller {
     var message = "Something went wrong";
     int? statusCode;
     String? errorCode;
+    Map<String, dynamic>? details;
     try {
       if (await _isInternetConnected()) {
         return await apiCall;
@@ -55,6 +62,16 @@ mixin class ApiCaller {
           errorCode = resData['error']['code']?.toString();
         } else if (resData is Map && resData['code'] != null) {
           errorCode = resData['code']?.toString();
+        }
+
+        if (resData is Map) {
+          final rawDetails = resData['details'] ??
+              (resData['error'] is Map ? resData['error']['details'] : null);
+          if (rawDetails is Map<String, dynamic>) {
+            details = rawDetails;
+          } else if (rawDetails is Map) {
+            details = Map<String, dynamic>.from(rawDetails);
+          }
         }
 
         if (resData is Map && resData['message'] != null) {
@@ -93,7 +110,12 @@ mixin class ApiCaller {
           _handleUnauthorized();
         }
       }
-      throw ApiException(message, statusCode: statusCode, code: errorCode);
+      throw ApiException(
+        message,
+        statusCode: statusCode,
+        code: errorCode,
+        details: details,
+      );
     }
   }
 

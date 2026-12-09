@@ -359,6 +359,7 @@ class VisitChecklistModel {
 
 class VisitChecklistItemModel {
   String? id;
+  String? section;
   String? label;
   bool? requiredField;
   bool? requiresPhoto;
@@ -370,6 +371,7 @@ class VisitChecklistItemModel {
 
   VisitChecklistItemModel({
     this.id,
+    this.section,
     this.label,
     this.requiredField,
     this.requiresPhoto,
@@ -382,6 +384,7 @@ class VisitChecklistItemModel {
 
   VisitChecklistItemModel.fromJson(Map<String, dynamic> json) {
     id = json['id']?.toString();
+    section = json['section']?.toString();
     label = json['label']?.toString();
     requiredField = TechnicianVisitDetailResModel._toBool(json['required']);
     requiresPhoto = TechnicianVisitDetailResModel._toBool(

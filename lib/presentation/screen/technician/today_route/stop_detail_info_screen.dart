@@ -166,6 +166,25 @@ class _StopDetailInfoScreenState extends State<StopDetailInfoScreen> {
     }
   }
 
+  void _syncFromSessionOrFetch() {
+    if (!mounted) return;
+    final id = _visitId;
+    if (id == null || id.isEmpty) return;
+    final storage = GetIt.I.get<StorageService>();
+    final session = storage.getVisitSession(id);
+    if (session?.visitDetail != null) {
+      setState(() {
+        _visitDetail = session!.visitDetail;
+        if (session.etag != null && session.etag!.isNotEmpty) {
+          _etag = session.etag;
+        }
+        _poolId ??= _resolvePoolId();
+      });
+      return;
+    }
+    _fetchVisitDetail();
+  }
+
   Future<void> _fetchPoolEquipment({bool force = false}) async {
     final id = _resolvePoolId();
     if (id == null || id.isEmpty) {
@@ -1203,7 +1222,13 @@ class _StopDetailInfoScreenState extends State<StopDetailInfoScreen> {
             onTap: () {
               Navigator.of(context).pushNamed(
                 Routes.technicianServiceHistory,
-                arguments: _customerName,
+                arguments: {
+                  if (_visitDetail?.customer?.id != null &&
+                      _visitDetail!.customer!.id!.trim().isNotEmpty)
+                    'customerId': _visitDetail!.customer!.id!.trim(),
+                  'customerName': _customerName,
+                  if (_poolId != null) 'poolId': _poolId,
+                },
               );
             },
           ),
@@ -1397,11 +1422,7 @@ class _StopDetailInfoScreenState extends State<StopDetailInfoScreen> {
                         'customerName': _customerName,
                         'visitData': _visitDetail,
                       },
-                    ).then((_) {
-                      if (mounted && _visitId != null) {
-                        _fetchVisitDetail();
-                      }
-                    });
+                    ).then((_) => _syncFromSessionOrFetch());
                   } else {
                     Navigator.of(context).pushNamed(
                       Routes.techStopBriefing,
@@ -1415,11 +1436,7 @@ class _StopDetailInfoScreenState extends State<StopDetailInfoScreen> {
                             _hasDogOnSite ? 'Dog on site' : 'No dog on site',
                         'visitData': _visitDetail,
                       },
-                    ).then((_) {
-                      if (mounted && _visitId != null) {
-                        _fetchVisitDetail();
-                      }
-                    });
+                    ).then((_) => _syncFromSessionOrFetch());
                   }
                 },
                 style: ElevatedButton.styleFrom(

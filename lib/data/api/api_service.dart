@@ -128,11 +128,16 @@ class ApiService {
           {required String url,
           data,
           Map<String, dynamic>? queryParams,
+          Map<String, dynamic>? headers,
           bool isCompleteUrl = false}) =>
       isCompleteUrl
           ? _dio.patchUri(Uri(path: url, queryParameters: queryParams),
-              data: data)
-          : _dio.patch(url, queryParameters: queryParams, data: data);
+              data: data,
+              options: headers != null ? dio.Options(headers: headers) : null)
+          : _dio.patch(url,
+              queryParameters: queryParams,
+              data: data,
+              options: headers != null ? dio.Options(headers: headers) : null);
 
   Future<dio.Response<T>> put<T>(
           {required String url,

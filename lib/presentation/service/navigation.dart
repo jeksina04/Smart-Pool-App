@@ -55,6 +55,7 @@ import '../screen/technician/add_customer/add_customer_screen.dart';
 import '../screen/technician/change_password/change_password_screen.dart';
 import '../screen/technician/customer_detail/customer_detail_screen.dart';
 import '../screen/technician/dashboard/technician_dashboard_screen.dart';
+import '../screen/technician/help_support/technician_help_support_screen.dart';
 import '../screen/technician/menu/technician_menu_screen.dart';
 import '../screen/technician/my_day/end_of_day_screen.dart';
 import '../screen/technician/my_day/flagged_for_office_screen.dart';
@@ -64,9 +65,11 @@ import '../screen/technician/my_day/my_day_screen.dart';
 import '../screen/technician/new_work_order/new_work_order_screen.dart';
 import '../screen/technician/notifications/technician_notifications_screen.dart';
 import '../../domain/model/technician_profile_model.dart';
+import '../../domain/model/technician_visit_detail_model.dart';
 import '../screen/technician/profile/technician_edit_profile_screen.dart';
 import '../screen/technician/profile/technician_profile_screen.dart';
 import '../screen/technician/service_history/service_history_screen.dart';
+import '../screen/technician/settings/roles_permissions_screen.dart';
 import '../screen/technician/settings/technician_settings_screen.dart';
 import '../screen/technician/shopping_list/shopping_list_screen.dart';
 import '../screen/technician/sync_status/sync_status_screen.dart';
@@ -147,7 +150,10 @@ class Routes {
   static const String technicianSettings = 'technician_settings';
   static const String technicianMyProfile = 'technician_my_profile';
   static const String technicianEditProfile = 'technician_edit_profile';
-  // static const String changePassword = 'change_password';
+  static const String technicianRolesPermissions =
+      'technician_roles_permissions';
+  static const String technicianChangePassword = 'technician_change_password';
+  static const String technicianHelpSupport = 'technician_help_support';
   static const String techCustomerDetail = 'tech_customer_detail';
   static const String addCustomer = 'add_customer';
   static const String myDay = 'my_day';
@@ -413,17 +419,26 @@ Route? onGenerateRoute(RouteSettings settings) {
       page = const ShoppingListScreen();
       break;
     case Routes.technicianServiceHistory:
+      String? customerId;
       String? customerName;
+      String? poolId;
+      String? contractId;
       int initialTab = 0;
       if (settings.arguments is String) {
         customerName = settings.arguments as String;
       } else if (settings.arguments is Map) {
         final args = settings.arguments as Map<String, dynamic>;
-        customerName = args['customerName'] as String?;
+        customerId = args['customerId']?.toString();
+        customerName = args['customerName']?.toString();
+        poolId = args['poolId']?.toString();
+        contractId = args['contractId']?.toString();
         initialTab = (args['initialTab'] as int?) ?? 0;
       }
       page = ServiceHistoryScreen(
+        customerId: customerId,
         customerName: customerName ?? 'A. Keys',
+        poolId: poolId,
+        contractId: contractId,
         initialTab: initialTab,
       );
       break;
@@ -436,6 +451,7 @@ Route? onGenerateRoute(RouteSettings settings) {
     case Routes.techVisitDetail:
       final args = settings.arguments as Map<String, dynamic>?;
       page = TechVisitDetailScreen(
+        visitId: args?['visitId']?.toString(),
         visitDate: args?['visitDate'] ?? '28 Jul',
         technicianName: args?['technicianName'] ?? 'Ray Delgado',
       );
@@ -457,16 +473,29 @@ Route? onGenerateRoute(RouteSettings settings) {
         initialEmail: args?['email'] ?? 'ray@nsppoolspa.com',
       );
       break;
-    case Routes.changePassword:
+    case Routes.technicianRolesPermissions:
+      final args = settings.arguments as Map<String, dynamic>?;
+      page = RolesPermissionsScreen(
+        initialName: args?['name'] as String?,
+        initialRoleLabel: args?['roleLabel'] as String?,
+      );
+      break;
+    case Routes.technicianChangePassword:
       page = const ChangePasswordScreen();
+      break;
+    case Routes.technicianHelpSupport:
+      page = const TechnicianHelpSupportScreen();
       break;
     case Routes.techCustomerDetail:
       final args = settings.arguments as Map<String, dynamic>?;
       page = CustomerDetailScreen(
+        customerId: args?['customerId']?.toString(),
         name: args?['name'] ?? 'Alicia Keys',
         address: args?['address'] ?? '26 Marina Way',
         frequency: args?['frequency'] ?? 'weekly',
-        healthScore: args?['healthScore'] ?? 92,
+        healthScore: args != null && args.containsKey('healthScore')
+            ? args['healthScore'] as int?
+            : 92,
         nextVisit: args?['nextVisit'] ?? 'Mon',
         workOrdersCount: args?['workOrdersCount'] ?? 1,
         shoppingItemsCount: args?['shoppingItemsCount'] ?? 2,
@@ -612,6 +641,7 @@ Route? onGenerateRoute(RouteSettings settings) {
       page = TechStopBriefingScreen(
         visitId: briefVisitId,
         etag: args?['etag']?.toString(),
+        visitData: args?['visitData'] as TechnicianVisitDetailData?,
         address: args?['address']?.toString() ?? '',
         customerName: args?['customerName'] ?? 'Alicia Keys',
         gateCode: args?['gateCode'] ?? (hasBriefVisit ? '' : '#1324'),
@@ -646,13 +676,34 @@ Route? onGenerateRoute(RouteSettings settings) {
         visitId: args?['visitId']?.toString(),
         etag: args?['etag']?.toString(),
         customerName: args?['customerName']?.toString(),
+        visitData: args?['visitData'] as TechnicianVisitDetailData?,
       );
       break;
     case Routes.techWaterReadings:
-      page = const TechWaterReadingsScreen();
+      final args = settings.arguments as Map<String, dynamic>?;
+      page = TechWaterReadingsScreen(
+        visitId: args?['visitId']?.toString(),
+        etag: args?['etag']?.toString(),
+        customerName: args?['customerName']?.toString(),
+        visitData: args?['visitData'] as TechnicianVisitDetailData?,
+      );
       break;
     case Routes.techAiRecommendation:
-      page = const TechAiRecommendationScreen();
+      final args = settings.arguments as Map<String, dynamic>?;
+      final rawReadings = args?['readings'];
+      page = TechAiRecommendationScreen(
+        visitId: args?['visitId']?.toString(),
+        etag: args?['etag']?.toString(),
+        customerName: args?['customerName']?.toString(),
+        visitData: args?['visitData'] as TechnicianVisitDetailData?,
+        readings: rawReadings is List
+            ? rawReadings
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList()
+            : null,
+        waterTempF: args?['waterTempF'] as num?,
+      );
       break;
     case Routes.techPhotosVideo:
       page = const TechPhotosVideoScreen();

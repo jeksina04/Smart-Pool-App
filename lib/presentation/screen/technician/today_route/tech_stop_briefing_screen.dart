@@ -12,6 +12,7 @@ import 'package:flutter_skeleton/data/storage/storage.dart';
 import 'package:flutter_skeleton/domain/interactor/technician_visit_brief_interactor.dart';
 import 'package:flutter_skeleton/domain/interactor/technician_visit_start_interactor.dart';
 import 'package:flutter_skeleton/domain/model/technician_visit_brief_model.dart';
+import 'package:flutter_skeleton/domain/model/technician_visit_detail_model.dart';
 import 'package:flutter_skeleton/domain/repo/technician_routes_repo.dart';
 import 'package:flutter_skeleton/presentation/custom/full_screen_loader.dart';
 import 'package:flutter_skeleton/presentation/screen/technician/dashboard/data_source/technician_routes_data_source_impl.dart';
@@ -26,6 +27,7 @@ import 'package:flutter_skeleton/util/app_typography.dart';
 class TechStopBriefingScreen extends StatefulWidget {
   final String? visitId;
   final String? etag;
+  final TechnicianVisitDetailData? visitData;
   final String address;
   final String customerName;
   final String gateCode;
@@ -35,6 +37,7 @@ class TechStopBriefingScreen extends StatefulWidget {
     super.key,
     this.visitId,
     this.etag,
+    this.visitData,
     this.address = '',
     this.customerName = 'Alicia Keys',
     this.gateCode = '#1324',
@@ -62,6 +65,15 @@ class _TechStopBriefingScreenState extends State<TechStopBriefingScreen> {
         (_resolvedVisitId != null && _resolvedVisitId!.isNotEmpty
             ? GetIt.I.get<StorageService>().getVisitEtag(_resolvedVisitId!)
             : null);
+    if (_resolvedVisitId != null &&
+        _resolvedVisitId!.isNotEmpty &&
+        widget.visitData != null) {
+      GetIt.I.get<StorageService>().saveVisitDetailSession(
+            _resolvedVisitId!,
+            widget.visitData,
+            etag: _etag,
+          );
+    }
     if (_resolvedVisitId != null && _resolvedVisitId!.isNotEmpty) {
       _fetchBrief();
     }
@@ -122,12 +134,17 @@ class _TechStopBriefingScreenState extends State<TechStopBriefingScreen> {
   }
 
   void _openChecklist() {
+    final id = _resolvedVisitId?.trim();
+    final session = (id != null && id.isNotEmpty)
+        ? GetIt.I.get<StorageService>().getVisitSession(id)
+        : null;
     Navigator.of(context).pushNamed(
       Routes.techChecklist,
       arguments: {
         'visitId': _resolvedVisitId,
-        'etag': _etag,
+        'etag': session?.etag ?? _etag,
         'customerName': _customerName,
+        'visitData': session?.visitDetail ?? widget.visitData,
         'title': 'Checklist',
       },
     );

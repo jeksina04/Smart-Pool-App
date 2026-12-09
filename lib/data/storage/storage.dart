@@ -10,10 +10,33 @@ import '../../domain/model/login_model.dart';
 import '../../domain/model/app_config_model.dart';
 import '../../domain/model/technician_profile_model.dart';
 import '../../domain/model/technician_today_routes_model.dart';
+import '../../domain/model/technician_visit_detail_model.dart';
+import '../../domain/model/technician_visit_tools_model.dart';
 
+class TechnicianVisitSession {
+  TechnicianVisitDetailData? visitDetail;
+  String? etag;
+  final Map<String, double> readingValues = <String, double>{};
+  TechnicianWaterLsiData? lsiResult;
+  List<Map<String, dynamic>> chemicalsUsed = <Map<String, dynamic>>[];
+  final Map<String, String> checklistPhotoMediaIds = <String, String>{};
+
+  List<Map<String, dynamic>> toReadingsPayload() {
+    return readingValues.entries
+        .map(
+          (entry) => <String, dynamic>{
+            'parameterCode': entry.key,
+            'value': entry.value,
+          },
+        )
+        .toList();
+  }
+}
 
 class StorageService {
   final _box = Hive.box(box);
+  final Map<String, TechnicianVisitSession> _visitSessions =
+      <String, TechnicianVisitSession>{};
 
   bool hasData(String key) => _box.containsKey(key);
 
@@ -189,13 +212,95 @@ class StorageService {
   }
 
   String? getVisitEtag(String visitId) {
+    final sessionEtag = _visitSessions[visitId]?.etag;
+    if (sessionEtag != null && sessionEtag.isNotEmpty) return sessionEtag;
     final val = _box.get('visitEtag_$visitId');
     return val is String && val.isNotEmpty ? val : null;
   }
 
   void setVisitEtag(String visitId, String? etag) {
     if (etag == null || etag.isEmpty) return;
+    _visitSessions[visitId]?.etag = etag;
     _box.put('visitEtag_$visitId', etag);
+  }
+
+  TechnicianVisitSession? getVisitSession(String visitId) {
+    final id = visitId.trim();
+    if (id.isEmpty) return null;
+    return _visitSessions[id];
+  }
+
+  TechnicianVisitSession getOrCreateVisitSession(String visitId) {
+    final id = visitId.trim();
+    return _visitSessions.putIfAbsent(id, TechnicianVisitSession.new);
+  }
+
+  TechnicianVisitSession saveVisitDetailSession(
+    String visitId,
+    TechnicianVisitDetailData? data, {
+    String? etag,
+  }) {
+    final id = visitId.trim();
+    final session = getOrCreateVisitSession(id);
+    if (data != null) {
+      session.visitDetail = data;
+      for (final reading in data.readings ?? const <VisitReadingModel>[]) {
+        final code = reading.code?.trim();
+        final serverVal = reading.value?.toDouble();
+        if (code != null &&
+            code.isNotEmpty &&
+            serverVal != null &&
+            !session.readingValues.containsKey(code)) {
+          session.readingValues[code] = serverVal;
+        }
+      }
+      for (final item in data.checklist?.items ?? const <VisitChecklistItemModel>[]) {
+        final itemId = item.id?.trim();
+        final mediaId = item.mediaId?.trim();
+        if (itemId != null &&
+            itemId.isNotEmpty &&
+            mediaId != null &&
+            mediaId.isNotEmpty) {
+          session.checklistPhotoMediaIds[itemId] = mediaId;
+        }
+      }
+    }
+    final resolvedEtag = (etag != null && etag.trim().isNotEmpty)
+        ? etag.trim()
+        : data?.etag?.trim();
+    if (resolvedEtag != null && resolvedEtag.isNotEmpty) {
+      session.etag = resolvedEtag;
+      setVisitEtag(id, resolvedEtag);
+    }
+    return session;
+  }
+
+  void updateVisitStartSession(
+    String visitId, {
+    String? status,
+    String? arrivedAt,
+    String? etag,
+  }) {
+    final id = visitId.trim();
+    if (id.isEmpty) return;
+    final session = getOrCreateVisitSession(id);
+    final detail = session.visitDetail;
+    if (detail != null) {
+      if (status != null && status.isNotEmpty) {
+        detail.status = status;
+        detail.stop?.status = status;
+      }
+      if (arrivedAt != null && arrivedAt.isNotEmpty) {
+        detail.arrivedAt = arrivedAt;
+      }
+      if (etag != null && etag.isNotEmpty) {
+        detail.etag = etag;
+      }
+    }
+    if (etag != null && etag.isNotEmpty) {
+      session.etag = etag;
+      setVisitEtag(id, etag);
+    }
   }
 
   List<Map<String, dynamic>> get offlineSyncQueue {
@@ -231,6 +336,7 @@ class StorageService {
 
   clear() async {
     final preservedDeviceId = _box.get(techDeviceIdKey);
+    _visitSessions.clear();
     try {
       GetIt.I.get<ApiService>().setAuthToken("");
     } catch (_) {}

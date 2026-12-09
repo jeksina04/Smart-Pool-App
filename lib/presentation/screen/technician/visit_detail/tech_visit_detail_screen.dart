@@ -1,12 +1,25 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter_skeleton/data/api/api_caller.dart';
+import 'package:flutter_skeleton/domain/interactor/technician_visit_report_interactor.dart';
+import 'package:flutter_skeleton/domain/model/technician_visit_report_model.dart';
+import 'package:flutter_skeleton/domain/repo/technician_routes_repo.dart';
+import 'package:flutter_skeleton/presentation/custom/full_screen_loader.dart';
+import 'package:flutter_skeleton/presentation/screen/technician/dashboard/data_source/technician_routes_data_source_impl.dart';
 import 'package:flutter_skeleton/util/app_colors.dart';
 import 'package:flutter_skeleton/util/app_typography.dart';
+import 'package:get_it/get_it.dart';
+import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'widgets/tech_visit_detail_header_bar.dart';
 
-/// Screen: "T · Service history sub detail" / "Visit · 28 Jul"
-class TechVisitDetailScreen extends StatelessWidget {
+/// Screen: "T21 · Visit report" ("Visit · 28 Jul")
+/// Loads GET /api/mob/technician/visits/{id}/report when visitId is provided.
+class TechVisitDetailScreen extends StatefulWidget {
+  final String? visitId;
   final String visitDate;
   final String technicianName;
   final String onSiteDuration;
@@ -15,6 +28,7 @@ class TechVisitDetailScreen extends StatelessWidget {
 
   const TechVisitDetailScreen({
     super.key,
+    this.visitId,
     this.visitDate = '28 Jul',
     this.technicianName = 'Ray Delgado',
     this.onSiteDuration = '24 min',
@@ -23,7 +37,340 @@ class TechVisitDetailScreen extends StatelessWidget {
   });
 
   @override
+  State<TechVisitDetailScreen> createState() => _TechVisitDetailScreenState();
+}
+
+class _TechVisitDetailScreenState extends State<TechVisitDetailScreen> {
+  bool _isLoading = false;
+  bool _hasLoaded = false;
+  String? _errorMessage;
+  TechnicianVisitReportData? _report;
+  int _reqSeq = 0;
+
+  String? get _trimmedVisitId {
+    final raw = widget.visitId?.trim();
+    if (raw == null || raw.isEmpty) return null;
+    return raw;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (_trimmedVisitId != null) {
+      _fetchVisitReport(showFullLoader: true);
+    }
+  }
+
+  Future<TechnicianVisitReportResModel> _callGetVisitReport(String visitId) {
+    if (GetIt.I.isRegistered<GetTechnicianVisitReport>()) {
+      return GetIt.I.get<GetTechnicianVisitReport>()(visitId);
+    }
+    return TechnicianRoutesRepo(TechnicianRoutesDataSourceImpl())
+        .getVisitReport(visitId);
+  }
+
+  Future<void> _fetchVisitReport({bool showFullLoader = false}) async {
+    final visitId = _trimmedVisitId;
+    if (visitId == null) return;
+
+    final reqSeq = ++_reqSeq;
+    if (showFullLoader || !_hasLoaded) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
+
+    try {
+      final res = await _callGetVisitReport(visitId);
+      if (!mounted || reqSeq != _reqSeq) return;
+      if (res.success == false || res.data == null) {
+        final msg = (res.message?.trim().isNotEmpty ?? false)
+            ? res.message!.trim()
+            : 'Unable to load visit report.';
+        setState(() {
+          _isLoading = false;
+          if (!_hasLoaded) {
+            _errorMessage = msg;
+          }
+        });
+        if (_hasLoaded) {
+          _showSnackBar(msg);
+        }
+        return;
+      }
+
+      setState(() {
+        _report = res.data;
+        _hasLoaded = true;
+        _isLoading = false;
+        _errorMessage = null;
+      });
+    } catch (e) {
+      if (!mounted || reqSeq != _reqSeq) return;
+      final message = _extractErrorMessage(e);
+      setState(() {
+        _isLoading = false;
+        if (!_hasLoaded) {
+          _errorMessage = message;
+        }
+      });
+      if (_hasLoaded) {
+        _showSnackBar(message);
+      }
+    }
+  }
+
+  String _extractErrorMessage(Object error) {
+    if (error is ApiException) return error.message;
+    if (error is HttpException) return error.message;
+    if (error is SocketException) return 'Internet not connected';
+    return 'Unable to load visit report.';
+  }
+
+  void _showSnackBar(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
+
+  String _formatHeaderDate() {
+    final raw = _report?.date?.trim() ?? '';
+    if (raw.isNotEmpty) {
+      try {
+        final parsed = DateTime.parse(raw).toLocal();
+        return DateFormat('d MMM').format(parsed);
+      } catch (_) {}
+    }
+    final fallback = widget.visitDate.trim();
+    return fallback.isNotEmpty ? fallback : '—';
+  }
+
+  String _formatTechnicianName() {
+    if (_hasLoaded) {
+      final name = _report?.technicianName?.trim() ?? '';
+      return name.isNotEmpty ? name : '—';
+    }
+    return widget.technicianName;
+  }
+
+  String _formatOnSiteDuration() {
+    if (_hasLoaded) {
+      final mins = _report?.onSiteMinutes;
+      return mins != null ? '$mins min' : '—';
+    }
+    return widget.onSiteDuration;
+  }
+
+  String _shortReadingLabel(String? code, String? label) {
+    final normalizedCode =
+        (code ?? '').trim().toLowerCase().replaceAll(RegExp(r'[\s-]+'), '_');
+    switch (normalizedCode) {
+      case 'free_chlorine':
+      case 'fc':
+        return 'FC';
+      case 'total_chlorine':
+      case 'tc':
+        return 'TC';
+      case 'combined_chlorine':
+      case 'cc':
+        return 'CC';
+      case 'ph':
+        return 'pH';
+      case 'total_alkalinity':
+      case 'alkalinity':
+      case 'ta':
+        return 'TA';
+      case 'calcium_hardness':
+      case 'hardness':
+      case 'ch':
+        return 'CH';
+      case 'cyanuric_acid':
+      case 'cya':
+      case 'stabilizer':
+        return 'CYA';
+      case 'salt':
+      case 'salinity':
+        return 'Salt';
+      case 'temperature':
+      case 'temperature_f':
+      case 'water_temp':
+      case 'temp':
+        return 'Temp';
+      case 'phosphates':
+      case 'phosphate':
+        return 'Phosphates';
+      case 'tds':
+        return 'TDS';
+      case 'orp':
+        return 'ORP';
+      case 'lsi':
+        return 'LSI';
+    }
+
+    final trimmedLabel = label?.trim() ?? '';
+    if (trimmedLabel.isNotEmpty) {
+      final lowerLabel = trimmedLabel.toLowerCase();
+      if (lowerLabel == 'free chlorine') return 'FC';
+      if (lowerLabel == 'total chlorine') return 'TC';
+      if (lowerLabel == 'total alkalinity') return 'TA';
+      if (lowerLabel == 'calcium hardness') return 'CH';
+      if (lowerLabel == 'cyanuric acid') return 'CYA';
+      return trimmedLabel;
+    }
+    return code?.trim() ?? '';
+  }
+
+  String _formatReadingValue(num? value) {
+    if (value == null) return '—';
+    if (value is int) return value.toString();
+    final rounded = double.parse(value.toStringAsFixed(2));
+    return rounded.toString();
+  }
+
+  String _formatQuantity(num? quantity) {
+    if (quantity == null) return '';
+    final d = quantity.toDouble();
+    if ((d - d.roundToDouble()).abs() < 0.0001) {
+      return d.round().toString();
+    }
+    return double.parse(d.toStringAsFixed(2)).toString();
+  }
+
+  String _formatChemicalsText() {
+    if (!_hasLoaded) return widget.chemicalsAdded;
+    final items = _report?.chemicalsAdded ?? const [];
+    if (items.isEmpty) return 'None recorded';
+
+    final formatted = <String>[];
+    for (final chem in items) {
+      final name = chem.name?.trim() ?? '';
+      final qty = _formatQuantity(chem.quantity);
+      final unit = chem.unit?.trim() ?? '';
+      final parts = [name, qty, unit].where((p) => p.isNotEmpty).toList();
+      if (parts.isNotEmpty) {
+        formatted.add(parts.join(' '));
+      }
+    }
+    return formatted.isEmpty ? 'None recorded' : formatted.join(' · ');
+  }
+
+  String _formatEmailDate(String? rawDate) {
+    final trimmed = rawDate?.trim() ?? '';
+    if (trimmed.isEmpty) return '';
+    try {
+      final parsed = DateTime.parse(trimmed).toLocal();
+      return DateFormat('d MMM, h:mm a').format(parsed);
+    } catch (_) {
+      return trimmed;
+    }
+  }
+
+  Future<void> _openExternalUrl(String url) async {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null) {
+      _showSnackBar('Invalid report link.');
+      return;
+    }
+    try {
+      final launched =
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched) {
+        _showSnackBar('Could not open link.');
+      }
+    } catch (_) {
+      _showSnackBar('Could not open link.');
+    }
+  }
+
+  void _showPhotoDialog(VisitReportPhotoItem photo) {
+    final url = photo.url?.trim() ?? '';
+    if (url.isEmpty) return;
+
+    if ((photo.kind ?? '').toLowerCase() == 'video') {
+      _openExternalUrl(url);
+      return;
+    }
+
+    final subject = (photo.subject?.trim().isNotEmpty ?? false)
+        ? photo.subject!.trim()
+        : 'Photo';
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.black,
+        insetPadding: EdgeInsets.all(16.w),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16.r),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(16.r),
+          child: Stack(
+            children: [
+              InteractiveViewer(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: 0.72.sh),
+                  child: Image.network(
+                    url,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => Padding(
+                      padding: EdgeInsets.all(32.w),
+                      child: const Center(
+                        child: Text(
+                          'Unable to load image.',
+                          style: TextStyle(color: AppColors.white),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 10.h,
+                left: 12.w,
+                child: Container(
+                  padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(12.r),
+                  ),
+                  child: Text(
+                    subject,
+                    style: TextStyle(
+                      fontFamily: AppTypography.poppinsFont,
+                      fontSize: 12.sp,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.white,
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 8.h,
+                right: 8.w,
+                child: IconButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  icon: const Icon(Icons.close, color: AppColors.white),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final showLoader = _trimmedVisitId != null && _isLoading && !_hasLoaded;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF7FAFC),
       body: SafeArea(
@@ -32,48 +379,17 @@ class TechVisitDetailScreen extends StatelessWidget {
           children: [
             /// Header bar with back button and centered title
             TechVisitDetailHeaderBar(
-              title: 'Visit · $visitDate',
+              title: 'Visit · ${_formatHeaderDate()}',
               onBack: () => Navigator.of(context).maybePop(),
             ),
 
-            /// Scrollable content
+            /// Body content
             Expanded(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 8.h),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    /// 1. Technician & On Site Duration Card
-                    _buildTechnicianCard(),
-                    16.verticalSpace,
-
-                    /// 2. Before & After Photo Placeholders Row
-                    _buildBeforeAfterPhotosRow(),
-                    16.verticalSpace,
-
-                    /// 3. Readings Card
-                    _buildReadingsCard(),
-                    16.verticalSpace,
-
-                    /// 4. Chemicals Added Card
-                    _buildChemicalsAddedCard(),
-                    16.verticalSpace,
-
-                    /// 5. "Read-only record." footer note
-                    Text(
-                      'Read-only record.',
-                      style: TextStyle(
-                        fontFamily: AppTypography.poppinsFont,
-                        fontSize: 12.sp,
-                        fontWeight: FontWeight.w400,
-                        color: AppColors.textGrey,
-                      ),
-                    ),
-                    24.verticalSpace,
-                  ],
-                ),
-              ),
+              child: showLoader
+                  ? const FullScreenLoader()
+                  : (_errorMessage != null && !_hasLoaded)
+                      ? _buildErrorState(_errorMessage!)
+                      : _buildBodyContent(),
             ),
           ],
         ),
@@ -81,141 +397,155 @@ class TechVisitDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildTechnicianCard() {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(18.w),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(20.r),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x08102A50),
-            blurRadius: 10,
-            offset: Offset(0, 2),
+  Widget _buildErrorState(String message) {
+    return Center(
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 24.w),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: AppTypography.poppinsFont,
+                fontSize: 14.sp,
+                color: const Color(0xFF64748B),
+              ),
+            ),
+            16.verticalSpace,
+            ElevatedButton(
+              onPressed: () => _fetchVisitReport(showFullLoader: true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryBlue,
+                foregroundColor: AppColors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24.r),
+                ),
+              ),
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBodyContent() {
+    final note = _report?.note?.trim();
+    final hasNote = note != null && note.isNotEmpty;
+    final customerReport = _report?.customerReport;
+    final hasCustomerReport = customerReport != null &&
+        (customerReport.reportUrl != null ||
+            customerReport.pdfUrl != null ||
+            customerReport.emails.isNotEmpty);
+
+    final hasPhotos = !_hasLoaded || (_report?.photos.isNotEmpty ?? false);
+
+    final scrollView = SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
+      ),
+      padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 8.h),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          /// 1. Technician & On Site Duration Card
+          _buildTechnicianCard(),
+          16.verticalSpace,
+
+          /// 2. Photos Row / Grid (hide when visit has no photos)
+          if (hasPhotos) ...[
+            _buildPhotosSection(),
+            16.verticalSpace,
+          ],
+
+          /// 3. Readings Card
+          _buildReadingsCard(),
+          16.verticalSpace,
+
+          /// 4. Chemicals Added Card
+          _buildChemicalsAddedCard(),
+
+          /// 5. Optional Technician's Note Card (null -> hide)
+          if (hasNote) ...[
+            16.verticalSpace,
+            _buildNoteCard(note),
+          ],
+
+          /// 6. Optional Customer Report & Email Statuses Card
+          if (hasCustomerReport) ...[
+            16.verticalSpace,
+            _buildCustomerReportCard(customerReport),
+          ],
+
+          16.verticalSpace,
+
+          /// Static "Read-only record." footer note
+          Text(
+            'Read-only record.',
+            style: TextStyle(
+              fontFamily: AppTypography.poppinsFont,
+              fontSize: 12.sp,
+              fontWeight: FontWeight.w400,
+              color: AppColors.textGrey,
+            ),
           ),
+          24.verticalSpace,
         ],
       ),
+    );
+
+    if (_trimmedVisitId != null) {
+      return RefreshIndicator(
+        onRefresh: () => _fetchVisitReport(showFullLoader: false),
+        child: scrollView,
+      );
+    }
+    return scrollView;
+  }
+
+  Widget _buildTechnicianCard() {
+    final tasksTotal = _report?.tasksTotal;
+    final tasksDone = _report?.tasksDone ?? 0;
+
+    return _buildCardContainer(
       child: Column(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Technician',
-                style: TextStyle(
-                  fontFamily: AppTypography.poppinsFont,
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w400,
-                  color: AppColors.textGrey,
-                ),
-              ),
-              Text(
-                technicianName,
-                style: TextStyle(
-                  fontFamily: AppTypography.poppinsFont,
-                  fontSize: 15.sp,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.darkNavy,
-                ),
-              ),
-            ],
-          ),
+          _buildKeyValueRow('Technician', _formatTechnicianName()),
           12.verticalSpace,
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'On site',
-                style: TextStyle(
-                  fontFamily: AppTypography.poppinsFont,
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w400,
-                  color: AppColors.textGrey,
-                ),
-              ),
-              Text(
-                onSiteDuration,
-                style: TextStyle(
-                  fontFamily: AppTypography.poppinsFont,
-                  fontSize: 15.sp,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.darkNavy,
-                ),
-              ),
-            ],
-          ),
+          _buildKeyValueRow('On site', _formatOnSiteDuration()),
+          if (tasksTotal != null && tasksTotal > 0) ...[
+            12.verticalSpace,
+            _buildKeyValueRow('Tasks', '$tasksDone / $tasksTotal'),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildBeforeAfterPhotosRow() {
+  Widget _buildKeyValueRow(String label, String value) {
     return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        /// Before container
-        Expanded(
-          child: Container(
-            height: 100.h,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF8BB5E8), Color(0xFF6B9FE0)],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-              borderRadius: BorderRadius.circular(20.r),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x0A102A50),
-                  blurRadius: 8,
-                  offset: Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Center(
-              child: Text(
-                'before',
-                style: TextStyle(
-                  fontFamily: AppTypography.poppinsFont,
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.white,
-                ),
-              ),
-            ),
+        Text(
+          label,
+          style: TextStyle(
+            fontFamily: AppTypography.poppinsFont,
+            fontSize: 14.sp,
+            fontWeight: FontWeight.w400,
+            color: AppColors.textGrey,
           ),
         ),
-        14.horizontalSpace,
-
-        /// After container
-        Expanded(
-          child: Container(
-            height: 100.h,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF8BB5E8), Color(0xFF6B9FE0)],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-              borderRadius: BorderRadius.circular(20.r),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x0A102A50),
-                  blurRadius: 8,
-                  offset: Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Center(
-              child: Text(
-                'after',
-                style: TextStyle(
-                  fontFamily: AppTypography.poppinsFont,
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.white,
-                ),
-              ),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              fontFamily: AppTypography.poppinsFont,
+              fontSize: 15.sp,
+              fontWeight: FontWeight.w800,
+              color: AppColors.darkNavy,
             ),
           ),
         ),
@@ -223,21 +553,209 @@ class TechVisitDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildReadingsCard() {
+  Widget _buildPhotosSection() {
+    if (!_hasLoaded) {
+      return _buildBeforeAfterPhotosRow();
+    }
+
+    final photos = _report?.photos ?? const [];
+    if (photos.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final rows = <Widget>[];
+    for (var i = 0; i < photos.length; i += 2) {
+      final left = photos[i];
+      final right = i + 1 < photos.length ? photos[i + 1] : null;
+      if (rows.isNotEmpty) {
+        rows.add(12.verticalSpace);
+      }
+      rows.add(
+        Row(
+          children: [
+            Expanded(child: _buildPhotoCard(left)),
+            14.horizontalSpace,
+            Expanded(
+              child: right != null
+                  ? _buildPhotoCard(right)
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: rows,
+    );
+  }
+
+  Widget _buildPhotoCard(VisitReportPhotoItem photo) {
+    final url = photo.url?.trim() ?? '';
+    final subject = (photo.subject?.trim().isNotEmpty ?? false)
+        ? photo.subject!.trim()
+        : ((photo.kind?.trim().isNotEmpty ?? false)
+            ? photo.kind!.trim()
+            : 'photo');
+    final isVideo = (photo.kind ?? '').toLowerCase() == 'video';
+
+    return GestureDetector(
+      onTap: url.isNotEmpty ? () => _showPhotoDialog(photo) : null,
+      child: Container(
+        height: 112.h,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20.r),
+          gradient: const LinearGradient(
+            colors: [Color(0xFF8BB5E8), Color(0xFF6B9FE0)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x0A102A50),
+              blurRadius: 8,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20.r),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (url.isNotEmpty && !isVideo)
+                Image.network(
+                  url,
+                  fit: BoxFit.cover,
+                  loadingBuilder: (context, child, progress) {
+                    if (progress == null) return child;
+                    return const Center(
+                      child: SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.white,
+                        ),
+                      ),
+                    );
+                  },
+                  errorBuilder: (_, __, ___) => Center(
+                    child: Icon(
+                      Icons.photo_outlined,
+                      size: 28.sp,
+                      color: AppColors.white.withValues(alpha: 0.85),
+                    ),
+                  ),
+                ),
+              if (isVideo)
+                Center(
+                  child: Icon(
+                    Icons.play_circle_fill_rounded,
+                    size: 36.sp,
+                    color: AppColors.white,
+                  ),
+                ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: 0.55),
+                      ],
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                    ),
+                  ),
+                  child: Text(
+                    subject,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: AppTypography.poppinsFont,
+                      fontSize: 13.sp,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBeforeAfterPhotosRow() {
+    return Row(
+      children: [
+        Expanded(child: _buildStaticPhotoPlaceholder('before')),
+        14.horizontalSpace,
+        Expanded(child: _buildStaticPhotoPlaceholder('after')),
+      ],
+    );
+  }
+
+  Widget _buildStaticPhotoPlaceholder(String label) {
     return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(18.w),
+      height: 100.h,
       decoration: BoxDecoration(
-        color: AppColors.white,
+        gradient: const LinearGradient(
+          colors: [Color(0xFF8BB5E8), Color(0xFF6B9FE0)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
         borderRadius: BorderRadius.circular(20.r),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x08102A50),
-            blurRadius: 10,
+            color: Color(0x0A102A50),
+            blurRadius: 8,
             offset: Offset(0, 2),
           ),
         ],
       ),
+      child: Center(
+        child: Text(
+          label,
+          style: TextStyle(
+            fontFamily: AppTypography.poppinsFont,
+            fontSize: 14.sp,
+            fontWeight: FontWeight.w700,
+            color: AppColors.white,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildReadingsCard() {
+    final chips = <Widget>[];
+
+    if (_hasLoaded) {
+      final apiReadings = _report?.readings ?? const [];
+      for (final reading in apiReadings) {
+        final label = _shortReadingLabel(reading.code, reading.label);
+        final val = _formatReadingValue(reading.value);
+        final text = label.isNotEmpty ? '$label $val' : val;
+        chips.add(
+          _buildReadingChip(text, isOutOfRange: reading.isOutOfRange),
+        );
+      }
+    } else {
+      for (final reading in widget.readings) {
+        chips.add(_buildReadingChip(reading, isOutOfRange: false));
+      }
+    }
+
+    return _buildCardContainer(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -251,48 +769,56 @@ class TechVisitDetailScreen extends StatelessWidget {
             ),
           ),
           12.verticalSpace,
-          Wrap(
-            spacing: 8.w,
-            runSpacing: 8.h,
-            children: readings.map((reading) {
-              return Container(
-                padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEBF2FD),
-                  borderRadius: BorderRadius.circular(16.r),
-                ),
-                child: Text(
-                  reading,
-                  style: TextStyle(
-                    fontFamily: AppTypography.poppinsFont,
-                    fontSize: 12.sp,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF475569),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
+          if (chips.isEmpty)
+            Text(
+              'No readings recorded.',
+              style: TextStyle(
+                fontFamily: AppTypography.poppinsFont,
+                fontSize: 13.sp,
+                fontWeight: FontWeight.w400,
+                color: AppColors.textGrey,
+              ),
+            )
+          else
+            Wrap(
+              spacing: 8.w,
+              runSpacing: 8.h,
+              children: chips,
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildChemicalsAddedCard() {
+  Widget _buildReadingChip(String text, {required bool isOutOfRange}) {
+    final bgColor =
+        isOutOfRange ? const Color(0xFFFEE2E2) : const Color(0xFFEBF2FD);
+    final textColor =
+        isOutOfRange ? const Color(0xFFDC2626) : const Color(0xFF475569);
+
     return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(18.w),
+      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
       decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(20.r),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x08102A50),
-            blurRadius: 10,
-            offset: Offset(0, 2),
-          ),
-        ],
+        color: bgColor,
+        borderRadius: BorderRadius.circular(16.r),
+        border: isOutOfRange
+            ? Border.all(color: const Color(0xFFFCA5A5), width: 1)
+            : null,
       ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontFamily: AppTypography.poppinsFont,
+          fontSize: 12.sp,
+          fontWeight: FontWeight.w700,
+          color: textColor,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildChemicalsAddedCard() {
+    return _buildCardContainer(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -307,7 +833,7 @@ class TechVisitDetailScreen extends StatelessWidget {
           ),
           8.verticalSpace,
           Text(
-            chemicalsAdded,
+            _formatChemicalsText(),
             style: TextStyle(
               fontFamily: AppTypography.poppinsFont,
               fontSize: 13.sp,
@@ -317,6 +843,261 @@ class TechVisitDetailScreen extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildNoteCard(String note) {
+    return _buildCardContainer(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            "Technician's note",
+            style: TextStyle(
+              fontFamily: AppTypography.poppinsFont,
+              fontSize: 15.sp,
+              fontWeight: FontWeight.w700,
+              color: AppColors.darkNavy,
+            ),
+          ),
+          8.verticalSpace,
+          Text(
+            note,
+            style: TextStyle(
+              fontFamily: AppTypography.poppinsFont,
+              fontSize: 13.sp,
+              fontWeight: FontWeight.w400,
+              color: AppColors.textGrey,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCustomerReportCard(VisitReportCustomerReport customerReport) {
+    final reportUrl = customerReport.reportUrl;
+    final pdfUrl = customerReport.pdfUrl;
+    final emails = customerReport.emails;
+
+    return _buildCardContainer(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Customer report',
+            style: TextStyle(
+              fontFamily: AppTypography.poppinsFont,
+              fontSize: 15.sp,
+              fontWeight: FontWeight.w700,
+              color: AppColors.darkNavy,
+            ),
+          ),
+          if (reportUrl != null || pdfUrl != null) ...[
+            12.verticalSpace,
+            Wrap(
+              spacing: 10.w,
+              runSpacing: 8.h,
+              children: [
+                if (reportUrl != null)
+                  _buildReportLinkButton(
+                    icon: Icons.open_in_new_rounded,
+                    label: 'Online report',
+                    onTap: () => _openExternalUrl(reportUrl),
+                  ),
+                if (pdfUrl != null)
+                  _buildReportLinkButton(
+                    icon: Icons.picture_as_pdf_outlined,
+                    label: 'PDF report',
+                    onTap: () => _openExternalUrl(pdfUrl),
+                  ),
+              ],
+            ),
+          ],
+          if (emails.isNotEmpty) ...[
+            14.verticalSpace,
+            Text(
+              'Email delivery',
+              style: TextStyle(
+                fontFamily: AppTypography.poppinsFont,
+                fontSize: 13.sp,
+                fontWeight: FontWeight.w600,
+                color: AppColors.darkNavy,
+              ),
+            ),
+            8.verticalSpace,
+            ...List.generate(emails.length, (index) {
+              final email = emails[index];
+              final isLast = index == emails.length - 1;
+              return Padding(
+                padding: EdgeInsets.only(bottom: isLast ? 0 : 10.h),
+                child: _buildEmailStatusRow(email),
+              );
+            }),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReportLinkButton({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14.r),
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
+        decoration: BoxDecoration(
+          color: const Color(0xFFEBF2FD),
+          borderRadius: BorderRadius.circular(14.r),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16.sp, color: AppColors.primaryBlue),
+            6.horizontalSpace,
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: AppTypography.poppinsFont,
+                fontSize: 12.sp,
+                fontWeight: FontWeight.w600,
+                color: AppColors.primaryBlue,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmailStatusRow(VisitReportEmailItem email) {
+    final title = (email.templateName?.trim().isNotEmpty ?? false)
+        ? email.templateName!.trim()
+        : ((email.subject?.trim().isNotEmpty ?? false)
+            ? email.subject!.trim()
+            : 'Service report');
+    final recipients = email.to.join(', ');
+    final sentAt = _formatEmailDate(email.createdAt);
+    final detail = email.error?.trim().isNotEmpty == true
+        ? email.error!.trim()
+        : (email.skipReason?.trim().isNotEmpty == true
+            ? email.skipReason!.trim()
+            : null);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontFamily: AppTypography.poppinsFont,
+                  fontSize: 13.sp,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.darkNavy,
+                ),
+              ),
+              if (recipients.isNotEmpty)
+                Text(
+                  recipients,
+                  style: TextStyle(
+                    fontFamily: AppTypography.poppinsFont,
+                    fontSize: 12.sp,
+                    color: AppColors.textGrey,
+                  ),
+                ),
+              if (sentAt.isNotEmpty)
+                Text(
+                  sentAt,
+                  style: TextStyle(
+                    fontFamily: AppTypography.poppinsFont,
+                    fontSize: 11.sp,
+                    color: AppColors.textGrey,
+                  ),
+                ),
+              if (detail != null)
+                Text(
+                  detail,
+                  style: TextStyle(
+                    fontFamily: AppTypography.poppinsFont,
+                    fontSize: 11.sp,
+                    color: const Color(0xFFDC2626),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        10.horizontalSpace,
+        _buildEmailStatusBadge(email.status),
+      ],
+    );
+  }
+
+  Widget _buildEmailStatusBadge(String? rawStatus) {
+    final status = (rawStatus ?? 'unknown').trim().toLowerCase();
+    Color bg;
+    Color fg;
+    switch (status) {
+      case 'sent':
+        bg = const Color(0xFFDCFCE7);
+        fg = const Color(0xFF15803D);
+        break;
+      case 'sandbox':
+        bg = const Color(0xFFE0F2FE);
+        fg = const Color(0xFF0369A1);
+        break;
+      case 'failed':
+        bg = const Color(0xFFFEE2E2);
+        fg = const Color(0xFFDC2626);
+        break;
+      case 'skipped':
+      default:
+        bg = const Color(0xFFF1F5F9);
+        fg = const Color(0xFF475569);
+        break;
+    }
+
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(12.r),
+      ),
+      child: Text(
+        status,
+        style: TextStyle(
+          fontFamily: AppTypography.poppinsFont,
+          fontSize: 11.sp,
+          fontWeight: FontWeight.w600,
+          color: fg,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCardContainer({required Widget child}) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(18.w),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(20.r),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x08102A50),
+            blurRadius: 10,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: child,
     );
   }
 }

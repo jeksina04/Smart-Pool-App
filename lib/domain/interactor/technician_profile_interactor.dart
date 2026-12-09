@@ -10,3 +10,18 @@ class GetTechnicianProfile {
 
   Future<TechnicianProfileResModel> invoke() => _repo.getProfile();
 }
+
+class PatchTechnicianProfile {
+  final TechnicianRoutesRepo _repo;
+
+  PatchTechnicianProfile(this._repo);
+
+  Future<TechnicianProfileResModel> call({
+    required Map<String, dynamic> fields,
+    String? idempotencyKey,
+  }) =>
+      _repo.patchProfile(
+        fields: fields,
+        idempotencyKey: idempotencyKey,
+      );
+}

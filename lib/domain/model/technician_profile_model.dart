@@ -178,12 +178,19 @@ class TechnicianProfileData {
 
   bool get canSwitchCompany => companies.length >= 2;
 
+  String? get formattedBadgeId {
+    final badge = badgeId?.trim();
+    if (badge == null || badge.isEmpty) return null;
+    if (badge.toUpperCase().startsWith('ID')) return badge;
+    return 'ID $badge';
+  }
+
   String formattedRoleWithBadge({String fallbackRole = 'Technician'}) {
     final roleLabel = role?.label?.trim();
-    final badge = badgeId?.trim();
+    final badge = formattedBadgeId;
     final parts = <String>[
       if (roleLabel != null && roleLabel.isNotEmpty) roleLabel,
-      if (badge != null && badge.isNotEmpty) badge,
+      if (badge != null) badge,
     ];
     if (parts.isEmpty) return fallbackRole;
     return parts.join(' · ');
@@ -465,11 +472,14 @@ class TechnicianSettingsInfo {
     final map = _asMap(json);
     if (map == null) return TechnicianSettingsInfo();
     return TechnicianSettingsInfo(
-      pushNotifications: _parseBool(map['pushNotifications']),
-      dataSaverWifiOnly: _parseBool(map['dataSaverWifiOnly']),
+      pushNotifications: _parseBool(
+          map['pushNotifications'] ?? map['push_notifications']),
+      dataSaverWifiOnly: _parseBool(
+          map['dataSaverWifiOnly'] ?? map['data_saver_wifi_only']),
       units: map['units']?.toString(),
-      photoQuality: map['photoQuality']?.toString(),
-      shareLocationDuringJob: _parseBool(map['shareLocationDuringJob']),
+      photoQuality: (map['photoQuality'] ?? map['photo_quality'])?.toString(),
+      shareLocationDuringJob: _parseBool(map['shareLocationDuringJob'] ??
+          map['share_location_during_job']),
     );
   }
 

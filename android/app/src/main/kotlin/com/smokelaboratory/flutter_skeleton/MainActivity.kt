@@ -3,10 +3,12 @@ package com.smokelaboratory.flutter_skeleton
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -19,6 +21,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class MainActivity: FlutterActivity() {
     companion object {
         private const val LOCATION_CHANNEL = "com.smartpool/location"
+        private const val MESSAGING_CHANNEL = "com.smartpool/messaging"
         private const val LOCATION_PERMISSION_REQUEST_CODE = 1001
     }
 
@@ -33,6 +36,42 @@ class MainActivity: FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, MESSAGING_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "openSms" -> {
+                        val phone = call.argument<String>("phone")
+                        result.success(handleOpenSms(phone))
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun handleOpenSms(phone: String?): Boolean {
+        val raw = phone?.trim().orEmpty()
+        if (raw.isEmpty()) return false
+        val cleaned = raw.replace(Regex("[^0-9+]"), "").ifEmpty { raw }
+
+        val candidates = listOf(
+            Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$cleaned")),
+            Intent(Intent.ACTION_SENDTO, Uri.parse("sms:$cleaned")),
+            Intent(Intent.ACTION_VIEW, Uri.parse("smsto:$cleaned")),
+            Intent(Intent.ACTION_VIEW, Uri.parse("sms:$cleaned")),
+        )
+
+        for (intent in candidates) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                if (intent.resolveActivity(packageManager) != null) {
+                    startActivity(intent)
+                    return true
+                }
+            } catch (_: Exception) {
+                // Try next intent scheme/action fallback.
+            }
+        }
+        return false
     }
 
     private fun handleGetCurrentLocation(result: MethodChannel.Result) {

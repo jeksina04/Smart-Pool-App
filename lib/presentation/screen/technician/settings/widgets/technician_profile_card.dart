@@ -41,16 +41,22 @@ class TechnicianProfileCard extends StatelessWidget {
       if (GetIt.I.isRegistered<StorageService>()) {
         token = GetIt.I.get<StorageService>().authToken;
       }
-      return ClipOval(
-        child: Image.network(
-          trimmed,
-          width: 48.w,
-          height: 48.w,
-          fit: BoxFit.cover,
-          headers:
-              token.isNotEmpty ? {'Authorization': 'Bearer $token'} : null,
-          errorBuilder: (_, __, ___) => Center(child: _buildInitials()),
-        ),
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Center(child: _buildInitials()),
+          ClipOval(
+            child: Image.network(
+              trimmed,
+              width: 48.w,
+              height: 48.w,
+              fit: BoxFit.cover,
+              headers:
+                  token.isNotEmpty ? {'Authorization': 'Bearer $token'} : null,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
+          ),
+        ],
       );
     }
     return _buildInitials();
