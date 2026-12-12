@@ -29,6 +29,7 @@ class WorkOrderItemModel {
   final String? rawTitle;
   final String? customerName;
   final String? workType;
+  final String? scopeOfWork;
   final String? formattedDueDate;
   final String? statusLabel;
   final bool needsQuoteFirst;
@@ -43,6 +44,7 @@ class WorkOrderItemModel {
     this.rawTitle,
     this.customerName,
     this.workType,
+    this.scopeOfWork,
     this.formattedDueDate,
     this.statusLabel,
     this.needsQuoteFirst = false,
@@ -53,10 +55,17 @@ class WorkOrderItemModel {
   factory WorkOrderItemModel.fromApi(TechnicianWorkOrderItem item) {
     final shortCustomer = _shortCustomerName(item.customerName);
     final rawTitle = item.title.trim();
-    final combinedTitle = [
-      if (rawTitle.isNotEmpty) rawTitle,
-      if (shortCustomer.isNotEmpty) shortCustomer,
-    ].join(' · ');
+    final fullCustomerLower = item.customerName?.trim().toLowerCase() ?? '';
+    final alreadyHasCustomer = (shortCustomer.isNotEmpty &&
+            rawTitle.toLowerCase().contains(shortCustomer.toLowerCase())) ||
+        (fullCustomerLower.isNotEmpty &&
+            rawTitle.toLowerCase().contains(fullCustomerLower));
+    final combinedTitle = alreadyHasCustomer
+        ? rawTitle
+        : [
+            if (rawTitle.isNotEmpty) rawTitle,
+            if (shortCustomer.isNotEmpty) shortCustomer,
+          ].join(' · ');
 
     final keyLower = (item.status?.key ?? '').trim().toLowerCase();
     final mappedStatus = _statusFromKey(keyLower);
@@ -86,6 +95,9 @@ class WorkOrderItemModel {
           : null,
       workType: item.workType?.trim().isNotEmpty == true
           ? item.workType!.trim()
+          : null,
+      scopeOfWork: item.scopeOfWork?.trim().isNotEmpty == true
+          ? item.scopeOfWork!.trim()
           : null,
       formattedDueDate: dueLabel,
       statusLabel: item.status?.label?.trim().isNotEmpty == true

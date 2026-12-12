@@ -16,6 +16,7 @@ import 'package:flutter_skeleton/domain/model/technician_visit_detail_model.dart
 import 'package:flutter_skeleton/domain/repo/technician_routes_repo.dart';
 import 'package:flutter_skeleton/presentation/custom/full_screen_loader.dart';
 import 'package:flutter_skeleton/presentation/screen/technician/dashboard/data_source/technician_routes_data_source_impl.dart';
+import 'package:flutter_skeleton/presentation/screen/technician/visit_detail/tech_visit_detail_screen.dart';
 import 'package:flutter_skeleton/presentation/service/navigation.dart';
 import 'package:flutter_skeleton/util/app_assets.dart';
 import 'package:flutter_skeleton/util/app_colors.dart';
@@ -147,6 +148,99 @@ class _TechStopBriefingScreenState extends State<TechStopBriefingScreen> {
         'visitData': session?.visitDetail ?? widget.visitData,
         'title': 'Checklist',
       },
+    );
+  }
+
+  String? _resolveStopId() {
+    final id = _resolvedVisitId?.trim();
+    final sessionStopId = (id != null && id.isNotEmpty)
+        ? GetIt.I.get<StorageService>().getVisitSession(id)?.visitDetail?.stop?.id?.trim()
+        : null;
+    if (sessionStopId != null && sessionStopId.isNotEmpty) {
+      return sessionStopId;
+    }
+    final widgetStopId = widget.visitData?.stop?.id?.trim();
+    if (widgetStopId != null && widgetStopId.isNotEmpty) {
+      return widgetStopId;
+    }
+    try {
+      return GetIt.I
+          .get<StorageService>()
+          .todayRoutes
+          ?.data
+          ?.resolveLinkIds(
+            visitId: id ?? widget.visitId,
+            customerName: _customerName,
+          )
+          .stopId;
+    } catch (_) {}
+    return null;
+  }
+
+  void _openItemsNeeded() {
+    final stopId = _resolveStopId();
+    final visitId = _resolvedVisitId?.trim();
+    Navigator.of(context).pushNamed(
+      Routes.shoppingList,
+      arguments: {
+        if (stopId != null && stopId.isNotEmpty) 'stopId': stopId,
+        if (visitId != null && visitId.isNotEmpty) 'visitId': visitId,
+        'customerName': _customerName,
+      },
+    ).then((_) {
+      if (mounted && _hasVisitId) {
+        _fetchBrief();
+      }
+    });
+  }
+
+  String? _resolveCustomerId() {
+    final briefCustomerId = _briefData?.customer?.id?.trim();
+    if (briefCustomerId != null && briefCustomerId.isNotEmpty) {
+      return briefCustomerId;
+    }
+    final widgetCustomerId = widget.visitData?.customer?.id?.trim();
+    if (widgetCustomerId != null && widgetCustomerId.isNotEmpty) {
+      return widgetCustomerId;
+    }
+    try {
+      final data = GetIt.I.get<StorageService>().todayRoutes?.data;
+      if (data == null) return null;
+      final contractId = data
+          .resolveLinkIds(
+            visitId: _resolvedVisitId ?? widget.visitId,
+            customerName: _customerName,
+          )
+          .contractId;
+      final nameLower = _customerName.trim().toLowerCase();
+      for (final c in data.customers ?? const []) {
+        if (contractId != null &&
+            contractId.isNotEmpty &&
+            c.contractId == contractId &&
+            (c.customerId?.trim().isNotEmpty ?? false)) {
+          return c.customerId!.trim();
+        }
+        if (nameLower.isNotEmpty &&
+            (c.name ?? '').trim().toLowerCase() == nameLower &&
+            (c.customerId?.trim().isNotEmpty ?? false)) {
+          return c.customerId!.trim();
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  void _openLastVisit({
+    String? visitId,
+    required String visitDate,
+    required String technicianName,
+  }) {
+    TechVisitDetailScreen.open(
+      context,
+      visitId: visitId ?? _briefData?.lastVisit?.id,
+      customerId: _resolveCustomerId(),
+      visitDate: visitDate,
+      technicianName: technicianName,
     );
   }
 
@@ -1016,15 +1110,7 @@ class _TechStopBriefingScreenState extends State<TechStopBriefingScreen> {
       showChevron: true,
       isTopRounded: isTopRounded,
       isBottomRounded: isBottomRounded,
-      onTap: () {
-        Navigator.of(context).pushNamed(
-          Routes.techOnYourTruck,
-          arguments: {
-            'customerName': _customerName,
-            'address': widget.address.isNotEmpty ? widget.address : '',
-          },
-        );
-      },
+      onTap: _openItemsNeeded,
     );
   }
 
@@ -1058,15 +1144,11 @@ class _TechStopBriefingScreenState extends State<TechStopBriefingScreen> {
       showChevron: true,
       isTopRounded: isTopRounded,
       isBottomRounded: isBottomRounded,
-      onTap: () {
-        Navigator.of(context).pushNamed(
-          Routes.techVisitDetail,
-          arguments: {
-            'visitDate': datePart.isNotEmpty ? datePart : 'Last visit',
-            'technicianName': techPart.isNotEmpty ? techPart : 'Technician',
-          },
-        );
-      },
+      onTap: () => _openLastVisit(
+        visitId: lastVisit.id,
+        visitDate: datePart.isNotEmpty ? datePart : 'Last visit',
+        technicianName: techPart.isNotEmpty ? techPart : 'Technician',
+      ),
     );
   }
 
@@ -1153,15 +1235,7 @@ class _TechStopBriefingScreenState extends State<TechStopBriefingScreen> {
               ),
             ),
             showChevron: true,
-            onTap: () {
-              Navigator.of(context).pushNamed(
-                Routes.techOnYourTruck,
-                arguments: {
-                  'customerName': _customerName,
-                  'address': '26 Marina Way',
-                },
-              );
-            },
+            onTap: _openItemsNeeded,
           ),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: 16.w),
@@ -1195,15 +1269,10 @@ class _TechStopBriefingScreenState extends State<TechStopBriefingScreen> {
             subtitle: '28 Jul · Ray · 7/7 tasks · 4 photos',
             showChevron: true,
             isBottomRounded: true,
-            onTap: () {
-              Navigator.of(context).pushNamed(
-                Routes.techVisitDetail,
-                arguments: {
-                  'visitDate': '28 Jul',
-                  'technicianName': 'Ray Delgado',
-                },
-              );
-            },
+            onTap: () => _openLastVisit(
+              visitDate: '28 Jul',
+              technicianName: 'Ray Delgado',
+            ),
           ),
         ],
       ),

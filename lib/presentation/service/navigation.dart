@@ -416,7 +416,16 @@ Route? onGenerateRoute(RouteSettings settings) {
       page = NewWorkOrderScreen(workTypes: workTypes);
       break;
     case Routes.shoppingList:
-      page = const ShoppingListScreen();
+      final args = settings.arguments is Map<String, dynamic>
+          ? settings.arguments as Map<String, dynamic>
+          : (settings.arguments is Map
+              ? Map<String, dynamic>.from(settings.arguments as Map)
+              : null);
+      page = ShoppingListScreen(
+        stopId: args?['stopId']?.toString(),
+        visitId: args?['visitId']?.toString(),
+        customerName: args?['customerName']?.toString(),
+      );
       break;
     case Routes.technicianServiceHistory:
       String? customerId;
@@ -452,6 +461,9 @@ Route? onGenerateRoute(RouteSettings settings) {
       final args = settings.arguments as Map<String, dynamic>?;
       page = TechVisitDetailScreen(
         visitId: args?['visitId']?.toString(),
+        customerId: args?['customerId']?.toString(),
+        customerName: args?['customerName']?.toString(),
+        isTodayDoneView: args?['isTodayDoneView'] == true,
         visitDate: args?['visitDate'] ?? '28 Jul',
         technicianName: args?['technicianName'] ?? 'Ray Delgado',
       );
@@ -706,18 +718,36 @@ Route? onGenerateRoute(RouteSettings settings) {
       );
       break;
     case Routes.techPhotosVideo:
-      page = const TechPhotosVideoScreen();
+      final args = settings.arguments as Map<String, dynamic>?;
+      page = TechPhotosVideoScreen(
+        visitId: args?['visitId']?.toString(),
+        etag: args?['etag']?.toString(),
+        customerName: args?['customerName']?.toString(),
+        visitData: args?['visitData'] as TechnicianVisitDetailData?,
+      );
       break;
     case Routes.techAiPhotoCheck:
       page = const TechAiPhotoCheckScreen();
       break;
     case Routes.techCustomerSignOff:
-      page = const TechCustomerSignOffScreen();
+      final args = settings.arguments as Map<String, dynamic>?;
+      page = TechCustomerSignOffScreen(
+        visitId: args?['visitId']?.toString(),
+        etag: args?['etag']?.toString(),
+        customerName: args?['customerName']?.toString(),
+        visitData: args?['visitData'] as TechnicianVisitDetailData?,
+      );
       break;
     case Routes.techCompleteJob:
       final args = settings.arguments as Map<String, dynamic>?;
       page = TechCompleteJobScreen(
-        customerName: args?['customerName'] ?? 'Alicia',
+        customerName: args?['customerName']?.toString() ?? 'Alicia',
+        visitId: args?['visitId']?.toString(),
+        etag: args?['etag']?.toString(),
+        visitData: args?['visitData'] as TechnicianVisitDetailData?,
+        signatureStorageKey: args?['signatureStorageKey']?.toString(),
+        signatureName: args?['signatureName']?.toString(),
+        signatureSkipped: args?['signatureSkipped'] as bool?,
       );
       break;
     case Routes.techOnYourTruck:

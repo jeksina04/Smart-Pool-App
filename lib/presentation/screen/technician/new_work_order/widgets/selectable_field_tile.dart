@@ -8,6 +8,7 @@ class SelectableFieldTile extends StatelessWidget {
   final String label;
   final String? value;
   final String? placeholder;
+  final String? errorText;
   final VoidCallback? onTap;
 
   const SelectableFieldTile({
@@ -15,11 +16,13 @@ class SelectableFieldTile extends StatelessWidget {
     required this.label,
     this.value,
     this.placeholder,
+    this.errorText,
     this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final trimmedError = errorText?.trim();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -35,14 +38,17 @@ class SelectableFieldTile extends StatelessWidget {
         8.verticalSpace,
         InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(20.r),
+          borderRadius: BorderRadius.circular(27.r),
           child: Container(
             width: double.infinity,
             height: 54.h,
             padding: EdgeInsets.symmetric(horizontal: 18.w),
             decoration: BoxDecoration(
               color: AppColors.white,
-              borderRadius: BorderRadius.circular(22.r),
+              borderRadius: BorderRadius.circular(27.r),
+              border: trimmedError != null && trimmedError.isNotEmpty
+                  ? Border.all(color: const Color(0xFFD93025), width: 1.2)
+                  : null,
               boxShadow: const [
                 BoxShadow(
                   color: Color(0x08102A50),
@@ -57,6 +63,8 @@ class SelectableFieldTile extends StatelessWidget {
                 Expanded(
                   child: Text(
                     value ?? placeholder ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontFamily: AppTypography.poppinsFont,
                       fontSize: 14.sp,
@@ -74,6 +82,21 @@ class SelectableFieldTile extends StatelessWidget {
             ),
           ),
         ),
+        if (trimmedError != null && trimmedError.isNotEmpty) ...[
+          6.verticalSpace,
+          Padding(
+            padding: EdgeInsets.only(left: 4.w),
+            child: Text(
+              trimmedError,
+              style: TextStyle(
+                fontFamily: AppTypography.poppinsFont,
+                fontSize: 12.sp,
+                fontWeight: FontWeight.w500,
+                color: const Color(0xFFD93025),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }

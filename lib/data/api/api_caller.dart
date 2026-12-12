@@ -134,8 +134,7 @@ mixin class ApiCaller {
   Future<bool> _isInternetConnected() async {
     var connectivityResult = await Connectivity().checkConnectivity();
 
-    if (connectivityResult.contains(ConnectivityResult.mobile) ||
-        connectivityResult.contains(ConnectivityResult.wifi)) {
+    if (connectivityResult.any((r) => r != ConnectivityResult.none)) {
       return true;
     } else {
       throw const HttpException("Internet not connected");

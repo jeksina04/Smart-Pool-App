@@ -34,6 +34,7 @@ import 'domain/interactor/technician_visit_report_interactor.dart';
 import 'domain/interactor/technician_customers_interactor.dart';
 import 'domain/interactor/technician_end_of_day_interactor.dart';
 import 'domain/interactor/technician_equipment_detail_interactor.dart';
+import 'domain/interactor/technician_equipment_event_interactor.dart';
 import 'domain/interactor/technician_notifications_interactor.dart';
 import 'domain/interactor/technician_notifications_read_interactor.dart';
 import 'domain/interactor/technician_on_my_way_interactor.dart';
@@ -42,13 +43,16 @@ import 'domain/interactor/technician_pool_equipment_interactor.dart';
 import 'domain/interactor/technician_pool_health_interactor.dart';
 import 'domain/interactor/technician_profile_interactor.dart';
 import 'domain/interactor/technician_roles_interactor.dart';
+import 'domain/interactor/technician_shopping_list_interactor.dart';
 import 'domain/interactor/technician_send_location_interactor.dart';
 import 'domain/interactor/technician_sync_flush_interactor.dart';
 import 'domain/interactor/technician_today_routes_interactor.dart';
 import 'domain/interactor/technician_update_route_order_interactor.dart';
 import 'domain/interactor/technician_visit_brief_interactor.dart';
+import 'domain/interactor/technician_visit_complete_interactor.dart';
 import 'domain/interactor/technician_visit_detail_interactor.dart';
 import 'domain/interactor/technician_visit_dosage_interactor.dart';
+import 'domain/interactor/technician_visit_media_interactor.dart';
 import 'domain/interactor/technician_visit_patch_interactor.dart';
 import 'domain/interactor/technician_visit_start_interactor.dart';
 import 'domain/interactor/technician_water_lsi_interactor.dart';
@@ -60,6 +64,8 @@ import 'domain/repo/technician_routes_repo.dart';
 import 'presentation/screen/auth/register/data_source/register_data_source_impl.dart';
 import 'presentation/screen/auth/verify/data_source/otp_data_source_impl.dart';
 import 'presentation/screen/technician/dashboard/data_source/technician_routes_data_source_impl.dart';
+import 'presentation/screen/technician/today_route/services/equipment_check_sync_service.dart';
+import 'presentation/screen/technician/today_route/services/visit_media_upload_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -74,6 +80,14 @@ void main() async {
   storage.techDeviceId;
   if (storage.authToken.isNotEmpty) {
     GetIt.I<ApiService>().setAuthToken(storage.authToken);
+  }
+  EquipmentCheckSyncService.instance.ensureListening();
+  if (storage.authToken.isNotEmpty && storage.pendingEquipmentChecks.isNotEmpty) {
+    EquipmentCheckSyncService.instance.flushPendingChecks();
+  }
+  VisitMediaUploadService.instance.ensureListening();
+  if (storage.authToken.isNotEmpty && storage.pendingVisitMedia.isNotEmpty) {
+    VisitMediaUploadService.instance.flushPendingMedia();
   }
 
   runApp(EzLocalizationBuilder(
@@ -130,12 +144,20 @@ void registerDi() {
   final getTechnicianProfile = GetTechnicianProfile(technicianRoutesRepo);
   final patchTechnicianProfile = PatchTechnicianProfile(technicianRoutesRepo);
   final getTechnicianRoles = GetTechnicianRoles(technicianRoutesRepo);
+  final getTechnicianShoppingList =
+      GetTechnicianShoppingList(technicianRoutesRepo);
+  final updateShoppingListItemStatus =
+      UpdateShoppingListItemStatus(technicianRoutesRepo);
+  final searchCatalogItems = SearchCatalogItems(technicianRoutesRepo);
+  final addShoppingListItem = AddShoppingListItem(technicianRoutesRepo);
   final getTechnicianNotifications =
       GetTechnicianNotifications(technicianRoutesRepo);
   final markAllTechnicianNotificationsRead =
       MarkAllTechnicianNotificationsRead(technicianRoutesRepo);
   final getTechnicianWorkOrders =
       GetTechnicianWorkOrders(technicianRoutesRepo);
+  final createTechnicianWorkOrder =
+      CreateTechnicianWorkOrder(technicianRoutesRepo);
   final getTechnicianCustomers =
       GetTechnicianCustomers(technicianRoutesRepo);
   final getTechnicianCustomerDetail =
@@ -160,8 +182,13 @@ void registerDi() {
   final getTechnicianVisitDetail = GetTechnicianVisitDetail(technicianRoutesRepo);
   final sendTechnicianOnMyWay = SendTechnicianOnMyWay(technicianRoutesRepo);
   final getTechnicianPoolEquipment = GetTechnicianPoolEquipment(technicianRoutesRepo);
+  final addTechnicianPoolEquipment = AddTechnicianPoolEquipment(technicianRoutesRepo);
   final getTechnicianEquipmentDetail =
       GetTechnicianEquipmentDetail(technicianRoutesRepo);
+  final getTechnicianUploadUrl = GetTechnicianUploadUrl(technicianRoutesRepo);
+  final uploadFileToSignedUrl = UploadFileToSignedUrl(technicianRoutesRepo);
+  final logTechnicianEquipmentEvent =
+      LogTechnicianEquipmentEvent(technicianRoutesRepo);
   final getTechnicianPoolHealth = GetTechnicianPoolHealth(technicianRoutesRepo);
   final getTechnicianVisitBrief = GetTechnicianVisitBrief(technicianRoutesRepo);
   final startTechnicianVisit = StartTechnicianVisit(technicianRoutesRepo);
@@ -169,6 +196,25 @@ void registerDi() {
   final calculateWaterLsi = CalculateWaterLsi(technicianRoutesRepo);
   final getTechnicianDosageRecommendation =
       GetTechnicianDosageRecommendation(technicianRoutesRepo);
+  final getTechnicianVisitMedia = GetTechnicianVisitMedia(technicianRoutesRepo);
+  final getTechnicianMediaUploadUrl =
+      GetTechnicianMediaUploadUrl(technicianRoutesRepo);
+  final uploadMediaBytesToSignedUrl =
+      UploadMediaBytesToSignedUrl(technicianRoutesRepo);
+  final confirmTechnicianVisitMedia =
+      ConfirmTechnicianVisitMedia(technicianRoutesRepo);
+  final initiateTechnicianMultipartMediaUpload =
+      InitiateTechnicianMultipartMediaUpload(technicianRoutesRepo);
+  final getTechnicianMultipartPartUrl =
+      GetTechnicianMultipartPartUrl(technicianRoutesRepo);
+  final completeMultipartMediaUpload =
+      CompleteTechnicianMultipartMediaUpload(technicianRoutesRepo);
+  final abortTechnicianMultipartMediaUpload =
+      AbortTechnicianMultipartMediaUpload(technicianRoutesRepo);
+  final completeTechnicianVisit =
+      CompleteTechnicianVisit(technicianRoutesRepo);
+  final emailTechnicianVisitReport =
+      EmailTechnicianVisitReport(technicianRoutesRepo);
 
   getIt.registerSingleton<Login>(login);
   getIt.registerSingleton<Logout>(logout);
@@ -182,10 +228,16 @@ void registerDi() {
   getIt.registerSingleton<GetTechnicianProfile>(getTechnicianProfile);
   getIt.registerSingleton<PatchTechnicianProfile>(patchTechnicianProfile);
   getIt.registerSingleton<GetTechnicianRoles>(getTechnicianRoles);
+  getIt.registerSingleton<GetTechnicianShoppingList>(getTechnicianShoppingList);
+  getIt.registerSingleton<UpdateShoppingListItemStatus>(
+      updateShoppingListItemStatus);
+  getIt.registerSingleton<SearchCatalogItems>(searchCatalogItems);
+  getIt.registerSingleton<AddShoppingListItem>(addShoppingListItem);
   getIt.registerSingleton<GetTechnicianNotifications>(getTechnicianNotifications);
   getIt.registerSingleton<MarkAllTechnicianNotificationsRead>(
       markAllTechnicianNotificationsRead);
   getIt.registerSingleton<GetTechnicianWorkOrders>(getTechnicianWorkOrders);
+  getIt.registerSingleton<CreateTechnicianWorkOrder>(createTechnicianWorkOrder);
   getIt.registerSingleton<GetTechnicianCustomers>(getTechnicianCustomers);
   getIt.registerSingleton<GetTechnicianCustomerDetail>(
       getTechnicianCustomerDetail);
@@ -209,8 +261,13 @@ void registerDi() {
   getIt.registerSingleton<GetTechnicianVisitDetail>(getTechnicianVisitDetail);
   getIt.registerSingleton<SendTechnicianOnMyWay>(sendTechnicianOnMyWay);
   getIt.registerSingleton<GetTechnicianPoolEquipment>(getTechnicianPoolEquipment);
+  getIt.registerSingleton<AddTechnicianPoolEquipment>(addTechnicianPoolEquipment);
   getIt.registerSingleton<GetTechnicianEquipmentDetail>(
       getTechnicianEquipmentDetail);
+  getIt.registerSingleton<GetTechnicianUploadUrl>(getTechnicianUploadUrl);
+  getIt.registerSingleton<UploadFileToSignedUrl>(uploadFileToSignedUrl);
+  getIt.registerSingleton<LogTechnicianEquipmentEvent>(
+      logTechnicianEquipmentEvent);
   getIt.registerSingleton<GetTechnicianPoolHealth>(getTechnicianPoolHealth);
   getIt.registerSingleton<GetTechnicianVisitBrief>(getTechnicianVisitBrief);
   getIt.registerSingleton<StartTechnicianVisit>(startTechnicianVisit);
@@ -218,6 +275,23 @@ void registerDi() {
   getIt.registerSingleton<CalculateWaterLsi>(calculateWaterLsi);
   getIt.registerSingleton<GetTechnicianDosageRecommendation>(
       getTechnicianDosageRecommendation);
+  getIt.registerSingleton<GetTechnicianVisitMedia>(getTechnicianVisitMedia);
+  getIt.registerSingleton<GetTechnicianMediaUploadUrl>(
+      getTechnicianMediaUploadUrl);
+  getIt.registerSingleton<UploadMediaBytesToSignedUrl>(
+      uploadMediaBytesToSignedUrl);
+  getIt.registerSingleton<ConfirmTechnicianVisitMedia>(
+      confirmTechnicianVisitMedia);
+  getIt.registerSingleton<InitiateTechnicianMultipartMediaUpload>(
+      initiateTechnicianMultipartMediaUpload);
+  getIt.registerSingleton<GetTechnicianMultipartPartUrl>(
+      getTechnicianMultipartPartUrl);
+  getIt.registerSingleton<CompleteTechnicianMultipartMediaUpload>(
+      completeMultipartMediaUpload);
+  getIt.registerSingleton<AbortTechnicianMultipartMediaUpload>(
+      abortTechnicianMultipartMediaUpload);
+  getIt.registerSingleton<CompleteTechnicianVisit>(completeTechnicianVisit);
+  getIt.registerSingleton<EmailTechnicianVisitReport>(emailTechnicianVisitReport);
 
   getIt.registerLazySingleton<Interactor>(() => Interactor(
         login,
@@ -236,9 +310,14 @@ void registerDi() {
         getTechnicianProfile: getTechnicianProfile,
         patchTechnicianProfile: patchTechnicianProfile,
         getTechnicianRoles: getTechnicianRoles,
+        getTechnicianShoppingList: getTechnicianShoppingList,
+        updateShoppingListItemStatus: updateShoppingListItemStatus,
+        searchCatalogItems: searchCatalogItems,
+        addShoppingListItem: addShoppingListItem,
         getTechnicianNotifications: getTechnicianNotifications,
         markAllTechnicianNotificationsRead: markAllTechnicianNotificationsRead,
         getTechnicianWorkOrders: getTechnicianWorkOrders,
+        createTechnicianWorkOrder: createTechnicianWorkOrder,
         getTechnicianCustomers: getTechnicianCustomers,
         getTechnicianCustomerDetail: getTechnicianCustomerDetail,
         getTechnicianCustomerVisits: getTechnicianCustomerVisits,
@@ -258,10 +337,26 @@ void registerDi() {
         getTechnicianDosageRecommendation: getTechnicianDosageRecommendation,
         sendTechnicianOnMyWay: sendTechnicianOnMyWay,
         getTechnicianPoolEquipment: getTechnicianPoolEquipment,
+        addTechnicianPoolEquipment: addTechnicianPoolEquipment,
         getTechnicianEquipmentDetail: getTechnicianEquipmentDetail,
+        getTechnicianUploadUrl: getTechnicianUploadUrl,
+        uploadFileToSignedUrl: uploadFileToSignedUrl,
+        logTechnicianEquipmentEvent: logTechnicianEquipmentEvent,
         getTechnicianPoolHealth: getTechnicianPoolHealth,
         getTechnicianVisitBrief: getTechnicianVisitBrief,
         startTechnicianVisit: startTechnicianVisit,
+        getTechnicianVisitMedia: getTechnicianVisitMedia,
+        getTechnicianMediaUploadUrl: getTechnicianMediaUploadUrl,
+        uploadMediaBytesToSignedUrl: uploadMediaBytesToSignedUrl,
+        confirmTechnicianVisitMedia: confirmTechnicianVisitMedia,
+        initiateTechnicianMultipartMediaUpload:
+            initiateTechnicianMultipartMediaUpload,
+        getTechnicianMultipartPartUrl: getTechnicianMultipartPartUrl,
+        completeMultipartMediaUpload: completeMultipartMediaUpload,
+        abortTechnicianMultipartMediaUpload:
+            abortTechnicianMultipartMediaUpload,
+        completeTechnicianVisit: completeTechnicianVisit,
+        emailTechnicianVisitReport: emailTechnicianVisitReport,
       ));
 }
 

@@ -252,7 +252,7 @@ class BriefLastVisitModel {
 
   BriefLastVisitModel.fromJson(dynamic raw) {
     final json = _asMap(raw);
-    id = json['id']?.toString();
+    id = (json['id'] ?? json['visitId'] ?? json['visit_id'])?.toString();
     date = json['date']?.toString();
     technicianName =
         (json['technicianName'] ?? json['technician_name'])?.toString();

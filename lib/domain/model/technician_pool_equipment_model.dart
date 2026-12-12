@@ -69,9 +69,20 @@ class TechnicianPoolEquipmentData {
     final rawTypes = json['equipmentTypes'] ?? json['equipment_types'];
     if (rawTypes is List) {
       equipmentTypes = rawTypes
-          .whereType<Map>()
-          .map((e) => EquipmentTypeOptionModel.fromJson(
-              Map<String, dynamic>.from(e)))
+          .map((e) {
+            if (e is Map) {
+              return EquipmentTypeOptionModel.fromJson(
+                Map<String, dynamic>.from(e),
+              );
+            }
+            if (e is String && e.trim().isNotEmpty) {
+              final s = e.trim();
+              return EquipmentTypeOptionModel(key: s, label: s);
+            }
+            return null;
+          })
+          .whereType<EquipmentTypeOptionModel>()
+          .where((e) => e.displayLabel.isNotEmpty)
           .toList();
     } else {
       equipmentTypes = [];
@@ -126,9 +137,45 @@ class PoolEquipmentItemModel {
     condition = json['condition']?.toString();
     notes = json['notes']?.toString();
     final rawLast = json['lastEvent'] ?? json['last_event'];
-    lastEvent = rawLast is Map<String, dynamic>
-        ? PoolEquipmentLastEventModel.fromJson(rawLast)
+    lastEvent = rawLast is Map
+        ? PoolEquipmentLastEventModel.fromJson(Map<String, dynamic>.from(rawLast))
         : null;
+  }
+}
+
+class CreatePoolEquipmentResModel {
+  final bool? success;
+  final String? message;
+  final PoolEquipmentItemModel? equipment;
+
+  const CreatePoolEquipmentResModel({
+    this.success,
+    this.message,
+    this.equipment,
+  });
+
+  factory CreatePoolEquipmentResModel.fromJson(dynamic raw) {
+    final json = raw is Map<String, dynamic>
+        ? raw
+        : (raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{});
+    final dataMap = json['data'] is Map
+        ? Map<String, dynamic>.from(json['data'] as Map)
+        : null;
+    final errorMap = json['error'] is Map
+        ? Map<String, dynamic>.from(json['error'] as Map)
+        : null;
+    final rawEq = dataMap?['equipment'] ?? json['equipment'];
+    final resolvedMessage = (json['message'] ??
+            errorMap?['message'] ??
+            (json['error'] is String ? json['error'] : null))
+        ?.toString();
+    return CreatePoolEquipmentResModel(
+      success: TechnicianPoolEquipmentResModel.toBool(json['success']),
+      message: resolvedMessage,
+      equipment: rawEq is Map
+          ? PoolEquipmentItemModel.fromJson(Map<String, dynamic>.from(rawEq))
+          : null,
+    );
   }
 }
 
@@ -150,8 +197,19 @@ class EquipmentTypeOptionModel {
 
   EquipmentTypeOptionModel({this.key, this.label});
 
+  String get displayLabel {
+    final trimmedLabel = label?.trim() ?? '';
+    if (trimmedLabel.isNotEmpty) return trimmedLabel;
+    return key?.trim() ?? '';
+  }
+
   EquipmentTypeOptionModel.fromJson(Map<String, dynamic> json) {
     key = json['key']?.toString();
     label = json['label']?.toString();
   }
+
+  Map<String, dynamic> toJson() => {
+        'key': key,
+        'label': label,
+      };
 }

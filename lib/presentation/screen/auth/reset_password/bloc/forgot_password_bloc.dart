@@ -16,6 +16,7 @@ class ForgotPasswordBloc extends Bloc<ForgotPasswordEvent, ForgotPasswordState> 
           phone: event.phone,
           email: '', // Contract: No email for forgot_password
           purpose: OtpPurpose.forgot_password,
+          countryCode: event.countryCode,
         );
         emit(OtpSentState(res));
       } catch (e) {
@@ -30,9 +31,13 @@ class ForgotPasswordBloc extends Bloc<ForgotPasswordEvent, ForgotPasswordState> 
           phone: event.phone,
           code: event.code,
           purpose: OtpPurpose.forgot_password,
+          countryCode: event.countryCode,
         );
         if (res.data?.verificationToken != null) {
-          emit(OtpVerifiedState(res.data!.verificationToken!, event.phone));
+          final verifiedPhone = (res.data?.phone?.trim().isNotEmpty == true)
+              ? res.data!.phone!.trim()
+              : event.phone;
+          emit(OtpVerifiedState(res.data!.verificationToken!, verifiedPhone));
         } else {
           emit(ForgotPasswordError(res.message ?? "Verification failed"));
         }

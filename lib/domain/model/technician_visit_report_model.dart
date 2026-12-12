@@ -29,10 +29,15 @@ class TechnicianVisitReportResModel {
 class TechnicianVisitReportData {
   final String? id;
   final String? date;
+  final String? customerName;
   final String? technicianName;
   final int? onSiteMinutes;
+  final String? arrivedAt;
+  final String? completedAt;
   final int? tasksDone;
   final int? tasksTotal;
+  final VisitReportSignature? signature;
+  final List<VisitReportInstalledItem> itemsInstalled;
   final List<VisitReportReadingItem> readings;
   final List<VisitReportChemicalItem> chemicalsAdded;
   final List<VisitReportPhotoItem> photos;
@@ -43,10 +48,15 @@ class TechnicianVisitReportData {
   TechnicianVisitReportData({
     this.id,
     this.date,
+    this.customerName,
     this.technicianName,
     this.onSiteMinutes,
+    this.arrivedAt,
+    this.completedAt,
     this.tasksDone,
     this.tasksTotal,
+    this.signature,
+    this.itemsInstalled = const [],
     this.readings = const [],
     this.chemicalsAdded = const [],
     this.photos = const [],
@@ -60,6 +70,8 @@ class TechnicianVisitReportData {
     if (map == null) return TechnicianVisitReportData();
 
     final tasksMap = _asMap(map['tasks']);
+    final rawItemsInstalled =
+        map['itemsInstalled'] ?? map['items_installed'];
     final rawReadings = map['readings'];
     final rawChemicals = map['chemicalsAdded'] ?? map['chemicals_added'];
     final rawPhotos = map['photos'];
@@ -69,14 +81,24 @@ class TechnicianVisitReportData {
     return TechnicianVisitReportData(
       id: (map['id'] ?? map['visitId'] ?? map['visit_id'])?.toString(),
       date: map['date']?.toString(),
+      customerName:
+          (map['customerName'] ?? map['customer_name'])?.toString(),
       technicianName:
           (map['technicianName'] ?? map['technician_name'])?.toString(),
       onSiteMinutes:
           _parseInt(map['onSiteMinutes'] ?? map['on_site_minutes']),
+      arrivedAt: (map['arrivedAt'] ?? map['arrived_at'])?.toString(),
+      completedAt: (map['completedAt'] ?? map['completed_at'])?.toString(),
       tasksDone: _parseInt(
           tasksMap?['done'] ?? map['tasksDone'] ?? map['tasks_done']),
       tasksTotal: _parseInt(
           tasksMap?['total'] ?? map['tasksTotal'] ?? map['tasks_total']),
+      signature: map['signature'] != null
+          ? VisitReportSignature.fromJson(map['signature'])
+          : null,
+      itemsInstalled: rawItemsInstalled is List
+          ? rawItemsInstalled.map(VisitReportInstalledItem.fromJson).toList()
+          : const [],
       readings: rawReadings is List
           ? rawReadings.map(VisitReportReadingItem.fromJson).toList()
           : const [],
@@ -93,6 +115,47 @@ class TechnicianVisitReportData {
                   map['customerReport'] ?? map['customer_report'])
               : null,
       readOnly: _parseBool(map['readOnly'] ?? map['read_only']),
+    );
+  }
+}
+
+class VisitReportSignature {
+  final String? name;
+  final bool captured;
+
+  VisitReportSignature({
+    this.name,
+    this.captured = false,
+  });
+
+  factory VisitReportSignature.fromJson(dynamic json) {
+    final map = _asMap(json);
+    if (map == null) return VisitReportSignature();
+    return VisitReportSignature(
+      name: map['name']?.toString(),
+      captured: _parseBool(map['captured']) ?? false,
+    );
+  }
+}
+
+class VisitReportInstalledItem {
+  final String? name;
+  final num? quantity;
+  final bool? isBilled;
+
+  VisitReportInstalledItem({
+    this.name,
+    this.quantity,
+    this.isBilled,
+  });
+
+  factory VisitReportInstalledItem.fromJson(dynamic json) {
+    final map = _asMap(json);
+    if (map == null) return VisitReportInstalledItem();
+    return VisitReportInstalledItem(
+      name: map['name']?.toString(),
+      quantity: _parseNum(map['quantity']),
+      isBilled: _parseBool(map['isBilled'] ?? map['is_billed']),
     );
   }
 }

@@ -184,6 +184,7 @@ class TechnicianTodayRoutesData {
     String? contractId,
     String? customerName,
   }) {
+    String? matchedStopId;
     String? matchedVisitId = _nonEmpty(visitId);
     String? matchedPoolId = _nonEmpty(poolId);
     String? matchedContractId = _nonEmpty(contractId);
@@ -200,6 +201,7 @@ class TechnicianTodayRoutesData {
         final matchName = targetName.isNotEmpty &&
             (stop.customerName ?? '').trim().toLowerCase() == targetName;
         if (matchVisit || matchContract || matchPool || matchName) {
+          matchedStopId ??= _nonEmpty(stop.id);
           matchedVisitId ??= _nonEmpty(stop.visitId);
           matchedPoolId ??= _nonEmpty(stop.poolId);
           matchedContractId ??= _nonEmpty(stop.contractId);
@@ -234,6 +236,7 @@ class TechnicianTodayRoutesData {
     }
 
     return StopLinkIds(
+      stopId: matchedStopId,
       visitId: matchedVisitId,
       poolId: matchedPoolId,
       contractId: matchedContractId,
@@ -242,11 +245,17 @@ class TechnicianTodayRoutesData {
 }
 
 class StopLinkIds {
+  final String? stopId;
   final String? visitId;
   final String? poolId;
   final String? contractId;
 
-  const StopLinkIds({this.visitId, this.poolId, this.contractId});
+  const StopLinkIds({
+    this.stopId,
+    this.visitId,
+    this.poolId,
+    this.contractId,
+  });
 }
 
 class RouteModel {

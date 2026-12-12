@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_skeleton/domain/model/countries_model.dart';
 import 'package:flutter_skeleton/util/app_colors.dart';
@@ -358,6 +359,53 @@ class _CountryPickerBottomSheetState extends State<CountryPickerBottomSheet> {
         ],
       ),
       onTap: () => Navigator.of(context).pop(country),
+    );
+  }
+}
+
+/// Restricts phone text field input to digits and basic formatting symbols,
+/// enforcing an optional country-specific digit limit.
+class PhoneDigitsLimitFormatter extends TextInputFormatter {
+  final int? maxDigits;
+
+  const PhoneDigitsLimitFormatter({this.maxDigits});
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final sanitized = newValue.text.replaceAll(RegExp(r'[^0-9()\-\s]'), '');
+    final limit = maxDigits;
+    if (limit == null || limit <= 0) {
+      if (sanitized == newValue.text) return newValue;
+      final clampedOffset =
+          newValue.selection.baseOffset.clamp(0, sanitized.length);
+      return TextEditingValue(
+        text: sanitized,
+        selection: TextSelection.collapsed(offset: clampedOffset),
+      );
+    }
+
+    final buffer = StringBuffer();
+    var digitCount = 0;
+    for (var i = 0; i < sanitized.length; i++) {
+      final code = sanitized.codeUnitAt(i);
+      final isDigit = code >= 48 && code <= 57;
+      if (isDigit) {
+        if (digitCount >= limit) continue;
+        digitCount++;
+      }
+      buffer.writeCharCode(code);
+    }
+    final result = buffer.toString();
+    final baseOffset =
+        result == sanitized ? newValue.selection.baseOffset : result.length;
+    return TextEditingValue(
+      text: result,
+      selection: TextSelection.collapsed(
+        offset: baseOffset.clamp(0, result.length),
+      ),
     );
   }
 }

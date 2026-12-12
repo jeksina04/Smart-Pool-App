@@ -10,6 +10,7 @@ import '../../domain/model/login_model.dart';
 import '../../domain/model/app_config_model.dart';
 import '../../domain/model/technician_profile_model.dart';
 import '../../domain/model/technician_today_routes_model.dart';
+import '../../domain/model/technician_pool_equipment_model.dart';
 import '../../domain/model/technician_visit_detail_model.dart';
 import '../../domain/model/technician_visit_tools_model.dart';
 
@@ -20,6 +21,11 @@ class TechnicianVisitSession {
   TechnicianWaterLsiData? lsiResult;
   List<Map<String, dynamic>> chemicalsUsed = <Map<String, dynamic>>[];
   final Map<String, String> checklistPhotoMediaIds = <String, String>{};
+  String? signatureStorageKey;
+  String? signatureName;
+  bool signatureSkipped = false;
+  int? uploadedPhotoCount;
+  String? completionNote;
 
   List<Map<String, dynamic>> toReadingsPayload() {
     return readingValues.entries
@@ -30,6 +36,16 @@ class TechnicianVisitSession {
           },
         )
         .toList();
+  }
+
+  Map<String, dynamic>? toSignaturePayload() {
+    final key = signatureStorageKey?.trim() ?? '';
+    if (key.isEmpty || signatureSkipped) return null;
+    final name = signatureName?.trim() ?? '';
+    return <String, dynamic>{
+      'storageKey': key,
+      if (name.isNotEmpty) 'name': name,
+    };
   }
 }
 
@@ -191,6 +207,34 @@ class StorageService {
     }
   }
 
+  List<EquipmentTypeOptionModel> get equipmentTypes {
+    final raw = _box.get(technicianEquipmentTypesKey);
+    if (raw is! String || raw.isEmpty) return const [];
+    try {
+      final decoded = json.decode(raw);
+      if (decoded is List) {
+        return decoded
+            .whereType<Map>()
+            .map((e) => EquipmentTypeOptionModel.fromJson(
+                Map<String, dynamic>.from(e)))
+            .where((e) => e.displayLabel.isNotEmpty)
+            .toList();
+      }
+    } catch (_) {}
+    return const [];
+  }
+
+  set equipmentTypes(List<EquipmentTypeOptionModel> types) {
+    if (types.isEmpty) {
+      _box.delete(technicianEquipmentTypesKey);
+    } else {
+      _box.put(
+        technicianEquipmentTypesKey,
+        json.encode(types.map((e) => e.toJson()).toList()),
+      );
+    }
+  }
+
   int? get cachedPublishVersion {
     return _box.get(cachedPublishVersionKey) as int?;
   }
@@ -243,6 +287,29 @@ class StorageService {
     final id = visitId.trim();
     final session = getOrCreateVisitSession(id);
     if (data != null) {
+      final previous = session.visitDetail;
+      if (previous != null) {
+        if ((data.readings?.isEmpty ?? true) &&
+            (previous.readings?.isNotEmpty ?? false)) {
+          data.readings = previous.readings;
+        }
+        data.stop ??= previous.stop;
+        data.customer ??= previous.customer;
+        data.address ??= previous.address;
+        data.access ??= previous.access;
+        data.pool ??= previous.pool;
+        data.poolId ??= previous.poolId;
+        data.healthScore ??= previous.healthScore;
+        data.counts ??= previous.counts;
+        if ((data.checklist?.items?.isEmpty ?? true) &&
+            (previous.checklist?.items?.isNotEmpty ?? false)) {
+          data.checklist = previous.checklist;
+        }
+        data.customerNotes ??= previous.customerNotes;
+        data.officeNotes ??= previous.officeNotes;
+        data.signature ??= previous.signature;
+        data.charges ??= previous.charges;
+      }
       session.visitDetail = data;
       for (final reading in data.readings ?? const <VisitReadingModel>[]) {
         final code = reading.code?.trim();
@@ -303,6 +370,29 @@ class StorageService {
     }
   }
 
+  void saveVisitSignatureSession(
+    String visitId, {
+    String? storageKey,
+    String? name,
+    required bool skipped,
+  }) {
+    final id = visitId.trim();
+    if (id.isEmpty) return;
+    final session = getOrCreateVisitSession(id);
+    final cleanKey = storageKey?.trim();
+    final cleanName = name?.trim();
+    session.signatureSkipped = skipped;
+    if (skipped) {
+      session.signatureStorageKey = null;
+      session.signatureName = null;
+    } else {
+      session.signatureStorageKey =
+          (cleanKey != null && cleanKey.isNotEmpty) ? cleanKey : null;
+      session.signatureName =
+          (cleanName != null && cleanName.isNotEmpty) ? cleanName : null;
+    }
+  }
+
   List<Map<String, dynamic>> get offlineSyncQueue {
     final raw = _box.get(offlineSyncQueueKey);
     if (raw is! String || raw.isEmpty) return const [];
@@ -332,6 +422,120 @@ class StorageService {
 
   void clearOfflineSyncQueue() {
     _box.delete(offlineSyncQueueKey);
+  }
+
+  List<Map<String, dynamic>> get pendingEquipmentChecks {
+    final raw = _box.get(pendingEquipmentChecksKey);
+    if (raw is! String || raw.isEmpty) return const [];
+    try {
+      final decoded = json.decode(raw);
+      if (decoded is List) {
+        return decoded
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
+    } catch (_) {}
+    return const [];
+  }
+
+  void enqueuePendingEquipmentCheck(Map<String, dynamic> checkItem) {
+    final current = List<Map<String, dynamic>>.from(pendingEquipmentChecks);
+    final key = checkItem['idempotencyKey']?.toString();
+    if (key != null &&
+        key.isNotEmpty &&
+        current.any((e) => e['idempotencyKey']?.toString() == key)) {
+      return;
+    }
+    current.add(checkItem);
+    _box.put(pendingEquipmentChecksKey, json.encode(current));
+  }
+
+  void updatePendingEquipmentCheckPhotoKey(
+    String idempotencyKey,
+    String storageKey,
+  ) {
+    final current = List<Map<String, dynamic>>.from(pendingEquipmentChecks);
+    var changed = false;
+    for (final item in current) {
+      if (item['idempotencyKey']?.toString() == idempotencyKey) {
+        item['uploadedPhotoKey'] = storageKey;
+        changed = true;
+      }
+    }
+    if (changed) {
+      _box.put(pendingEquipmentChecksKey, json.encode(current));
+    }
+  }
+
+  void removePendingEquipmentCheck(String idempotencyKey) {
+    final current = List<Map<String, dynamic>>.from(pendingEquipmentChecks);
+    current.removeWhere(
+      (e) => e['idempotencyKey']?.toString() == idempotencyKey,
+    );
+    if (current.isEmpty) {
+      _box.delete(pendingEquipmentChecksKey);
+    } else {
+      _box.put(pendingEquipmentChecksKey, json.encode(current));
+    }
+  }
+
+  bool get mediaWifiOnly => _box.get(mediaWifiOnlyKey) as bool? ?? false;
+
+  set mediaWifiOnly(bool value) {
+    _box.put(mediaWifiOnlyKey, value);
+  }
+
+  List<Map<String, dynamic>> get pendingVisitMedia {
+    final raw = _box.get(pendingVisitMediaKey);
+    if (raw is! String || raw.isEmpty) return const [];
+    try {
+      final decoded = json.decode(raw);
+      if (decoded is List) {
+        return decoded
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
+    } catch (_) {}
+    return const [];
+  }
+
+  List<Map<String, dynamic>> getPendingVisitMediaForVisit(String visitId) {
+    final target = visitId.trim();
+    if (target.isEmpty) return const [];
+    return pendingVisitMedia
+        .where((e) => e['visitId']?.toString().trim() == target)
+        .toList();
+  }
+
+  void upsertPendingVisitMedia(Map<String, dynamic> mediaItem) {
+    final clientUuid = mediaItem['clientUuid']?.toString().trim() ?? '';
+    if (clientUuid.isEmpty) return;
+    final current = List<Map<String, dynamic>>.from(pendingVisitMedia);
+    final idx = current.indexWhere(
+      (e) => e['clientUuid']?.toString().trim() == clientUuid,
+    );
+    if (idx >= 0) {
+      current[idx] = Map<String, dynamic>.from(mediaItem);
+    } else {
+      current.add(Map<String, dynamic>.from(mediaItem));
+    }
+    _box.put(pendingVisitMediaKey, json.encode(current));
+  }
+
+  void removePendingVisitMedia(String clientUuid) {
+    final target = clientUuid.trim();
+    if (target.isEmpty) return;
+    final current = List<Map<String, dynamic>>.from(pendingVisitMedia);
+    current.removeWhere(
+      (e) => e['clientUuid']?.toString().trim() == target,
+    );
+    if (current.isEmpty) {
+      _box.delete(pendingVisitMediaKey);
+    } else {
+      _box.put(pendingVisitMediaKey, json.encode(current));
+    }
   }
 
   clear() async {

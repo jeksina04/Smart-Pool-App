@@ -123,6 +123,24 @@ class _StopDetailInfoScreenState extends State<StopDetailInfoScreen> {
     return null;
   }
 
+  String? _resolveStopId() {
+    final detailStopId = _visitDetail?.stop?.id?.trim();
+    if (detailStopId != null && detailStopId.isNotEmpty) {
+      return detailStopId;
+    }
+    try {
+      final routesData = GetIt.I.get<StorageService>().todayRoutes?.data;
+      return routesData
+          ?.resolveLinkIds(
+            visitId: _visitId ?? widget.visitId,
+            poolId: _poolId ?? widget.poolId,
+            customerName: widget.customerName,
+          )
+          .stopId;
+    } catch (_) {}
+    return null;
+  }
+
   Future<void> _fetchVisitDetail() async {
     final id = _visitId;
     if (id == null || id.isEmpty) return;
@@ -215,6 +233,10 @@ class _StopDetailInfoScreenState extends State<StopDetailInfoScreen> {
           : await TechnicianRoutesRepo(TechnicianRoutesDataSourceImpl())
               .getPoolEquipment(id);
       if (!mounted) return;
+      final loadedTypes = res.data?.equipmentTypes ?? const [];
+      if (loadedTypes.isNotEmpty && GetIt.I.isRegistered<StorageService>()) {
+        GetIt.I.get<StorageService>().equipmentTypes = loadedTypes;
+      }
       setState(() {
         _poolEquipmentData = res.data;
         _isLoadingPool = false;
@@ -1250,7 +1272,20 @@ class _StopDetailInfoScreenState extends State<StopDetailInfoScreen> {
             badgeColor: const Color(0xFFFFF1D6),
             badgeTextColor: const Color(0xFFC07000),
             onTap: () {
-              Navigator.of(context).pushNamed(Routes.shoppingList);
+              final resolvedStopId = _resolveStopId();
+              Navigator.of(context).pushNamed(
+                Routes.shoppingList,
+                arguments: {
+                  if (resolvedStopId != null) 'stopId': resolvedStopId,
+                  if (_visitId != null && _visitId!.isNotEmpty)
+                    'visitId': _visitId,
+                  'customerName': widget.customerName,
+                },
+              ).then((_) {
+                if (mounted && _visitId != null && _visitId!.isNotEmpty) {
+                  _fetchVisitDetail();
+                }
+              });
             },
           ),
           const Divider(height: 1, thickness: 1, color: Color(0xFFF0F3F6)),
@@ -1354,9 +1389,7 @@ class _StopDetailInfoScreenState extends State<StopDetailInfoScreen> {
 
   Widget _buildActionButtonsRow() {
     final status = _visitStatus;
-    final hideJobButton =
-        status == 'completed' || status == 'done' || status == 'skipped';
-    final isInProgress = status == 'in_progress';
+    final hideJobButton = status == 'completed' || status == 'done';
 
     return Row(
       children: [
@@ -1407,37 +1440,25 @@ class _StopDetailInfoScreenState extends State<StopDetailInfoScreen> {
         if (!hideJobButton) ...[
           14.horizontalSpace,
 
-          // Start Job (T34) or Continue (T8) button
+          // Start Job (T34 · Before you start / Start the job)
           Expanded(
             child: SizedBox(
               height: 52.h,
               child: ElevatedButton(
                 onPressed: () {
-                  if (isInProgress) {
-                    Navigator.of(context).pushNamed(
-                      Routes.techChecklist,
-                      arguments: {
-                        'visitId': _visitId,
-                        'etag': _etag,
-                        'customerName': _customerName,
-                        'visitData': _visitDetail,
-                      },
-                    ).then((_) => _syncFromSessionOrFetch());
-                  } else {
-                    Navigator.of(context).pushNamed(
-                      Routes.techStopBriefing,
-                      arguments: {
-                        'visitId': _visitId,
-                        'etag': _etag,
-                        'customerName': _customerName,
-                        'address': _addressLine1,
-                        'gateCode': _formattedGateChip ?? '',
-                        'dogStatus':
-                            _hasDogOnSite ? 'Dog on site' : 'No dog on site',
-                        'visitData': _visitDetail,
-                      },
-                    ).then((_) => _syncFromSessionOrFetch());
-                  }
+                  Navigator.of(context).pushNamed(
+                    Routes.techStopBriefing,
+                    arguments: {
+                      'visitId': _visitId,
+                      'etag': _etag,
+                      'customerName': _customerName,
+                      'address': _addressLine1,
+                      'gateCode': _formattedGateChip ?? '',
+                      'dogStatus':
+                          _hasDogOnSite ? 'Dog on site' : 'No dog on site',
+                      'visitData': _visitDetail,
+                    },
+                  ).then((_) => _syncFromSessionOrFetch());
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primaryBlue,
@@ -1448,7 +1469,7 @@ class _StopDetailInfoScreenState extends State<StopDetailInfoScreen> {
                   ),
                 ),
                 child: Text(
-                  isInProgress ? 'Continue' : 'Start Job',
+                  'Start Job',
                   style: TextStyle(
                     fontFamily: AppTypography.poppinsFont,
                     fontSize: 15.5.sp,
@@ -1743,7 +1764,11 @@ class _StopDetailInfoScreenState extends State<StopDetailInfoScreen> {
             'adviceNotice':
                 (eq.notes?.trim().isNotEmpty == true) ? eq.notes!.trim() : null,
           },
-        );
+        ).then((_) {
+          if (mounted && _selectedTab == 1) {
+            _fetchPoolEquipment(force: true);
+          }
+        });
       },
     );
   }
@@ -2016,7 +2041,29 @@ class _StopDetailInfoScreenState extends State<StopDetailInfoScreen> {
                 'equipmentTypes': _poolEquipmentData?.equipmentTypes,
               },
             ).then((result) {
-              if (result == true && mounted) {
+              if (!mounted) return;
+              if (result is PoolEquipmentItemModel) {
+                final existingList =
+                    _poolEquipmentData?.equipment ?? <PoolEquipmentItemModel>[];
+                final deduplicated = existingList
+                    .where((e) =>
+                        e.id == null || result.id == null || e.id != result.id)
+                    .toList();
+                setState(() {
+                  if (_poolEquipmentData != null) {
+                    _poolEquipmentData!.equipment = [result, ...deduplicated];
+                  } else {
+                    _poolEquipmentData = TechnicianPoolEquipmentData(
+                      equipment: [result],
+                      equipmentTypes:
+                          GetIt.I.isRegistered<StorageService>()
+                              ? GetIt.I.get<StorageService>().equipmentTypes
+                              : null,
+                    );
+                  }
+                });
+                _fetchPoolEquipment(force: true);
+              } else if (result == true) {
                 _fetchPoolEquipment(force: true);
               }
             });

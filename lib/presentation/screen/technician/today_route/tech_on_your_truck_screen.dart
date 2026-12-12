@@ -397,7 +397,10 @@ class TechOnYourTruckScreen extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: () {
-            Navigator.of(context).pushNamed(Routes.shoppingList);
+            Navigator.of(context).pushNamed(
+              Routes.shoppingList,
+              arguments: {'customerName': customerName},
+            );
           },
           borderRadius: BorderRadius.circular(26.r),
           child: Row(

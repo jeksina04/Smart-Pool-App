@@ -9,7 +9,7 @@ import 'package:flutter_skeleton/domain/model/technician_customer_visits_model.d
 import 'package:flutter_skeleton/domain/repo/technician_routes_repo.dart';
 import 'package:flutter_skeleton/presentation/custom/full_screen_loader.dart';
 import 'package:flutter_skeleton/presentation/screen/technician/dashboard/data_source/technician_routes_data_source_impl.dart';
-import 'package:flutter_skeleton/presentation/service/navigation.dart';
+import 'package:flutter_skeleton/presentation/screen/technician/visit_detail/tech_visit_detail_screen.dart';
 import 'package:flutter_skeleton/util/app_colors.dart';
 import 'package:flutter_skeleton/util/app_typography.dart';
 import 'package:get_it/get_it.dart';
@@ -592,16 +592,15 @@ class _ServiceHistoryScreenState extends State<ServiceHistoryScreen> {
               ServiceHistoryItemRow(
                 item: _toRowModel(visit),
                 onTap: () {
-                  Navigator.of(context).pushNamed(
-                    Routes.techVisitDetail,
-                    arguments: {
-                      if (visit.visitId != null) 'visitId': visit.visitId,
-                      'visitDate': _formatVisitDate(visit.date),
-                      'technicianName':
-                          (visit.technicianName?.trim().isNotEmpty ?? false)
-                              ? visit.technicianName!.trim()
-                              : 'Technician',
-                    },
+                  TechVisitDetailScreen.open(
+                    context,
+                    visitId: visit.visitId,
+                    customerId: _customerId,
+                    visitDate: _formatVisitDate(visit.date),
+                    technicianName:
+                        (visit.technicianName?.trim().isNotEmpty ?? false)
+                            ? visit.technicianName!.trim()
+                            : 'Technician',
                   );
                 },
               ),

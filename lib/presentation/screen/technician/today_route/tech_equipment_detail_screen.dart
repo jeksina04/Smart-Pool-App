@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get_it/get_it.dart';
 
+import 'package:flutter_skeleton/data/storage/storage.dart';
 import 'package:flutter_skeleton/domain/interactor/technician_equipment_detail_interactor.dart';
 import 'package:flutter_skeleton/domain/model/technician_equipment_detail_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_pool_equipment_model.dart';
@@ -15,7 +18,9 @@ import 'package:flutter_skeleton/presentation/service/navigation.dart';
 import 'package:flutter_skeleton/util/app_assets.dart';
 import 'package:flutter_skeleton/util/app_colors.dart';
 import 'package:flutter_skeleton/util/app_typography.dart';
+import 'services/equipment_check_sync_service.dart';
 import 'widgets/equipment_formatters.dart';
+import 'widgets/log_equipment_check_bottom_sheet.dart';
 
 /// Screen: "T30 · Stop detail — Equipment detail (e.g. Salt cell, Pump, Filter)"
 /// Loads live details via GET /api/mob/technician/equipment/{id} when equipmentId
@@ -79,6 +84,9 @@ class _TechEquipmentDetailScreenState extends State<TechEquipmentDetailScreen> {
   TechnicianEquipmentDetailData? _detailData;
   bool _isLoading = false;
   String? _errorMessage;
+  String? _overrideCondition;
+  final List<EquipmentHistoryItem> _loggedHistory = <EquipmentHistoryItem>[];
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
 
   bool get _hasEquipmentId =>
       widget.equipmentId != null && widget.equipmentId!.trim().isNotEmpty;
@@ -86,19 +94,50 @@ class _TechEquipmentDetailScreenState extends State<TechEquipmentDetailScreen> {
   @override
   void initState() {
     super.initState();
+    EquipmentCheckSyncService.instance.ensureListening();
+    _connectivitySub = Connectivity()
+        .onConnectivityChanged
+        .listen((List<ConnectivityResult> results) async {
+      if (!mounted) return;
+      if (results.any((r) => r != ConnectivityResult.none) && _hasEquipmentId) {
+        final didSync =
+            await EquipmentCheckSyncService.instance.flushPendingChecks(
+          onlyForEquipmentId: widget.equipmentId,
+        );
+        if (didSync && mounted) {
+          await _fetchEquipmentDetail(showLoader: false);
+        }
+      }
+    });
     if (_hasEquipmentId) {
-      _fetchEquipmentDetail();
+      _initLoad();
     }
   }
 
-  Future<void> _fetchEquipmentDetail() async {
+  @override
+  void dispose() {
+    _connectivitySub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _initLoad() async {
+    await EquipmentCheckSyncService.instance.flushPendingChecks(
+      onlyForEquipmentId: widget.equipmentId,
+    );
+    if (!mounted) return;
+    await _fetchEquipmentDetail();
+  }
+
+  Future<void> _fetchEquipmentDetail({bool showLoader = true}) async {
     final id = widget.equipmentId?.trim();
     if (id == null || id.isEmpty) return;
 
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+    if (showLoader) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
 
     try {
       final res = GetIt.I.isRegistered<GetTechnicianEquipmentDetail>()
@@ -107,17 +146,22 @@ class _TechEquipmentDetailScreenState extends State<TechEquipmentDetailScreen> {
               .getEquipmentDetail(id);
       if (!mounted) return;
       setState(() {
-        _detailData = res.data;
+        _detailData = res.data ?? _detailData;
+        _loggedHistory.clear();
+        _overrideCondition = null;
         _isLoading = false;
+        _errorMessage = null;
       });
     } catch (e) {
       debugPrint('TechEquipmentDetailScreen fetch error: $e');
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _errorMessage = e is HttpException
-            ? e.message
-            : 'Unable to load equipment details.';
+        if (_detailData == null) {
+          _errorMessage = e is HttpException
+              ? e.message
+              : 'Unable to load equipment details.';
+        }
       });
     }
   }
@@ -184,7 +228,85 @@ class _TechEquipmentDetailScreenState extends State<TechEquipmentDetailScreen> {
     return widget.warranty.toLowerCase().contains('expired');
   }
 
+  List<Map<String, dynamic>> _pendingOfflineItemsForEquipment() {
+    final id = widget.equipmentId?.trim();
+    if (id == null || id.isEmpty) return const [];
+    try {
+      return GetIt.I
+          .get<StorageService>()
+          .pendingEquipmentChecks
+          .where((item) => item['equipmentId']?.toString().trim() == id)
+          .toList()
+          .reversed
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  EquipmentHistoryIconType _iconTypeForAction(String rawType) {
+    final lower = rawType.trim().toLowerCase();
+    if (lower == 'fitted' || lower == 'installed' || lower == 'replaced') {
+      return EquipmentHistoryIconType.plus;
+    }
+    if (lower == 'cleaned' ||
+        lower == 'clean' ||
+        lower == 'serviced' ||
+        lower == 'repaired') {
+      return EquipmentHistoryIconType.wrench;
+    }
+    return EquipmentHistoryIconType.check;
+  }
+
+  String? _computeAgeAdviceNotice() {
+    final eq = _apiEquipment;
+    final installedRaw = eq?.installedDate?.trim() ?? '';
+    if (installedRaw.isEmpty) return null;
+    final installedAt = DateTime.tryParse(installedRaw)?.toLocal();
+    if (installedAt == null) return null;
+
+    final now = DateTime.now();
+    var months =
+        (now.year - installedAt.year) * 12 + (now.month - installedAt.month);
+    if (now.day < installedAt.day) months -= 1;
+    if (months < 0) months = 0;
+
+    final typeKey = (eq?.type ?? widget.title).trim().toLowerCase();
+    final isSaltCell = typeKey == 'chlorinator' ||
+        typeKey == 'salt_cell' ||
+        typeKey.contains('salt');
+
+    final String ageLabel;
+    if (months >= 24) {
+      final years = months ~/ 12;
+      ageLabel = '$years ${years == 1 ? 'year' : 'years'} old';
+    } else {
+      ageLabel = '$months ${months == 1 ? 'month' : 'months'} old';
+    }
+
+    if (isSaltCell && months >= 12) {
+      if (months >= 36) {
+        return '$ageLabel. Salt cells typically need replacing around 3 years — inspect cell output and quote a replacement.';
+      }
+      return '$ageLabel. Cell output drops noticeably after about 3 years — worth quoting a replacement before next season.';
+    }
+    if (months >= 60) {
+      return '$ageLabel. Equipment is nearing typical service life — inspect closely for wear or leaks.';
+    }
+    return null;
+  }
+
   EquipmentConditionStyle get _resolvedConditionStyle {
+    if (_overrideCondition != null) {
+      return EquipmentFormatters.resolveCondition(_overrideCondition);
+    }
+    final pending = _pendingOfflineItemsForEquipment();
+    if (pending.isNotEmpty) {
+      final pendingCond = pending.first['condition']?.toString();
+      if (pendingCond != null && pendingCond.isNotEmpty) {
+        return EquipmentFormatters.resolveCondition(pendingCond);
+      }
+    }
     if (_detailData != null) {
       return EquipmentFormatters.resolveCondition(_apiEquipment?.condition);
     }
@@ -200,7 +322,8 @@ class _TechEquipmentDetailScreenState extends State<TechEquipmentDetailScreen> {
   String? get _resolvedAdviceNotice {
     if (_detailData != null) {
       final raw = _apiEquipment?.notes?.trim();
-      return (raw != null && raw.isNotEmpty) ? raw : null;
+      if (raw != null && raw.isNotEmpty) return raw;
+      return _computeAgeAdviceNotice();
     }
     final raw = widget.adviceNotice?.trim();
     return (raw != null && raw.isNotEmpty) ? raw : null;
@@ -211,29 +334,55 @@ class _TechEquipmentDetailScreenState extends State<TechEquipmentDetailScreen> {
     return (raw != null && raw.isNotEmpty) ? raw : null;
   }
 
+  EquipmentHistoryItem _mapPendingItem(Map<String, dynamic> item) {
+    final rawType = item['type']?.toString() ?? 'checked';
+    final title = item['actionLabel']?.toString().trim().isNotEmpty == true
+        ? item['actionLabel'].toString().trim()
+        : EquipmentFormatters.formatTypeKey(rawType, fallback: 'Checked');
+    final readingText = item['readingText']?.toString().trim() ?? '';
+    final noteText = item['note']?.toString().trim() ?? '';
+    final subtitleParts = <String>[
+      'Pending sync',
+      if (readingText.isNotEmpty) 'reading $readingText',
+      if (noteText.isNotEmpty) noteText,
+    ];
+    final photoPath = item['photoPath']?.toString().trim();
+    return EquipmentHistoryItem(
+      iconType: _iconTypeForAction(rawType),
+      title: title,
+      subtitle: subtitleParts.join(' · '),
+      author: item['author']?.toString() ?? 'You',
+      localPhotoPath:
+          (photoPath != null && photoPath.isNotEmpty) ? photoPath : null,
+    );
+  }
+
   List<EquipmentHistoryItem> get _resolvedHistory {
+    final pendingItems =
+        _pendingOfflineItemsForEquipment().map(_mapPendingItem).toList();
+    final List<EquipmentHistoryItem> base;
     if (_detailData != null) {
       final events = _detailData!.history ?? const <EquipmentHistoryEventModel>[];
-      return events.map(_mapHistoryEvent).toList();
+      base = events.map(_mapHistoryEvent).toList();
+    } else {
+      base = widget.history;
     }
-    return widget.history;
+    if (pendingItems.isEmpty && _loggedHistory.isEmpty) return base;
+    return <EquipmentHistoryItem>[...pendingItems, ..._loggedHistory, ...base];
   }
 
   EquipmentHistoryItem _mapHistoryEvent(EquipmentHistoryEventModel event) {
     final rawType = (event.type ?? '').trim().toLowerCase();
-    EquipmentHistoryIconType iconType;
+    final iconType = _iconTypeForAction(rawType);
     String eventTitle;
     if (rawType == 'fitted' || rawType == 'installed') {
-      iconType = EquipmentHistoryIconType.plus;
       eventTitle = rawType == 'installed' ? 'Installed' : 'Fitted';
     } else if (rawType == 'cleaned' ||
         rawType == 'clean' ||
         rawType == 'serviced' ||
         rawType == 'repaired') {
-      iconType = EquipmentHistoryIconType.wrench;
       eventTitle = EquipmentFormatters.formatTypeKey(rawType, fallback: 'Cleaned');
     } else {
-      iconType = EquipmentHistoryIconType.check;
       eventTitle = rawType == 'output_checked'
           ? 'Output checked'
           : EquipmentFormatters.formatTypeKey(rawType, fallback: 'Checked');
@@ -263,7 +412,11 @@ class _TechEquipmentDetailScreenState extends State<TechEquipmentDetailScreen> {
     );
   }
 
-  void _showPhotoPreview(String photoUrl, {required String caption}) {
+  void _showPhotoPreview(
+    String photoSource, {
+    required String caption,
+    bool isLocalFile = false,
+  }) {
     showDialog<void>(
       context: context,
       builder: (ctx) => Dialog(
@@ -302,28 +455,44 @@ class _TechEquipmentDetailScreenState extends State<TechEquipmentDetailScreen> {
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: 420.h),
                 child: InteractiveViewer(
-                  child: Image.network(
-                    photoUrl,
-                    fit: BoxFit.contain,
-                    loadingBuilder: (context, child, progress) {
-                      if (progress == null) return child;
-                      return SizedBox(
-                        height: 220.h,
-                        child: const Center(
-                          child: CircularProgressIndicator(color: Colors.white),
+                  child: isLocalFile
+                      ? Image.file(
+                          File(photoSource),
+                          fit: BoxFit.contain,
+                          errorBuilder: (context, _, __) => SizedBox(
+                            height: 180.h,
+                            child: const Center(
+                              child: Text(
+                                'Could not load photo.',
+                                style: TextStyle(color: Colors.white70),
+                              ),
+                            ),
+                          ),
+                        )
+                      : Image.network(
+                          photoSource,
+                          fit: BoxFit.contain,
+                          loadingBuilder: (context, child, progress) {
+                            if (progress == null) return child;
+                            return SizedBox(
+                              height: 220.h,
+                              child: const Center(
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                ),
+                              ),
+                            );
+                          },
+                          errorBuilder: (context, _, __) => SizedBox(
+                            height: 180.h,
+                            child: const Center(
+                              child: Text(
+                                'Could not load photo.',
+                                style: TextStyle(color: Colors.white70),
+                              ),
+                            ),
+                          ),
                         ),
-                      );
-                    },
-                    errorBuilder: (context, _, __) => SizedBox(
-                      height: 180.h,
-                      child: const Center(
-                        child: Text(
-                          'Could not load photo.',
-                          style: TextStyle(color: Colors.white70),
-                        ),
-                      ),
-                    ),
-                  ),
                 ),
               ),
             ),
@@ -331,6 +500,77 @@ class _TechEquipmentDetailScreenState extends State<TechEquipmentDetailScreen> {
         ),
       ),
     );
+  }
+
+  String _resolveAuthorName() {
+    try {
+      final first =
+          GetIt.I.get<StorageService>().userInfo?.data?.person?.firstName?.trim();
+      if (first != null && first.isNotEmpty) return first;
+    } catch (_) {}
+    return 'You';
+  }
+
+  Future<void> _openLogCheckSheet({bool autoOpenCamera = false}) async {
+    final result = await LogEquipmentCheckBottomSheet.show(
+      context,
+      equipmentId: widget.equipmentId,
+      equipmentTitle: _resolvedTitle,
+      equipmentType: _apiEquipment?.type,
+      initialCondition: _resolvedConditionStyle.label,
+      autoOpenCamera: autoOpenCamera,
+    );
+    if (!mounted || result == null) return;
+
+    if (result.isOfflineQueued) {
+      setState(() {
+        _overrideCondition = result.condition;
+      });
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Offline — check and photo kept on device to send when back online.',
+            ),
+            duration: Duration(seconds: 3),
+          ),
+        );
+      return;
+    }
+
+    final subtitleParts = <String>[
+      'Today',
+      if (result.readingText.isNotEmpty) 'reading ${result.readingText}',
+      if (result.notes.isNotEmpty) result.notes,
+    ];
+
+    setState(() {
+      _overrideCondition = result.condition;
+      _loggedHistory.insert(
+        0,
+        EquipmentHistoryItem(
+          iconType: _iconTypeForAction(result.actionType),
+          title: result.actionLabel,
+          subtitle: subtitleParts.join(' · '),
+          author: _resolveAuthorName(),
+          localPhotoPath: result.photoPath,
+        ),
+      );
+    });
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Check logged.'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+
+    if (_hasEquipmentId) {
+      await _fetchEquipmentDetail(showLoader: false);
+    }
   }
 
   @override
@@ -820,13 +1060,20 @@ class _TechEquipmentDetailScreenState extends State<TechEquipmentDetailScreen> {
                     fontWeight: FontWeight.w400,
                   ),
                 ),
-                if (item.photoUrl != null && item.photoUrl!.isNotEmpty) ...[
+                if ((item.photoUrl != null && item.photoUrl!.isNotEmpty) ||
+                    (item.localPhotoPath != null &&
+                        item.localPhotoPath!.isNotEmpty)) ...[
                   8.verticalSpace,
                   InkWell(
-                    onTap: () => _showPhotoPreview(
-                      item.photoUrl!,
-                      caption: '${item.title} photo',
-                    ),
+                    onTap: () {
+                      final hasLocal = item.localPhotoPath != null &&
+                          item.localPhotoPath!.isNotEmpty;
+                      _showPhotoPreview(
+                        hasLocal ? item.localPhotoPath! : item.photoUrl!,
+                        caption: '${item.title} photo',
+                        isLocalFile: hasLocal,
+                      );
+                    },
                     borderRadius: BorderRadius.circular(8.r),
                     child: Container(
                       padding:
@@ -926,7 +1173,7 @@ class _TechEquipmentDetailScreenState extends State<TechEquipmentDetailScreen> {
   Widget _buildActionButtonsRow() {
     return Row(
       children: [
-        // Photo Button
+        // Photo Button (opens Log a check sheet)
         Expanded(
           child: Container(
             height: 50.h,
@@ -944,19 +1191,7 @@ class _TechEquipmentDetailScreenState extends State<TechEquipmentDetailScreen> {
             child: Material(
               color: Colors.transparent,
               child: InkWell(
-                onTap: () {
-                  final url = _dataPlatePhotoUrl;
-                  if (url != null) {
-                    _showPhotoPreview(url, caption: '$_resolvedTitle data plate');
-                  } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('No data plate photo uploaded yet.'),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  }
-                },
+                onTap: () => _openLogCheckSheet(autoOpenCamera: false),
                 borderRadius: BorderRadius.circular(25.r),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -1051,6 +1286,7 @@ class EquipmentHistoryItem {
   final String subtitle;
   final String author;
   final String? photoUrl;
+  final String? localPhotoPath;
 
   const EquipmentHistoryItem({
     required this.iconType,
@@ -1058,5 +1294,6 @@ class EquipmentHistoryItem {
     required this.subtitle,
     required this.author,
     this.photoUrl,
+    this.localPhotoPath,
   });
 }

@@ -1,13 +1,18 @@
 abstract class ForgotPasswordEvent {}
 
 class SendOtpEvent extends ForgotPasswordEvent {
-  final String phone;  SendOtpEvent(this.phone);
+  final String phone;
+  final String countryCode;
+
+  SendOtpEvent(this.phone, {this.countryCode = 'US'});
 }
 
 class VerifyOtpEvent extends ForgotPasswordEvent {
   final String phone;
   final String code;
-  VerifyOtpEvent(this.phone, this.code);
+  final String countryCode;
+
+  VerifyOtpEvent(this.phone, this.code, {this.countryCode = 'US'});
 }
 
 class SubmitResetPasswordEvent extends ForgotPasswordEvent {

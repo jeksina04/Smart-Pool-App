@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_skeleton/data/storage/storage.dart';
 import 'package:flutter_skeleton/domain/interactor/technician_work_orders_interactor.dart';
+import 'package:flutter_skeleton/domain/model/technician_work_orders_model.dart';
 import 'package:flutter_skeleton/domain/repo/technician_routes_repo.dart';
 import 'package:flutter_skeleton/presentation/custom/full_screen_loader.dart';
 import 'package:flutter_skeleton/presentation/screen/technician/dashboard/data_source/technician_routes_data_source_impl.dart';
@@ -48,7 +49,7 @@ class _WorkOrdersPageBodyState extends State<WorkOrdersPageBody> {
     'done': const [],
   };
 
-  List<String> _workTypes = const ['Repair'];
+  List<String> _workTypes = const [];
   bool _canCreate = false;
 
   String get _activeTabKey => _selectedTab == 0 ? 'open' : 'done';
@@ -146,14 +147,32 @@ class _WorkOrdersPageBodyState extends State<WorkOrdersPageBody> {
   }
 
   Future<void> _openNewWorkOrder() async {
-    await Navigator.of(context).pushNamed(
+    final created = await Navigator.of(context).pushNamed(
       Routes.newWorkOrder,
       arguments: {
         'workTypes': _workTypes,
       },
     );
     if (!mounted) return;
-    _fetchWorkOrders(tab: _activeTabKey, showFullScreenLoader: false);
+    if (created is TechnicianWorkOrderItem) {
+      final newItem = WorkOrderItemModel.fromApi(created);
+      final currentOpen = _ordersByTab['open'] ?? const <WorkOrderItemModel>[];
+      final deduplicated = currentOpen
+          .where((existing) =>
+              existing.id == null ||
+              newItem.id == null ||
+              existing.id != newItem.id)
+          .toList();
+      setState(() {
+        _selectedTab = 0;
+        _ordersByTab['open'] = [newItem, ...deduplicated];
+        _hasLoadedByTab['open'] = true;
+        _errorByTab['open'] = null;
+      });
+      _fetchWorkOrders(tab: 'open', showFullScreenLoader: false);
+    } else {
+      _fetchWorkOrders(tab: _activeTabKey, showFullScreenLoader: false);
+    }
     widget.onWorkOrderUpdated?.call();
   }
 
@@ -178,7 +197,7 @@ class _WorkOrdersPageBodyState extends State<WorkOrdersPageBody> {
           'status': item.statusLabel ?? 'Open',
         },
         if (item.formattedDueDate != null) 'dueDate': item.formattedDueDate,
-        'scopeOfWork': item.rawTitle ?? item.title,
+        'scopeOfWork': item.scopeOfWork ?? item.rawTitle ?? item.title,
       },
     );
     if (!mounted) return;

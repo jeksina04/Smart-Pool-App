@@ -30,6 +30,11 @@ const String technicianWorkOrders = "/api/mob/technician/work-orders";
 const String technicianToolsLsi = "/api/mob/technician/tools/lsi";
 const String technicianCustomers = "/api/mob/technician/customers";
 const String technicianRoles = "/api/mob/technician/roles";
+const String technicianShoppingList = "/api/mob/technician/shopping-list";
+const String technicianCatalogItems = "/api/mob/technician/catalog-items";
+const String technicianUploads = "/api/mob/technician/uploads";
+const String technicianMediaUploadUrl = "/api/mob/technician/media/upload-url";
+const String technicianMediaMultipart = "/api/mob/technician/media/multipart";
 const String countries = "/api/mob/countries";
 const String zipcodeLookup = "/api/mob/zipcode";
 const String states = "/api/mob/states";
@@ -79,6 +84,10 @@ const int statesReq = 39;
 const int citiesReq = 40;
 const int technicianProfilePatchReq = 41;
 const int technicianRolesReq = 42;
+const int technicianShoppingListReq = 43;
+const int technicianCatalogItemsReq = 44;
+const int technicianUploadsReq = 45;
+const int technicianEquipmentEventReq = 46;
 
 
 

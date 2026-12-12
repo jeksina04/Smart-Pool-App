@@ -1,6 +1,7 @@
 import '../model/countries_model.dart';
 import '../model/location_lookup_model.dart';
 import '../model/technician_roles_model.dart';
+import '../model/technician_shopping_list_model.dart';
 import '../model/technician_badges_model.dart';
 import '../model/technician_current_shift_model.dart';
 import '../model/technician_customer_detail_model.dart';
@@ -19,7 +20,9 @@ import '../model/technician_profile_model.dart';
 import '../model/technician_sync_flush_model.dart';
 import '../model/technician_today_routes_model.dart';
 import '../model/technician_visit_brief_model.dart';
+import '../model/technician_visit_complete_model.dart';
 import '../model/technician_visit_detail_model.dart';
+import '../model/technician_visit_media_model.dart';
 import '../model/technician_visit_start_model.dart';
 import '../model/technician_visit_tools_model.dart';
 import '../model/technician_work_orders_model.dart';
@@ -219,9 +222,79 @@ class TechnicianRoutesRepo {
     return dataSource.getPoolEquipment(poolId);
   }
 
+  Future<CreatePoolEquipmentResModel> addPoolEquipment({
+    required String poolId,
+    required String equipmentType,
+    String? manufacturer,
+    String? model,
+    String? serialNumber,
+    String? installedDate,
+    String? warrantyExpiresDate,
+    String? dataPlatePhotoKey,
+    String? idempotencyKey,
+  }) {
+    return dataSource.addPoolEquipment(
+      poolId: poolId,
+      equipmentType: equipmentType,
+      manufacturer: manufacturer,
+      model: model,
+      serialNumber: serialNumber,
+      installedDate: installedDate,
+      warrantyExpiresDate: warrantyExpiresDate,
+      dataPlatePhotoKey: dataPlatePhotoKey,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
   Future<TechnicianEquipmentDetailResModel> getEquipmentDetail(
       String equipmentId) {
     return dataSource.getEquipmentDetail(equipmentId);
+  }
+
+  Future<TechnicianUploadUrlResModel> getTechnicianUploadUrl({
+    required String purpose,
+    required String mimeType,
+    required String clientUuid,
+    String? idempotencyKey,
+  }) {
+    return dataSource.getTechnicianUploadUrl(
+      purpose: purpose,
+      mimeType: mimeType,
+      clientUuid: clientUuid,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  Future<void> uploadFileToSignedUrl({
+    required String uploadUrl,
+    required List<int> bytes,
+    required Map<String, String> headers,
+  }) {
+    return dataSource.uploadFileToSignedUrl(
+      uploadUrl: uploadUrl,
+      bytes: bytes,
+      headers: headers,
+    );
+  }
+
+  Future<TechnicianEquipmentEventResModel> logEquipmentEvent({
+    required String equipmentId,
+    required String type,
+    required String condition,
+    Map<String, dynamic>? reading,
+    String? note,
+    String? photoKey,
+    String? idempotencyKey,
+  }) {
+    return dataSource.logEquipmentEvent(
+      equipmentId: equipmentId,
+      type: type,
+      condition: condition,
+      reading: reading,
+      note: note,
+      photoKey: photoKey,
+      idempotencyKey: idempotencyKey,
+    );
   }
 
   Future<TechnicianPoolHealthResModel> getPoolHealth(String poolId) {
@@ -305,6 +378,193 @@ class TechnicianRoutesRepo {
 
   Future<TechnicianRolesResModel> getRoles() {
     return dataSource.getRoles();
+  }
+
+  Future<ShoppingListResModel> getShoppingList({String? stopId}) {
+    return dataSource.getShoppingList(stopId: stopId);
+  }
+
+  Future<ShoppingListItemActionResModel> updateShoppingListItemStatus({
+    required String itemId,
+    required String status,
+    String? idempotencyKey,
+  }) {
+    return dataSource.updateShoppingListItemStatus(
+      itemId: itemId,
+      status: status,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  Future<CatalogItemsResModel> searchCatalogItems({String? search}) {
+    return dataSource.searchCatalogItems(search: search);
+  }
+
+  Future<ShoppingListItemActionResModel> addShoppingListItem({
+    required String name,
+    String? productId,
+    required int quantity,
+    required bool isBilled,
+    String? stopId,
+    String? idempotencyKey,
+  }) {
+    return dataSource.addShoppingListItem(
+      name: name,
+      productId: productId,
+      quantity: quantity,
+      isBilled: isBilled,
+      stopId: stopId,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  Future<CreateTechnicianWorkOrderResModel> createWorkOrder({
+    required String customerId,
+    required String workType,
+    required String description,
+    int? roughPriceInCents,
+    required bool needsQuoteFirst,
+    List<String>? photoKeys,
+    String? idempotencyKey,
+  }) {
+    return dataSource.createWorkOrder(
+      customerId: customerId,
+      workType: workType,
+      description: description,
+      roughPriceInCents: roughPriceInCents,
+      needsQuoteFirst: needsQuoteFirst,
+      photoKeys: photoKeys,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  Future<VisitMediaListResModel> getVisitMedia(String visitId) =>
+      dataSource.getVisitMedia(visitId);
+
+  Future<MediaUploadUrlResModel> getMediaUploadUrl({
+    required String visitId,
+    required String clientUuid,
+    required String mimeType,
+    String? idempotencyKey,
+  }) {
+    return dataSource.getMediaUploadUrl(
+      visitId: visitId,
+      clientUuid: clientUuid,
+      mimeType: mimeType,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  Future<String?> uploadMediaBytesToSignedUrl({
+    required String uploadUrl,
+    required List<int> bytes,
+    required String contentType,
+  }) {
+    return dataSource.uploadMediaBytesToSignedUrl(
+      uploadUrl: uploadUrl,
+      bytes: bytes,
+      contentType: contentType,
+    );
+  }
+
+  Future<VisitMediaConfirmResModel> confirmVisitMedia({
+    required String visitId,
+    required String storageKey,
+    required String mimeType,
+    required String checksumSha256,
+    required String clientUuid,
+    required String subject,
+    String? idempotencyKey,
+  }) {
+    return dataSource.confirmVisitMedia(
+      visitId: visitId,
+      storageKey: storageKey,
+      mimeType: mimeType,
+      checksumSha256: checksumSha256,
+      clientUuid: clientUuid,
+      subject: subject,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  Future<MultipartInitiateResModel> initiateMultipartMediaUpload({
+    required String visitId,
+    required String clientUuid,
+    required int durationSeconds,
+    required int estimatedBytes,
+    required String mimeType,
+    required String subject,
+    String? idempotencyKey,
+  }) {
+    return dataSource.initiateMultipartMediaUpload(
+      visitId: visitId,
+      clientUuid: clientUuid,
+      durationSeconds: durationSeconds,
+      estimatedBytes: estimatedBytes,
+      mimeType: mimeType,
+      subject: subject,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  Future<MultipartPartUrlResModel> getMultipartPartUrl({
+    required String uploadId,
+    required int partNumber,
+    String? idempotencyKey,
+  }) {
+    return dataSource.getMultipartPartUrl(
+      uploadId: uploadId,
+      partNumber: partNumber,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  Future<VisitMediaConfirmResModel> completeMultipartMediaUpload({
+    required String uploadId,
+    required List<Map<String, dynamic>> parts,
+    required String checksumSha256,
+    String? idempotencyKey,
+  }) {
+    return dataSource.completeMultipartMediaUpload(
+      uploadId: uploadId,
+      parts: parts,
+      checksumSha256: checksumSha256,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  Future<MultipartAbortResModel> abortMultipartMediaUpload({
+    required String uploadId,
+    String? idempotencyKey,
+  }) {
+    return dataSource.abortMultipartMediaUpload(
+      uploadId: uploadId,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  Future<CompleteVisitResModel> completeVisit({
+    required String visitId,
+    required Map<String, dynamic> body,
+    String? idempotencyKey,
+  }) {
+    return dataSource.completeVisit(
+      visitId: visitId,
+      body: body,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  Future<VisitReportEmailSendResModel> emailVisitReport({
+    required String visitId,
+    List<String>? to,
+    String? idempotencyKey,
+  }) {
+    return dataSource.emailVisitReport(
+      visitId: visitId,
+      to: to,
+      idempotencyKey: idempotencyKey,
+    );
   }
 }
 

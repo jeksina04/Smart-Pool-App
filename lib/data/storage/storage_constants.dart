@@ -13,3 +13,7 @@ const String routeUpdatedFlagKey = "routeUpdatedFlagKey";
 const String offlineSyncQueueKey = "offlineSyncQueueKey";
 const String technicianProfileKey = "technicianProfileKey";
 const String technicianWorkTypesKey = "technicianWorkTypesKey";
+const String technicianEquipmentTypesKey = "technicianEquipmentTypesKey";
+const String pendingEquipmentChecksKey = "pendingEquipmentChecksKey";
+const String pendingVisitMediaKey = "pendingVisitMediaKey";
+const String mediaWifiOnlyKey = "mediaWifiOnlyKey";

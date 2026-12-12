@@ -67,6 +67,8 @@ class TechnicianWorkOrderItem {
   final String title;
   final String? workType;
   final String? customerName;
+  final String? scopeOfWork;
+  final int? roughPriceInCents;
   final TechnicianWorkOrderStatus? status;
   final String? dueDate;
   final bool needsQuoteFirst;
@@ -77,6 +79,8 @@ class TechnicianWorkOrderItem {
     this.title = '',
     this.workType,
     this.customerName,
+    this.scopeOfWork,
+    this.roughPriceInCents,
     this.status,
     this.dueDate,
     this.needsQuoteFirst = false,
@@ -85,12 +89,20 @@ class TechnicianWorkOrderItem {
   factory TechnicianWorkOrderItem.fromJson(dynamic json) {
     final map = _asMap(json);
     if (map == null) return TechnicianWorkOrderItem();
+    final customerMap = _asMap(map['customer']);
     return TechnicianWorkOrderItem(
       id: map['id']?.toString(),
       number: map['number']?.toString() ?? '',
       title: map['title']?.toString() ?? '',
-      workType: (map['workType'] ?? map['work_type'])?.toString(),
-      customerName: (map['customerName'] ?? map['customer_name'])?.toString(),
+      workType:
+          (map['workType'] ?? map['work_type'] ?? map['type'])?.toString(),
+      customerName: (map['customerName'] ??
+              map['customer_name'] ??
+              customerMap?['name'])
+          ?.toString(),
+      scopeOfWork: (map['scopeOfWork'] ?? map['scope_of_work'])?.toString(),
+      roughPriceInCents:
+          _parseInt(map['roughPriceInCents'] ?? map['rough_price_in_cents']),
       status: map['status'] != null
           ? TechnicianWorkOrderStatus.fromJson(map['status'])
           : null,
@@ -98,6 +110,39 @@ class TechnicianWorkOrderItem {
       needsQuoteFirst:
           _parseBool(map['needsQuoteFirst'] ?? map['needs_quote_first']) ??
               false,
+    );
+  }
+}
+
+class CreateTechnicianWorkOrderResModel {
+  final bool? success;
+  final String? message;
+  final TechnicianWorkOrderItem? workOrder;
+
+  CreateTechnicianWorkOrderResModel({
+    this.success,
+    this.message,
+    this.workOrder,
+  });
+
+  factory CreateTechnicianWorkOrderResModel.fromJson(dynamic json) {
+    final map = _asMap(json);
+    if (map == null) return CreateTechnicianWorkOrderResModel();
+    final dataMap = _asMap(map['data']);
+    final errorMap = _asMap(map['error']);
+    final resolvedMessage = (map['message'] ??
+            errorMap?['message'] ??
+            (map['error'] is String ? map['error'] : null))
+        ?.toString();
+    final rawOrder = dataMap?['workOrder'] ??
+        dataMap?['work_order'] ??
+        map['workOrder'] ??
+        map['work_order'];
+    return CreateTechnicianWorkOrderResModel(
+      success: _parseBool(map['success']),
+      message: resolvedMessage,
+      workOrder:
+          rawOrder != null ? TechnicianWorkOrderItem.fromJson(rawOrder) : null,
     );
   }
 }
@@ -124,6 +169,13 @@ class TechnicianWorkOrderStatus {
 Map<String, dynamic>? _asMap(dynamic value) {
   if (value is Map<String, dynamic>) return value;
   if (value is Map) return Map<String, dynamic>.from(value);
+  return null;
+}
+
+int? _parseInt(dynamic val) {
+  if (val is int) return val;
+  if (val is num) return val.toInt();
+  if (val is String) return int.tryParse(val.trim());
   return null;
 }
 

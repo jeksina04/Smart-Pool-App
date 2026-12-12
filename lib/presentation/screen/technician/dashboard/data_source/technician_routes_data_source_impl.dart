@@ -1,3 +1,7 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_skeleton/data/api/api_caller.dart';
 import 'package:flutter_skeleton/data/api/api_constants.dart' as api_constants;
@@ -5,6 +9,7 @@ import 'package:flutter_skeleton/data/storage/storage.dart';
 import 'package:flutter_skeleton/domain/model/countries_model.dart';
 import 'package:flutter_skeleton/domain/model/location_lookup_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_roles_model.dart';
+import 'package:flutter_skeleton/domain/model/technician_shopping_list_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_badges_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_current_shift_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_customer_detail_model.dart';
@@ -23,7 +28,9 @@ import 'package:flutter_skeleton/domain/model/technician_profile_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_sync_flush_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_today_routes_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_visit_brief_model.dart';
+import 'package:flutter_skeleton/domain/model/technician_visit_complete_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_visit_detail_model.dart';
+import 'package:flutter_skeleton/domain/model/technician_visit_media_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_visit_start_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_visit_tools_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_work_orders_model.dart';
@@ -441,6 +448,51 @@ class TechnicianRoutesDataSourceImpl extends TechnicianRoutesDataSource with Api
   }
 
   @override
+  Future<CreatePoolEquipmentResModel> addPoolEquipment({
+    required String poolId,
+    required String equipmentType,
+    String? manufacturer,
+    String? model,
+    String? serialNumber,
+    String? installedDate,
+    String? warrantyExpiresDate,
+    String? dataPlatePhotoKey,
+    String? idempotencyKey,
+  }) async {
+    final trimmedManufacturer = manufacturer?.trim();
+    final trimmedModel = model?.trim();
+    final trimmedSerial = serialNumber?.trim();
+    final trimmedInstalled = installedDate?.trim();
+    final trimmedWarranty = warrantyExpiresDate?.trim();
+    final trimmedPhotoKey = dataPlatePhotoKey?.trim();
+
+    final body = <String, dynamic>{
+      'equipmentType': equipmentType.trim(),
+      if (trimmedManufacturer != null && trimmedManufacturer.isNotEmpty)
+        'manufacturer': trimmedManufacturer,
+      if (trimmedModel != null && trimmedModel.isNotEmpty)
+        'model': trimmedModel,
+      if (trimmedSerial != null && trimmedSerial.isNotEmpty)
+        'serialNumber': trimmedSerial,
+      if (trimmedInstalled != null && trimmedInstalled.isNotEmpty)
+        'installedDate': trimmedInstalled,
+      if (trimmedWarranty != null && trimmedWarranty.isNotEmpty)
+        'warrantyExpiresDate': trimmedWarranty,
+      if (trimmedPhotoKey != null && trimmedPhotoKey.isNotEmpty)
+        'dataPlatePhotoKey': trimmedPhotoKey,
+    };
+
+    final data = await execute(
+      apiCaller.post(
+        url: '${api_constants.technicianPools}/$poolId/equipment',
+        data: body,
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
+    );
+    return CreatePoolEquipmentResModel.fromJson(data);
+  }
+
+  @override
   Future<TechnicianEquipmentDetailResModel> getEquipmentDetail(
       String equipmentId) async {
     var data = await execute(
@@ -450,6 +502,123 @@ class TechnicianRoutesDataSourceImpl extends TechnicianRoutesDataSource with Api
     );
 
     return TechnicianEquipmentDetailResModel.fromJson(data);
+  }
+
+  @override
+  Future<TechnicianUploadUrlResModel> getTechnicianUploadUrl({
+    required String purpose,
+    required String mimeType,
+    required String clientUuid,
+    String? idempotencyKey,
+  }) async {
+    final data = await execute(
+      apiCaller.post(
+        url: api_constants.technicianUploads,
+        data: <String, dynamic>{
+          'purpose': purpose,
+          'mimeType': mimeType,
+          'clientUuid': clientUuid,
+        },
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
+    );
+
+    return TechnicianUploadUrlResModel.fromJson(data);
+  }
+
+  Future<Response<dynamic>> _putBytesToSignedUrl({
+    required String uploadUrl,
+    required List<int> bytes,
+    required Map<String, String> headers,
+    String? fallbackContentType = 'image/jpeg',
+  }) async {
+    final connectivity = await Connectivity().checkConnectivity();
+    if (!connectivity.any((r) => r != ConnectivityResult.none)) {
+      throw const ApiException('Internet not connected');
+    }
+
+    final rawDio = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(milliseconds: 120000),
+        receiveTimeout: const Duration(milliseconds: 120000),
+        sendTimeout: const Duration(milliseconds: 120000),
+      ),
+    );
+    rawDio.interceptors.add(
+      LogInterceptor(requestBody: false, responseBody: true),
+    );
+
+    final putHeaders = <String, dynamic>{
+      ...headers,
+      Headers.contentLengthHeader: bytes.length,
+    };
+
+    try {
+      return await rawDio.putUri(
+        Uri.parse(uploadUrl),
+        data: Uint8List.fromList(bytes),
+        options: Options(
+          headers: putHeaders,
+          contentType: headers['Content-Type'] ??
+              headers['content-type'] ??
+              fallbackContentType,
+        ),
+      );
+    } on DioException catch (e) {
+      throw ApiException(
+        e.message?.isNotEmpty == true ? e.message! : 'Unable to upload media.',
+        statusCode: e.response?.statusCode,
+      );
+    } on HttpException catch (e) {
+      throw ApiException(e.message);
+    } catch (e) {
+      throw ApiException(e.toString());
+    }
+  }
+
+  @override
+  Future<void> uploadFileToSignedUrl({
+    required String uploadUrl,
+    required List<int> bytes,
+    required Map<String, String> headers,
+  }) async {
+    await _putBytesToSignedUrl(
+      uploadUrl: uploadUrl,
+      bytes: bytes,
+      headers: headers,
+      fallbackContentType: 'image/jpeg',
+    );
+  }
+
+  @override
+  Future<TechnicianEquipmentEventResModel> logEquipmentEvent({
+    required String equipmentId,
+    required String type,
+    required String condition,
+    Map<String, dynamic>? reading,
+    String? note,
+    String? photoKey,
+    String? idempotencyKey,
+  }) async {
+    final trimmedNote = note?.trim();
+    final trimmedPhotoKey = photoKey?.trim();
+    final body = <String, dynamic>{
+      'type': type,
+      'condition': condition,
+      if (reading != null) 'reading': reading,
+      if (trimmedNote != null && trimmedNote.isNotEmpty) 'note': trimmedNote,
+      if (trimmedPhotoKey != null && trimmedPhotoKey.isNotEmpty)
+        'photoKey': trimmedPhotoKey,
+    };
+    final data = await execute(
+      apiCaller.post(
+        url: '${api_constants.technicianEquipment}/$equipmentId/events',
+        data: body,
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
+    );
+
+    return TechnicianEquipmentEventResModel.fromJson(data);
   }
 
   @override
@@ -627,6 +796,311 @@ class TechnicianRoutesDataSourceImpl extends TechnicianRoutesDataSource with Api
       apiCaller.get(url: api_constants.technicianRoles),
     );
     return TechnicianRolesResModel.fromJson(data);
+  }
+
+  @override
+  Future<ShoppingListResModel> getShoppingList({String? stopId}) async {
+    final trimmedStopId = stopId?.trim();
+    final query = (trimmedStopId != null && trimmedStopId.isNotEmpty)
+        ? <String, dynamic>{'stopId': trimmedStopId}
+        : null;
+    final data = await execute(
+      apiCaller.get(
+        url: api_constants.technicianShoppingList,
+        queryParams: query,
+      ),
+    );
+    return ShoppingListResModel.fromJson(data);
+  }
+
+  @override
+  Future<ShoppingListItemActionResModel> updateShoppingListItemStatus({
+    required String itemId,
+    required String status,
+    String? idempotencyKey,
+  }) async {
+    final data = await execute(
+      apiCaller.patch(
+        url: '${api_constants.technicianShoppingList}/$itemId',
+        data: <String, dynamic>{'status': status},
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
+    );
+    return ShoppingListItemActionResModel.fromJson(data);
+  }
+
+  @override
+  Future<CatalogItemsResModel> searchCatalogItems({String? search}) async {
+    final trimmed = search?.trim();
+    final query = (trimmed != null && trimmed.isNotEmpty)
+        ? <String, dynamic>{'search': trimmed}
+        : null;
+    final data = await execute(
+      apiCaller.get(
+        url: api_constants.technicianCatalogItems,
+        queryParams: query,
+      ),
+    );
+    return CatalogItemsResModel.fromJson(data);
+  }
+
+  @override
+  Future<ShoppingListItemActionResModel> addShoppingListItem({
+    required String name,
+    String? productId,
+    required int quantity,
+    required bool isBilled,
+    String? stopId,
+    String? idempotencyKey,
+  }) async {
+    final trimmedProductId = productId?.trim();
+    final trimmedStopId = stopId?.trim();
+    final body = <String, dynamic>{
+      'name': name,
+      if (trimmedProductId != null && trimmedProductId.isNotEmpty)
+        'productId': trimmedProductId,
+      'quantity': quantity,
+      'isBilled': isBilled,
+      if (trimmedStopId != null && trimmedStopId.isNotEmpty)
+        'stopId': trimmedStopId,
+    };
+    final data = await execute(
+      apiCaller.post(
+        url: api_constants.technicianShoppingList,
+        data: body,
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
+    );
+    return ShoppingListItemActionResModel.fromJson(data);
+  }
+
+  @override
+  Future<CreateTechnicianWorkOrderResModel> createWorkOrder({
+    required String customerId,
+    required String workType,
+    required String description,
+    int? roughPriceInCents,
+    required bool needsQuoteFirst,
+    List<String>? photoKeys,
+    String? idempotencyKey,
+  }) async {
+    final cleanedPhotoKeys = photoKeys
+        ?.map((k) => k.trim())
+        .where((k) => k.isNotEmpty)
+        .toList();
+    final body = <String, dynamic>{
+      'customerId': customerId.trim(),
+      'workType': workType.trim(),
+      'description': description.trim(),
+      if (roughPriceInCents != null) 'roughPriceInCents': roughPriceInCents,
+      'needsQuoteFirst': needsQuoteFirst,
+      if (cleanedPhotoKeys != null && cleanedPhotoKeys.isNotEmpty)
+        'photoKeys': cleanedPhotoKeys,
+    };
+    final data = await execute(
+      apiCaller.post(
+        url: api_constants.technicianWorkOrders,
+        data: body,
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
+    );
+    return CreateTechnicianWorkOrderResModel.fromJson(data);
+  }
+
+  @override
+  Future<VisitMediaListResModel> getVisitMedia(String visitId) async {
+    final data = await execute(
+      apiCaller.get(
+        url: '${api_constants.technicianVisits}/$visitId/media',
+      ),
+    );
+    return VisitMediaListResModel.fromJson(data);
+  }
+
+  @override
+  Future<MediaUploadUrlResModel> getMediaUploadUrl({
+    required String visitId,
+    required String clientUuid,
+    required String mimeType,
+    String? idempotencyKey,
+  }) async {
+    final data = await execute(
+      apiCaller.post(
+        url: api_constants.technicianMediaUploadUrl,
+        data: <String, dynamic>{
+          'visitId': visitId.trim(),
+          'clientUuid': clientUuid.trim(),
+          'mimeType': mimeType.trim(),
+        },
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
+    );
+    return MediaUploadUrlResModel.fromJson(data);
+  }
+
+  @override
+  Future<String?> uploadMediaBytesToSignedUrl({
+    required String uploadUrl,
+    required List<int> bytes,
+    required String contentType,
+  }) async {
+    final trimmedType = contentType.trim();
+    final response = await _putBytesToSignedUrl(
+      uploadUrl: uploadUrl,
+      bytes: bytes,
+      headers: trimmedType.isNotEmpty
+          ? <String, String>{'Content-Type': trimmedType}
+          : const <String, String>{},
+      fallbackContentType: trimmedType.isNotEmpty ? trimmedType : null,
+    );
+    final rawEtag =
+        response.headers.value('etag') ?? response.headers.value('ETag');
+    final cleaned = rawEtag?.replaceAll('"', '').trim();
+    return (cleaned != null && cleaned.isNotEmpty) ? cleaned : null;
+  }
+
+  @override
+  Future<VisitMediaConfirmResModel> confirmVisitMedia({
+    required String visitId,
+    required String storageKey,
+    required String mimeType,
+    required String checksumSha256,
+    required String clientUuid,
+    required String subject,
+    String? idempotencyKey,
+  }) async {
+    final data = await execute(
+      apiCaller.post(
+        url: '${api_constants.technicianVisits}/$visitId/media',
+        data: <String, dynamic>{
+          'storageKey': storageKey.trim(),
+          'mimeType': mimeType.trim(),
+          'checksumSha256': checksumSha256.trim(),
+          'clientUuid': clientUuid.trim(),
+          'subject': subject.trim(),
+        },
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
+    );
+    return VisitMediaConfirmResModel.fromJson(data);
+  }
+
+  @override
+  Future<MultipartInitiateResModel> initiateMultipartMediaUpload({
+    required String visitId,
+    required String clientUuid,
+    required int durationSeconds,
+    required int estimatedBytes,
+    required String mimeType,
+    required String subject,
+    String? idempotencyKey,
+  }) async {
+    final data = await execute(
+      apiCaller.post(
+        url: '${api_constants.technicianMediaMultipart}/initiate',
+        data: <String, dynamic>{
+          'visitId': visitId.trim(),
+          'clientUuid': clientUuid.trim(),
+          'durationSeconds': durationSeconds,
+          'estimatedBytes': estimatedBytes,
+          'mimeType': mimeType.trim(),
+          'subject': subject.trim(),
+        },
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
+    );
+    return MultipartInitiateResModel.fromJson(data);
+  }
+
+  @override
+  Future<MultipartPartUrlResModel> getMultipartPartUrl({
+    required String uploadId,
+    required int partNumber,
+    String? idempotencyKey,
+  }) async {
+    final data = await execute(
+      apiCaller.post(
+        url: '${api_constants.technicianMediaMultipart}/$uploadId/part-url',
+        data: <String, dynamic>{'partNumber': partNumber},
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
+    );
+    return MultipartPartUrlResModel.fromJson(data);
+  }
+
+  @override
+  Future<VisitMediaConfirmResModel> completeMultipartMediaUpload({
+    required String uploadId,
+    required List<Map<String, dynamic>> parts,
+    required String checksumSha256,
+    String? idempotencyKey,
+  }) async {
+    final data = await execute(
+      apiCaller.post(
+        url: '${api_constants.technicianMediaMultipart}/$uploadId/complete',
+        data: <String, dynamic>{
+          'parts': parts,
+          'checksumSha256': checksumSha256.trim(),
+        },
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
+    );
+    return VisitMediaConfirmResModel.fromJson(data);
+  }
+
+  @override
+  Future<MultipartAbortResModel> abortMultipartMediaUpload({
+    required String uploadId,
+    String? idempotencyKey,
+  }) async {
+    final data = await execute(
+      apiCaller.post(
+        url: '${api_constants.technicianMediaMultipart}/$uploadId/abort',
+        data: const <String, dynamic>{},
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
+    );
+    return MultipartAbortResModel.fromJson(data);
+  }
+
+  @override
+  Future<CompleteVisitResModel> completeVisit({
+    required String visitId,
+    required Map<String, dynamic> body,
+    String? idempotencyKey,
+  }) async {
+    final data = await execute(
+      apiCaller.post(
+        url: '${api_constants.technicianVisits}/$visitId/complete',
+        data: body,
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
+    );
+    return CompleteVisitResModel.fromJson(data);
+  }
+
+  @override
+  Future<VisitReportEmailSendResModel> emailVisitReport({
+    required String visitId,
+    List<String>? to,
+    String? idempotencyKey,
+  }) async {
+    final cleanedTo = to
+        ?.map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .take(5)
+        .toList();
+    final body = (cleanedTo != null && cleanedTo.isNotEmpty)
+        ? <String, dynamic>{'to': cleanedTo}
+        : const <String, dynamic>{};
+    final data = await execute(
+      apiCaller.post(
+        url: '${api_constants.technicianVisits}/$visitId/report/email',
+        data: body,
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
+    );
+    return VisitReportEmailSendResModel.fromJson(data);
   }
 }
 

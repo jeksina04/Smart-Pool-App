@@ -107,3 +107,96 @@ class EquipmentHistoryEventModel {
     return str.isNotEmpty ? str : null;
   }
 }
+
+class TechnicianUploadUrlResModel {
+  bool? success;
+  TechnicianUploadUrlData? data;
+  String? message;
+
+  TechnicianUploadUrlResModel({this.success, this.data, this.message});
+
+  TechnicianUploadUrlResModel.fromJson(dynamic raw) {
+    final json = raw is Map<String, dynamic>
+        ? raw
+        : (raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{});
+    success = TechnicianPoolEquipmentResModel.toBool(json['success']);
+    data = json['data'] is Map
+        ? TechnicianUploadUrlData.fromJson(
+            Map<String, dynamic>.from(json['data'] as Map),
+          )
+        : null;
+    final errorMap = json['error'] is Map
+        ? Map<String, dynamic>.from(json['error'] as Map)
+        : null;
+    message = (json['message'] ?? errorMap?['message'])?.toString();
+  }
+}
+
+class TechnicianUploadUrlData {
+  String? purpose;
+  String? storageKey;
+  String? uploadUrl;
+  String? method;
+  Map<String, String> headers = const {};
+  int? maxBytes;
+  String? expiresAt;
+
+  TechnicianUploadUrlData({
+    this.purpose,
+    this.storageKey,
+    this.uploadUrl,
+    this.method,
+    this.headers = const {},
+    this.maxBytes,
+    this.expiresAt,
+  });
+
+  TechnicianUploadUrlData.fromJson(Map<String, dynamic> json) {
+    purpose = json['purpose']?.toString();
+    storageKey = (json['storageKey'] ?? json['storage_key'])?.toString();
+    uploadUrl = (json['uploadUrl'] ?? json['upload_url'])?.toString();
+    method = json['method']?.toString();
+    final rawHeaders = json['headers'];
+    if (rawHeaders is Map) {
+      headers = rawHeaders.map(
+        (key, value) => MapEntry(key.toString(), value?.toString() ?? ''),
+      );
+    }
+    final rawMax = json['maxBytes'] ?? json['max_bytes'];
+    maxBytes = rawMax is num ? rawMax.toInt() : int.tryParse('$rawMax');
+    expiresAt = (json['expiresAt'] ?? json['expires_at'])?.toString();
+  }
+}
+
+class TechnicianEquipmentEventResModel {
+  bool? success;
+  TechnicianEquipmentEventData? data;
+  String? message;
+
+  TechnicianEquipmentEventResModel({this.success, this.data, this.message});
+
+  TechnicianEquipmentEventResModel.fromJson(dynamic raw) {
+    final json = raw is Map<String, dynamic>
+        ? raw
+        : (raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{});
+    success = TechnicianPoolEquipmentResModel.toBool(json['success']);
+    data = json['data'] is Map
+        ? TechnicianEquipmentEventData.fromJson(
+            Map<String, dynamic>.from(json['data'] as Map),
+          )
+        : null;
+    message = json['message']?.toString();
+  }
+}
+
+class TechnicianEquipmentEventData {
+  String? eventId;
+  String? condition;
+
+  TechnicianEquipmentEventData({this.eventId, this.condition});
+
+  TechnicianEquipmentEventData.fromJson(Map<String, dynamic> json) {
+    eventId = (json['eventId'] ?? json['event_id'])?.toString();
+    condition = json['condition']?.toString();
+  }
+}

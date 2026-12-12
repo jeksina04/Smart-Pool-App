@@ -5,22 +5,29 @@ import 'package:flutter_skeleton/domain/model/reset_password_model.dart';
 import 'package:flutter_skeleton/domain/repo/otp_data_source.dart';
 
 class OtpDataSourceImpl extends OtpDataSource with ApiCaller {
-  String _cleanPhone(String raw) {
+  String _cleanPhone(String raw, {String countryCode = 'US'}) {
     final digits = raw.replaceAll(RegExp(r'\D'), '');
-    if (digits.length == 11 && digits.startsWith('1')) {
+    final code = countryCode.trim().toUpperCase();
+    if ((code == 'US' || code == 'CA' || code.isEmpty) &&
+        digits.length == 11 &&
+        digits.startsWith('1')) {
       return digits.substring(1);
     }
     return digits.isNotEmpty ? digits : raw;
   }
 
-  String _formatPhoneForPurpose(String raw, OtpPurpose purpose) {
+  String _formatPhoneForPurpose(
+    String raw,
+    OtpPurpose purpose, {
+    String countryCode = 'US',
+  }) {
     if (purpose == OtpPurpose.change_phone) {
       final trimmed = raw.trim();
       final digits = trimmed.replaceAll(RegExp(r'\D'), '');
       if (digits.isEmpty) return trimmed;
       return trimmed.startsWith('+') ? '+$digits' : '+$digits';
     }
-    return _cleanPhone(raw);
+    return _cleanPhone(raw, countryCode: countryCode);
   }
 
   Map<String, dynamic>? _idempotencyHeaders(String? idempotencyKey) {
@@ -37,7 +44,7 @@ class OtpDataSourceImpl extends OtpDataSource with ApiCaller {
     String? idempotencyKey,
   }) async {
     final Map<String, dynamic> body = {
-      "phone": _formatPhoneForPurpose(phone, purpose),
+      "phone": _formatPhoneForPurpose(phone, purpose, countryCode: countryCode),
       "countryCode": countryCode,
       "purpose": purpose.value,
     };
@@ -63,7 +70,7 @@ class OtpDataSourceImpl extends OtpDataSource with ApiCaller {
     String? idempotencyKey,
   }) async {
     final Map<String, dynamic> body = {
-      "phone": _formatPhoneForPurpose(phone, purpose),
+      "phone": _formatPhoneForPurpose(phone, purpose, countryCode: countryCode),
       "countryCode": countryCode,
       "purpose": purpose.value,
       "code": code,

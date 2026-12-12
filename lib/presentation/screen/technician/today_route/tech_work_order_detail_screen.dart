@@ -398,7 +398,13 @@ class _TechWorkOrderDetailScreenState extends State<TechWorkOrderDetailScreen> {
         color: Colors.transparent,
         child: InkWell(
           onTap: () {
-            Navigator.of(context).pushNamed(Routes.shoppingList);
+            Navigator.of(context).pushNamed(
+              Routes.shoppingList,
+              arguments: {
+                if (widget.customer != null && widget.customer!.trim().isNotEmpty)
+                  'customerName': widget.customer!.trim(),
+              },
+            );
           },
           borderRadius: BorderRadius.circular(16.r),
           child: Padding(

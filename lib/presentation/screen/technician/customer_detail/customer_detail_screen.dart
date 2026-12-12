@@ -839,7 +839,33 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
             badgeBgColor: const Color(0xFFFFF1D6),
             badgeTextColor: const Color(0xFFC07000),
             onTap: () {
-              Navigator.of(context).pushNamed(Routes.shoppingList).then((_) {
+              final poolIdFromApi = _selectedPool?.id;
+              final visitIdFromApi = _detailData?.nextVisit?.visitId ??
+                  _detailData?.lastVisit?.visitId;
+              final linked = GetIt.I
+                  .get<StorageService>()
+                  .todayRoutes
+                  ?.data
+                  ?.resolveLinkIds(
+                    visitId: visitIdFromApi ?? widget.visitId,
+                    poolId: poolIdFromApi ?? widget.poolId,
+                    contractId: widget.contractId,
+                    customerName: _displayName,
+                  );
+              final stopId = linked?.stopId;
+              final visitId =
+                  visitIdFromApi ?? linked?.visitId ?? widget.visitId;
+              Navigator.of(context)
+                  .pushNamed(
+                    Routes.shoppingList,
+                    arguments: {
+                      if (stopId != null) 'stopId': stopId,
+                      if (visitId != null && visitId.trim().isNotEmpty)
+                        'visitId': visitId.trim(),
+                      'customerName': _displayName,
+                    },
+                  )
+                  .then((_) {
                 if (mounted) _fetchCustomerDetail();
               });
             },

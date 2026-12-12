@@ -18,6 +18,7 @@ import 'package:flutter_skeleton/presentation/screen/technician/today_route/widg
 import 'package:flutter_skeleton/presentation/screen/technician/today_route/widgets/route_progress_card.dart';
 import 'package:flutter_skeleton/presentation/screen/technician/today_route/widgets/route_stop_item.dart';
 import 'package:flutter_skeleton/presentation/screen/technician/today_route/widgets/technician_bottom_nav.dart';
+import 'package:flutter_skeleton/presentation/screen/technician/visit_detail/tech_visit_detail_screen.dart';
 import 'package:flutter_skeleton/presentation/screen/technician/work_orders/widgets/work_orders_page_body.dart';
 import 'package:flutter_skeleton/data/storage/storage.dart';
 import 'package:flutter_skeleton/presentation/custom/full_screen_loader.dart';
@@ -807,7 +808,14 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
                                     return;
                                   }
 
-                                  // Otherwise standard stop detail
+                                  // Done stop in Today list -> open completed visit report UI
+                                  if (stop.status == StopStatus.done) {
+                                    await _openDoneVisitReport(stop);
+                                    _dashboardBloc.add(FetchTodayRoutesEvent());
+                                    return;
+                                  }
+
+                                  // Otherwise standard stop detail (common for all non-done statuses)
                                   await _openStopDetail(stop);
                                   // Pull route again after any route changes
                                   _dashboardBloc.add(FetchTodayRoutesEvent());
@@ -893,7 +901,11 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
     );
   }
 
-  Future<void> _openStopDetail(StopItemModel stop) async {
+  ({
+    RouteStopModel? rawStop,
+    CustomerModel? customer,
+    StopLinkIds? linked,
+  }) _resolveStopContext(StopItemModel stop) {
     final rawStop =
         stop.rawStop is RouteStopModel ? stop.rawStop as RouteStopModel : null;
     final CustomerModel? customer =
@@ -904,6 +916,29 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
       contractId: rawStop?.contractId ?? customer?.contractId,
       customerName: stop.customerName,
     );
+    return (rawStop: rawStop, customer: customer, linked: linked);
+  }
+
+  Future<void> _openDoneVisitReport(StopItemModel stop) async {
+    final ctx = _resolveStopContext(stop);
+    final techName = _profileData?.name?.trim();
+    await TechVisitDetailScreen.open(
+      context,
+      visitId: ctx.linked?.visitId ?? ctx.rawStop?.visitId,
+      customerId: ctx.customer?.customerId,
+      customerName: stop.customerName,
+      isTodayDoneView: true,
+      visitDate: 'Today',
+      technicianName:
+          (techName != null && techName.isNotEmpty) ? techName : 'Ray Delgado',
+    );
+  }
+
+  Future<void> _openStopDetail(StopItemModel stop) async {
+    final ctx = _resolveStopContext(stop);
+    final rawStop = ctx.rawStop;
+    final customer = ctx.customer;
+    final linked = ctx.linked;
     await Navigator.of(context).pushNamed(
       Routes.stopDetail,
       arguments: {
@@ -1132,12 +1167,11 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
                               size: 24.w,
                             ),
                             onTap: () {
-                              Navigator.of(context).pushNamed(
-                                Routes.techVisitDetail,
-                                arguments: {
-                                  'visitDate': 'Today',
-                                  'technicianName': stop.customerName,
-                                },
+                              TechVisitDetailScreen.open(
+                                context,
+                                visitId: stop.rawStop?.visitId,
+                                visitDate: 'Today',
+                                technicianName: stop.customerName,
                               );
                             },
                           ),

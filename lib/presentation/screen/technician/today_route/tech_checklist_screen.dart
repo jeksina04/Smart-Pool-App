@@ -18,7 +18,7 @@ import 'package:get_it/get_it.dart';
 
 /// Screen: "T8 · Checklist"
 /// Reads data.checklist from in-memory Stop Detail fetched on T6 (no duplicate GET).
-/// Calls PATCH /api/mob/technician/visits/{id} with If-Match ETag per tick or skip.
+/// Calls PATCH /api/mob/technician/visits/{id} with If-Match ETag per tick.
 /// Reloads GET /api/mob/technician/visits/{id} only on 409 VERSION_CONFLICT or pull-to-refresh.
 class TechChecklistScreen extends StatefulWidget {
   final String title;
@@ -208,24 +208,6 @@ class _TechChecklistScreenState extends State<TechChecklistScreen> {
     );
   }
 
-  Future<void> _onSkipItem(VisitChecklistItemModel item) async {
-    final itemId = item.id?.trim();
-    if (itemId == null || itemId.isEmpty) return;
-
-    final reason = await _showSkipReasonSheet(item);
-    if (!mounted || reason == null || reason.trim().isEmpty) return;
-
-    await _submitChecklistPatch(
-      item: item,
-      signature: 'skip:$itemId:${reason.trim()}',
-      itemPayload: <String, dynamic>{
-        'id': itemId,
-        'skipped': true,
-        'skipReason': reason.trim(),
-      },
-    );
-  }
-
   Future<void> _submitChecklistPatch({
     required VisitChecklistItemModel item,
     required String signature,
@@ -291,15 +273,8 @@ class _TechChecklistScreenState extends State<TechChecklistScreen> {
         _pendingIdempotencyKey = null;
         final msg = e.message.trim().isNotEmpty
             ? e.message
-            : 'A confirmed photo is required before completing this item.';
-        final isPhotoError = item.requiresPhoto == true ||
-            msg.toLowerCase().contains('photo') ||
-            msg.toLowerCase().contains('media');
-        if (isPhotoError) {
-          _showPhotoRequiredDialog(item, msg);
-        } else {
-          _showSnackBar(msg);
-        }
+            : 'Unable to update task.';
+        _showSnackBar(msg);
         return;
       }
 
@@ -321,215 +296,22 @@ class _TechChecklistScreenState extends State<TechChecklistScreen> {
       );
   }
 
-  Future<void> _showPhotoRequiredDialog(
-    VisitChecklistItemModel item,
-    String message,
-  ) async {
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Photo required'),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              _openPhotosScreen(checklistItemId: item.id);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryBlue,
-              foregroundColor: AppColors.white,
-            ),
-            child: const Text('Open Photos'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<String?> _showSkipReasonSheet(VisitChecklistItemModel item) async {
-    final controller = TextEditingController(text: item.skipReason ?? '');
-    const presets = <String>[
-      "Customer's dog in the yard",
-      'Gate locked — no access',
-      'Equipment turned off / inaccessible',
-      'Not needed on this visit',
-    ];
-
-    final result = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
-      ),
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            final canSubmit = controller.text.trim().isNotEmpty;
-            return Padding(
-              padding: EdgeInsets.only(
-                left: 20.w,
-                right: 20.w,
-                top: 18.h,
-                bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 20.h,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Skip task',
-                    style: TextStyle(
-                      fontFamily: AppTypography.poppinsFont,
-                      fontSize: 17.sp,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.darkNavy,
-                    ),
-                  ),
-                  6.verticalSpace,
-                  Text(
-                    item.label ?? 'Checklist item',
-                    style: TextStyle(
-                      fontFamily: AppTypography.poppinsFont,
-                      fontSize: 13.sp,
-                      color: const Color(0xFF64748B),
-                    ),
-                  ),
-                  12.verticalSpace,
-                  Wrap(
-                    spacing: 8.w,
-                    runSpacing: 8.h,
-                    children: presets
-                        .map(
-                          (preset) => ActionChip(
-                            label: Text(
-                              preset,
-                              style: TextStyle(
-                                fontFamily: AppTypography.poppinsFont,
-                                fontSize: 11.5.sp,
-                                color: AppColors.darkNavy,
-                              ),
-                            ),
-                            backgroundColor: const Color(0xFFF1F5F9),
-                            side: BorderSide.none,
-                            onPressed: () {
-                              setModalState(() {
-                                controller.text = preset;
-                                controller.selection = TextSelection.fromPosition(
-                                  TextPosition(offset: preset.length),
-                                );
-                              });
-                            },
-                          ),
-                        )
-                        .toList(),
-                  ),
-                  12.verticalSpace,
-                  TextField(
-                    controller: controller,
-                    maxLines: 2,
-                    autofocus: true,
-                    onChanged: (_) => setModalState(() {}),
-                    decoration: InputDecoration(
-                      hintText: 'Reason for skipping (shown on visit report)',
-                      hintStyle: TextStyle(
-                        fontFamily: AppTypography.poppinsFont,
-                        fontSize: 13.sp,
-                        color: const Color(0xFF94A3B8),
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12.r),
-                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12.r),
-                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                      ),
-                    ),
-                  ),
-                  16.verticalSpace,
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => Navigator.of(sheetContext).pop(),
-                          style: OutlinedButton.styleFrom(
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(24.r),
-                            ),
-                            side: const BorderSide(color: Color(0xFFE2E8F0)),
-                            padding: EdgeInsets.symmetric(vertical: 12.h),
-                          ),
-                          child: const Text('Cancel'),
-                        ),
-                      ),
-                      12.horizontalSpace,
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: canSubmit
-                              ? () => Navigator.of(sheetContext)
-                                  .pop(controller.text.trim())
-                              : null,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFF59E0B),
-                            disabledBackgroundColor: const Color(0xFFE2E8F0),
-                            foregroundColor: AppColors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(24.r),
-                            ),
-                            padding: EdgeInsets.symmetric(vertical: 12.h),
-                          ),
-                          child: const Text('Confirm Skip'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-
-    controller.dispose();
-    return result;
-  }
-
-  void _openPhotosScreen({String? checklistItemId}) {
-    Navigator.of(context).pushNamed(
-      Routes.techPhotosVideo,
-      arguments: <String, dynamic>{
-        'visitId': _visitId,
-        'visitData': _visitDetail,
-        if (checklistItemId != null) 'checklistItemId': checklistItemId,
-      },
-    ).then((_) {
-      if (!mounted) return;
-      final id = _visitId;
-      if (id == null || id.isEmpty) return;
-      final session = GetIt.I.get<StorageService>().getVisitSession(id);
-      if (session != null) {
-        setState(() {
-          _visitDetail = session.visitDetail ?? _visitDetail;
-          _etag = session.etag ?? _etag;
-        });
-      }
-    });
-  }
-
   void _onNextPressed() {
+    final effectiveId = (_visitId != null && _visitId!.isNotEmpty)
+        ? _visitId
+        : _resolveVisitId();
+    final storage = GetIt.I.get<StorageService>();
+    final effectiveEtag = _etag ??
+        ((effectiveId != null && effectiveId.isNotEmpty)
+            ? (storage.getVisitSession(effectiveId)?.etag ??
+                storage.getVisitEtag(effectiveId))
+            : null);
+
     Navigator.of(context).pushNamed(
       Routes.techWaterReadings,
       arguments: <String, dynamic>{
-        'visitId': _visitId,
-        'etag': _etag,
+        'visitId': effectiveId,
+        'etag': effectiveEtag,
         'customerName': widget.customerName ?? _visitDetail?.customer?.name,
         'visitData': _visitDetail,
       },
@@ -573,7 +355,7 @@ class _TechChecklistScreenState extends State<TechChecklistScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            _buildHeaderBar(requiredDone, requiredTotal),
+            _buildHeaderBar(),
             Expanded(
               child: _isLoading
                   ? const FullScreenLoader()
@@ -592,7 +374,7 @@ class _TechChecklistScreenState extends State<TechChecklistScreen> {
     );
   }
 
-  Widget _buildHeaderBar(int requiredDone, int requiredTotal) {
+  Widget _buildHeaderBar() {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 10.h),
       child: Row(
@@ -636,27 +418,28 @@ class _TechChecklistScreenState extends State<TechChecklistScreen> {
               ),
             ),
           ),
-          Container(
-            padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 5.h),
-            decoration: BoxDecoration(
-              color: requiredTotal > 0 && requiredDone >= requiredTotal
-                  ? const Color(0xFFE2F6EC)
-                  : const Color(0xFFEBF1F8),
-              borderRadius: BorderRadius.circular(14.r),
-            ),
-            child: Text(
-              '$requiredDone / $requiredTotal required',
-              style: TextStyle(
-                fontFamily: AppTypography.poppinsFont,
-                fontSize: 11.5.sp,
-                fontWeight: FontWeight.w700,
-                color: requiredTotal > 0 && requiredDone >= requiredTotal
-                    ? const Color(0xFF0F7645)
-                    : AppColors.darkNavy,
-              ),
-            ),
-          ),
+          SizedBox(width: 40.w),
         ],
+      ),
+    );
+  }
+
+  Widget _buildRequiredBadge(int requiredDone, int requiredTotal) {
+    final allDone = requiredTotal > 0 && requiredDone >= requiredTotal;
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 5.h),
+      decoration: BoxDecoration(
+        color: allDone ? const Color(0xFFE2F6EC) : const Color(0xFFEBF1F8),
+        borderRadius: BorderRadius.circular(14.r),
+      ),
+      child: Text(
+        '$requiredDone / $requiredTotal required',
+        style: TextStyle(
+          fontFamily: AppTypography.poppinsFont,
+          fontSize: 11.5.sp,
+          fontWeight: FontWeight.w700,
+          color: allDone ? const Color(0xFF0F7645) : AppColors.darkNavy,
+        ),
       ),
     );
   }
@@ -713,14 +496,23 @@ class _TechChecklistScreenState extends State<TechChecklistScreen> {
               ),
               padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 8.h),
               children: [
-                Text(
-                  'Swipe or tap · *required · photo required',
-                  style: TextStyle(
-                    fontFamily: AppTypography.poppinsFont,
-                    fontSize: 13.sp,
-                    fontWeight: FontWeight.w400,
-                    color: const Color(0xFF7D8A99),
-                  ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Swipe or tap · *required',
+                        style: TextStyle(
+                          fontFamily: AppTypography.poppinsFont,
+                          fontSize: 13.sp,
+                          fontWeight: FontWeight.w400,
+                          color: const Color(0xFF7D8A99),
+                        ),
+                      ),
+                    ),
+                    10.horizontalSpace,
+                    _buildRequiredBadge(requiredDone, requiredTotal),
+                  ],
                 ),
                 14.verticalSpace,
                 if (groups.isEmpty)
@@ -844,10 +636,7 @@ class _TechChecklistScreenState extends State<TechChecklistScreen> {
   }) {
     final itemId = item.id?.trim() ?? item.label ?? '';
     final isDone = item.done == true;
-    final isSkipped = item.skipped == true;
     final isRequired = item.requiredField == true;
-    final requiresPhoto = item.requiresPhoto == true;
-    final hasPhoto = _resolveMediaIdForItem(item) != null;
     final isPatching = _patchingItemId != null && _patchingItemId == itemId;
 
     return ClipRRect(
@@ -855,141 +644,44 @@ class _TechChecklistScreenState extends State<TechChecklistScreen> {
         top: isTop ? Radius.circular(18.r) : Radius.zero,
         bottom: isBottom ? Radius.circular(18.r) : Radius.zero,
       ),
-      child: Dismissible(
-        key: ValueKey<String>('checklist_item_${item.id ?? item.label}'),
-        direction: DismissDirection.endToStart,
-        confirmDismiss: (_) async {
-          if (_patchingItemId != null) return false;
-          await _onSkipItem(item);
-          return false;
-        },
-        background: Container(
-          color: const Color(0xFFFEF3C7),
-          alignment: Alignment.centerRight,
-          padding: EdgeInsets.symmetric(horizontal: 20.w),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.skip_next_rounded,
-                size: 20.w,
-                color: const Color(0xFFB45309),
-              ),
-              6.horizontalSpace,
-              Text(
-                'Skip',
-                style: TextStyle(
-                  fontFamily: AppTypography.poppinsFont,
-                  fontSize: 13.sp,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFFB45309),
+      child: Material(
+        color: AppColors.white,
+        child: InkWell(
+          onTap: _patchingItemId == null ? () => _onToggleItem(item) : null,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                _buildStatusIndicator(
+                  isDone: isDone,
+                  isPatching: isPatching,
                 ),
-              ),
-            ],
-          ),
-        ),
-        child: Material(
-          color: AppColors.white,
-          child: InkWell(
-            onTap: _patchingItemId == null ? () => _onToggleItem(item) : null,
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  _buildStatusIndicator(
-                    isDone: isDone,
-                    isSkipped: isSkipped,
-                    isPatching: isPatching,
-                  ),
-                  12.horizontalSpace,
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                12.horizontalSpace,
+                Expanded(
+                  child: RichText(
+                    text: TextSpan(
+                      style: TextStyle(
+                        fontFamily: AppTypography.poppinsFont,
+                        fontSize: 14.sp,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.darkNavy,
+                      ),
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: RichText(
-                                text: TextSpan(
-                                  style: TextStyle(
-                                    fontFamily: AppTypography.poppinsFont,
-                                    fontSize: 14.sp,
-                                    fontWeight: FontWeight.w500,
-                                    color: isDone
-                                        ? const Color(0xFF9AA5B5)
-                                        : AppColors.darkNavy,
-                                    decoration: isDone
-                                        ? TextDecoration.lineThrough
-                                        : TextDecoration.none,
-                                    decorationColor: const Color(0xFF9AA5B5),
-                                  ),
-                                  children: [
-                                    TextSpan(text: item.label ?? ''),
-                                    if (isRequired)
-                                      const TextSpan(
-                                        text: ' *',
-                                        style: TextStyle(
-                                          color: Color(0xFFE53935),
-                                          fontWeight: FontWeight.w700,
-                                          decoration: TextDecoration.none,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (isSkipped) ...[
-                          4.verticalSpace,
-                          Container(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 8.w,
-                              vertical: 3.h,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFEF3C7),
-                              borderRadius: BorderRadius.circular(8.r),
-                            ),
-                            child: Text(
-                              (item.skipReason != null &&
-                                      item.skipReason!.trim().isNotEmpty)
-                                  ? 'Skipped: ${item.skipReason!.trim()}'
-                                  : 'Skipped',
-                              style: TextStyle(
-                                fontFamily: AppTypography.poppinsFont,
-                                fontSize: 11.5.sp,
-                                fontWeight: FontWeight.w500,
-                                color: const Color(0xFF92400E),
-                              ),
+                        TextSpan(text: item.label ?? ''),
+                        if (isRequired)
+                          const TextSpan(
+                            text: ' *',
+                            style: TextStyle(
+                              color: Color(0xFFE53935),
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                        ],
                       ],
                     ),
                   ),
-                  if (requiresPhoto) ...[
-                    8.horizontalSpace,
-                    InkWell(
-                      onTap: () => _openPhotosScreen(checklistItemId: item.id),
-                      borderRadius: BorderRadius.circular(12.r),
-                      child: Padding(
-                        padding: EdgeInsets.all(4.w),
-                        child: Icon(
-                          hasPhoto
-                              ? Icons.photo_camera_rounded
-                              : Icons.photo_camera_outlined,
-                          size: 19.w,
-                          color: hasPhoto
-                              ? AppColors.primaryBlue
-                              : const Color(0xFF7D8A99),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -999,7 +691,6 @@ class _TechChecklistScreenState extends State<TechChecklistScreen> {
 
   Widget _buildStatusIndicator({
     required bool isDone,
-    required bool isSkipped,
     required bool isPatching,
   }) {
     if (isPatching) {
@@ -1007,24 +698,6 @@ class _TechChecklistScreenState extends State<TechChecklistScreen> {
         width: 22.w,
         height: 22.w,
         child: const CircularProgressIndicator(strokeWidth: 2),
-      );
-    }
-    if (isSkipped) {
-      return Container(
-        width: 22.w,
-        height: 22.w,
-        decoration: BoxDecoration(
-          color: const Color(0xFFFEF3C7),
-          borderRadius: BorderRadius.circular(6.r),
-          border: Border.all(color: const Color(0xFFF59E0B), width: 1.5),
-        ),
-        child: Center(
-          child: Icon(
-            Icons.skip_next_rounded,
-            size: 15.w,
-            color: const Color(0xFFB45309),
-          ),
-        ),
       );
     }
     return Container(
@@ -1066,7 +739,7 @@ class _TechChecklistScreenState extends State<TechChecklistScreen> {
         children: [
           if (!canProceed) ...[
             Text(
-              'Complete the required tasks — some need a photo to continue',
+              'Complete the required tasks to continue',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: AppTypography.poppinsFont,
