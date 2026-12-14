@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_skeleton/presentation/screen/customer/filter_deep_clean/filter_deep_clean_page.dart';
 import 'package:flutter_skeleton/presentation/screen/customer_settings_legal/legal_and_documents/legal_and_documents.dart';
 import 'package:flutter_skeleton/presentation/screen/customer_settings_legal/terms_and_conditions/terms_and_conditions.dart';
+import 'package:flutter_skeleton/presentation/screen/help_and_change_password/change_password/change_password.dart';
 import 'package:flutter_skeleton/presentation/screen/login/login_page.dart';
 import 'package:flutter_skeleton/presentation/screen/register/register_page.dart';
 import 'package:get_it/get_it.dart';
@@ -41,6 +42,7 @@ import '../screen/customer_billing/payment_methods/payment_methods_page.dart';
 import '../screen/customer_billing/refer_a_friend/refer_a_friend.dart';
 import '../screen/customer_settings_legal/delete_account/delete_account.dart';
 import '../screen/customer_settings_legal/settings/settings_page.dart';
+import '../screen/help_and_change_password/help_and_support/help_and_support.dart';
 import '../screen/init_page.dart';
 import '../screen/onboarding/onboarding_page.dart';
 import '../screen/register/register_args.dart';
@@ -90,6 +92,8 @@ class Routes {
   static const String referAFriend = 'refer_a_friend';
   static const String paymentMethods = 'payment_methods';
   static const String myPlan = 'my_plan';
+  static const String helpAndSupport = 'help_and_support';
+  static const String changePassword = 'change_password';
   static const String settings = 'settings';
   static const String termsAndConditions = 'terms_and_conditions';
   static const String deleteAccount = 'delete_account';
@@ -302,6 +306,12 @@ Route? onGenerateRoute(RouteSettings settings) {
       break;
     case Routes.legalAndDocuments:
       page = const LegalAndDocumentsPage();
+      break;
+    case Routes.helpAndSupport:
+      page = const HelpAndSupportPage();
+      break;
+    case Routes.changePassword: // --> Navigation from Customer Settings
+      page = const ChangePasswordPage();
       break;
   }
 
