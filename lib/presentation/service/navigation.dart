@@ -26,7 +26,7 @@ import '../screen/customer/scheduled_visits/scheduled_visits_page.dart';
 import '../screen/customer/service_company/service_company.dart';
 import '../screen/customer/service_paused/service_paused_page.dart';
 import '../screen/customer/services/services_page.dart';
-import '../screen/customer/switch_comapny/switch_company_page.dart';
+import '../screen/customer/switch_company/switch_company_page.dart';
 import '../screen/customer/technician_profile/technician_profile_page.dart';
 import '../screen/customer/upcoming_visit/upcoming_visit_page.dart';
 import '../screen/customer/visit_detail/visit_detail_page.dart';
@@ -190,10 +190,18 @@ Route? onGenerateRoute(RouteSettings settings) {
       page = const MyPoolEquipmentPage();
       break;
     case Routes.addOnDetail:
-      page = const FilterDeepCleanPage();
+      final args = settings.arguments;
+      final addOnId = args is Map<String, dynamic>
+          ? args['addOnId']?.toString() ?? args['id']?.toString()
+          : (args is String ? args : null);
+      page = FilterDeepCleanPage(addOnId: addOnId);
       break;
     case Routes.greenPoolRecovery:
-      page = const GreenPoolRecoveryPage();
+      final args = settings.arguments;
+      final addOnId = args is Map<String, dynamic>
+          ? args['addOnId']?.toString() ?? args['id']?.toString()
+          : (args is String ? args : null);
+      page = GreenPoolRecoveryPage(addOnId: addOnId);
       break;
     case Routes.problemWithCompany:
       final companyName = settings.arguments as String;
@@ -202,25 +210,22 @@ Route? onGenerateRoute(RouteSettings settings) {
       );
       break;
     case Routes.equipmentInspection:
-      page = const EquipmentInspectionPage();
+      final args = settings.arguments;
+      final addOnId = args is Map<String, dynamic>
+          ? args['addOnId']?.toString() ?? args['id']?.toString()
+          : (args is String ? args : null);
+      page = EquipmentInspectionPage(addOnId: addOnId);
       break;
     case Routes.upcomingVisit:
       final args = settings.arguments as Map<String, dynamic>?;
       page = UpcomingVisitPage(
-        dateTitle: args?['dateTitle'] as String?,
-        fullDateTime: args?['fullDateTime'] as String?,
-        plannedTitle: args?['plannedTitle'] as String?,
-        plannedFrequency: args?['plannedFrequency'] as String?,
-        plannedDescription: args?['plannedDescription'] as String?,
-        technicianName: args?['technicianName'] as String?,
-        technicianRole: args?['technicianRole'] as String?,
-        vehicleName: args?['vehicleName'] as String?,
-        vehicleInstruction: args?['vehicleInstruction'] as String?,
+        visitId: args?['visitId'] as String? ?? args?['id'] as String?,
       );
       break;
     case Routes.technicianProfile:
       final args = settings.arguments as Map<String, dynamic>?;
       page = TechnicianProfilePage(
+        membershipId: args?['membershipId'] as String? ?? args?['id'] as String?,
         name: args?['name'] as String?,
         role: args?['role'] as String?,
         experience: args?['experience'] as String?,

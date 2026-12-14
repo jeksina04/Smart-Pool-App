@@ -1,16 +1,27 @@
 import 'package:ez_localization/ez_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../../../../domain/model/customer_model/customer_company_model.dart';
 import '../../../../../util/app_assets.dart';
 import '../../../../../util/app_colors.dart';
 import '../../../../service/navigation.dart';
 import 'company_list_item.dart';
 
 class ContactSection extends StatelessWidget {
-  const ContactSection({super.key});
+  final CompanyDetailModel? company;
+  const ContactSection({super.key, this.company});
 
   @override
   Widget build(BuildContext context) {
+    final phone = company?.phone;
+    final officeHours = company?.officeHours;
+    final email = company?.email;
+    final address = company?.address;
+    final licence = company?.licence;
+    final licenceNo = licence?.number ?? company?.licenseNumber;
+
     return Container(
       decoration: BoxDecoration(
         color: AppColors.white,
@@ -19,46 +30,63 @@ class ContactSection extends StatelessWidget {
       ),
       child: Column(
         children: [
-          // --> Replace with actual contact info
-          const CompanyListItem(
-            icon: AppAssets.icPhone,
-            title: "(832) 846-6830",
-            subtitle: "Office · Mon–Fri 8am–5pm",
-          ),
-          const CompanyListItem(
-            icon: AppAssets.icEmail,
-            title: "nsppool108@gmail.com",
-          ),
-          const CompanyListItem(
-            icon: AppAssets.icLocation,
-            title: "PO Box 17971, Sugar Land TX 77496-7971",
-          ),
-          CompanyListItem(
-            icon: AppAssets.icLicense,
-            title: context.getString('licence_label', {'number': '#TX-PC-40218'}),
-            subtitle: context.getString('licence_subtitle'),
-            isLast: true,
-            onTap: () {
-              Navigator.pushNamed(
-                context,
-                Routes.licenceInsurance,
-                arguments: {
-                  // --> Replace with dynamic data
-                  'licenceNumber': '#TX-PC-40218',
-                  'licenceType': 'Residential pool contractor',
-                  'companyName': 'NSP Pool & Spa Services',
-                  'issuedBy': 'Texas TDLR',
-                  'expiresDate': '31 Mar 2027',
-                  'status': 'Current',
-                  'generalLiability': 'Hiscox · \$1,000,000 per occurrence · expires 30 Sep 2027',
-                  'workersComp': 'Texas Mutual · expires 30 Sep 2027',
-                  'tdlrUrl': 'https://www.tdlr.texas.gov',
-                },
-              );
-            },
-          ),
+          if (phone != null && phone.isNotEmpty)
+            CompanyListItem(
+              icon: AppAssets.icPhone,
+              title: phone,
+              subtitle: officeHours != null && officeHours.isNotEmpty
+                  ? 'Office · $officeHours'
+                  : null,
+              onTap: () => _makeCall(phone),
+            ),
+          if (email != null && email.isNotEmpty)
+            CompanyListItem(
+              icon: AppAssets.icEmail,
+              title: email,
+              onTap: () => _sendEmail(email),
+            ),
+          if (address != null && address.isNotEmpty)
+            CompanyListItem(
+              icon: AppAssets.icLocation,
+              title: address,
+              showArrow: false,
+            ),
+          if (licenceNo != null && licenceNo.isNotEmpty)
+            CompanyListItem(
+              icon: AppAssets.icLicense,
+              title: context.getString('licence_label', {'number': licenceNo}),
+              subtitle: licence?.summary ?? context.getString('licence_subtitle'),
+              isLast: true,
+              onTap: () {
+                Navigator.pushNamed(
+                  context,
+                  Routes.licenceInsurance,
+                  arguments: {
+                    'licenceNumber': licenceNo,
+                    'licenceType': licence?.type ?? '',
+                    'companyName': company?.name ?? '',
+                    'summary': licence?.summary,
+                  },
+                );
+              },
+            ),
         ],
       ),
     );
+  }
+
+  void _makeCall(String phone) async {
+    final clean = phone.replaceAll(RegExp(r'[^\d+]'), '');
+    final uri = Uri.parse('tel:$clean');
+    try {
+      await launchUrl(uri);
+    } catch (_) {}
+  }
+
+  void _sendEmail(String email) async {
+    final uri = Uri.parse('mailto:$email');
+    try {
+      await launchUrl(uri);
+    } catch (_) {}
   }
 }

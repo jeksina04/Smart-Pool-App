@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../../../../domain/model/customer_model/customer_company_model.dart';
 import '../../../../../util/app_assets.dart';
 import '../../../../../util/app_colors.dart';
 import '../../../../../util/app_typography.dart';
@@ -10,81 +11,56 @@ import '../../../../service/navigation.dart';
 import 'company_list_item.dart';
 
 class TechniciansSection extends StatelessWidget {
-  const TechniciansSection({super.key});
+  final List<TechnicianModel> technicians;
+  final String companyName;
 
-  // Temporary dummy data until API integration.
-  static const String companyName = 'NSP Pool & Spa Services';
-
-  static const List<Map<String, String>> technicians = [
-    {
-      'name': 'Ray Delgado',
-      'role': 'Lead technician · NSP Pool & Spa Services',
-      'subtitle': 'Lead technician · most of your visits',
-      'experience':
-      'With NSP since Mar 2024 · background checked',
-      'visitsCount': '21',
-      'lastVisitDate': 'Fri 7 Aug',
-      'vehicleInfo': 'White Ford Transit 250 · NSP-4471',
-      'coverName': 'Dan Morris',
-      'coverSubtitle': 'Covers when Ray is away · 3 visits',
-    },
-    {
-      'name': 'Dan Morris',
-      'role': 'Technician · NSP Pool & Spa Services',
-      'subtitle': 'Covers when Ray is away',
-      'experience': 'With NSP since Jan 2025',
-      'visitsCount': '3',
-      'lastVisitDate': 'Mon 3 Aug',
-      'vehicleInfo': 'Company vehicle',
-      'coverName': '',
-      'coverSubtitle': '',
-    },
-  ];
+  const TechniciansSection({
+    super.key,
+    required this.technicians,
+    this.companyName = '',
+  });
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Container(
-          decoration: BoxDecoration(
-            color: AppColors.white,
-            borderRadius: BorderRadius.circular(10.r),
-          ),
-          child: Column(
-            children: [
-              ...technicians.asMap().entries.map((entry) {
+        if (technicians.isNotEmpty)
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.white,
+              borderRadius: BorderRadius.circular(16.r),
+              boxShadow: const [BoxShadow(color: AppColors.cardShadow, blurRadius: 8)],
+            ),
+            child: Column(
+              children: technicians.asMap().entries.map((entry) {
                 final index = entry.key;
                 final technician = entry.value;
 
                 return CompanyListItem(
                   icon: AppAssets.icNavProfile,
-                  title: technician['name']!,
-                  subtitle: technician['subtitle']!,
+                  title: technician.name ?? '',
+                  subtitle: technician.subtitleText,
                   isLast: index == technicians.length - 1,
                   onTap: () {
                     Navigator.pushNamed(
                       context,
                       Routes.technicianProfile,
                       arguments: {
-                        'name': technician['name'],
-                        'role': technician['role'],
-                        'experience': technician['experience'],
-                        'visitsCount': technician['visitsCount'],
-                        'lastVisitDate': technician['lastVisitDate'],
-                        'vehicleInfo': technician['vehicleInfo'],
-                        'coverName': technician['coverName'],
-                        'coverSubtitle': technician['coverSubtitle'],
+                        'membershipId': technician.membershipId,
+                        'name': technician.name,
+                        'role': technician.role,
+                        'visitsCount': technician.visits?.toString() ?? '0',
+                        'lastVisitDate': technician.lastVisitAt,
+                        'note': technician.note,
                         'companyName': companyName,
                       },
                     );
                   },
                 );
-              }),
-            ],
+              }).toList(),
+            ),
           ),
-        ),
         16.verticalSpace,
-        // Technician Notice Banner
         Container(
           padding: EdgeInsets.fromLTRB(16.w, 8.h, 8.w, 8.h),
           decoration: BoxDecoration(
@@ -95,18 +71,22 @@ class TechniciansSection extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                  padding: EdgeInsets.only(top: 4.h),
-                  child: SvgPicture.asset(
-                    AppAssets.icLicense,
-                    height: 8.w,
-                  )),
+                padding: EdgeInsets.only(top: 4.h),
+                child: SvgPicture.asset(
+                  AppAssets.icLicense,
+                  height: 12.w,
+                  colorFilter: const ColorFilter.mode(
+                    AppColors.infoBannerText,
+                    BlendMode.srcIn,
+                  ),
+                ),
+              ),
               8.horizontalSpace,
-              // --> Replace with actual company name
               Expanded(
                 child: Text(
-                    context.getString('technician_employment_notice',
-                        {'company': 'NSP Pool & Spa Services'}),
-                    style: AppTypography.stripText),
+                  context.getString('technician_employment_notice', {'company': companyName}),
+                  style: AppTypography.stripText,
+                ),
               ),
             ],
           ),

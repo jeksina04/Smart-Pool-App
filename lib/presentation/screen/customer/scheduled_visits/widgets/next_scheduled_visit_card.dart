@@ -10,6 +10,7 @@ import '../../../../service/navigation.dart';
 
 /// A card widget that displays details about the next scheduled service.
 class NextScheduledVisitCard extends StatelessWidget {
+  final String? visitId;
   final String? dateTitle;
   final String? fullDateTime;
   final String? serviceType;
@@ -22,6 +23,7 @@ class NextScheduledVisitCard extends StatelessWidget {
 
   const NextScheduledVisitCard({
     super.key,
+    this.visitId,
     this.dateTitle,
     this.fullDateTime,
     this.serviceType,
@@ -35,27 +37,33 @@ class NextScheduledVisitCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Hardcoded values for testing purpose
-    final String resolvedDateTitle = dateTitle ?? 'Fri 7 Aug';
+    final String resolvedDateTitle = (dateTitle != null && dateTitle!.isNotEmpty)
+        ? dateTitle!
+        : '';
     final String resolvedFullDateTime =
-        fullDateTime ?? 'Fri 7 Aug · 10:00 AM – 12:00 PM';
-    final String resolvedServiceType =
-        serviceType ?? context.getString('full_clean_and_balance');
-    final String resolvedTechnicianName = technicianName ?? 'Ray Delgado';
+    (fullDateTime != null && fullDateTime!.isNotEmpty)
+        ? fullDateTime!
+        : '';
+    final String resolvedServiceType = (serviceType != null && serviceType!.isNotEmpty)
+        ? serviceType!
+        : context.getString('full_clean_and_balance');
+    final String resolvedTechnicianName = (technicianName != null && technicianName!.isNotEmpty)
+        ? technicianName!
+        : '';
     final String resolvedTechnicianRole =
-        technicianRole ?? 'Lead technician · NSP Pool & Spa Services';
+        technicianRole ?? '';
     final String resolvedVehicleName =
-        vehicleName ?? 'White Ford Transit 250 · NSP-4471';
-    final String resolvedVehicleInstruction =
-        vehicleInstruction ?? context.getString('vehicle_search_instruction');
-    final String resolvedFrequency =
-        plannedFrequency ?? context.getString('weekly_tag');
-    final String resolvedDescription =
-        plannedDescription ?? context.getString('planned_visit_default_desc');
+    (vehicleName != null && vehicleName!.isNotEmpty)
+        ? vehicleName!
+        : '';
+    final String resolvedVehicleInstruction = vehicleInstruction ?? context.getString('vehicle_search_instruction');
+    final String resolvedFrequency = plannedFrequency ?? context.getString('weekly_tag');
+    final String resolvedDescription = plannedDescription ?? context.getString('planned_visit_default_desc');
 
     return GestureDetector(
       onTap: () {
         Navigator.pushNamed(context, Routes.upcomingVisit, arguments: {
+          'visitId': visitId,
           'dateTitle': resolvedDateTitle,
           'fullDateTime': resolvedFullDateTime,
           'plannedTitle': resolvedServiceType,
@@ -105,13 +113,13 @@ class NextScheduledVisitCard extends StatelessWidget {
                       Text(context.getString('next_scheduled_visit'),
                           style: AppTypography.cardTitle),
                       Text(
-                        "Fri 7 Aug · 10:00 AM",
+                        resolvedFullDateTime,
                         style: AppTypography.sectionHeader,
-                        // --> Hardcoded values for testing purpose.
                       ),
                       Text(
-                          '$resolvedServiceType · Ray', // --> Hardcoded value for technician name
-                          style: AppTypography.cardTitle),
+                        '$resolvedServiceType · $resolvedTechnicianName',
+                        style: AppTypography.cardTitle,
+                      ),
                     ],
                   ),
                 ),

@@ -1,3 +1,4 @@
+import 'package:ez_localization/ez_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -46,8 +47,10 @@ class InvoiceAttachment extends StatelessWidget {
               children: [
                 Text("# $invoiceId • $amount",
                     style: AppTypography.skipButton),
-                Text("Duplicate charge • $date",
-                    style: AppTypography.dayTitle),
+                Text(
+                  context.getString('duplicate_charge_format', {'date': date}),
+                  style: AppTypography.dayTitle,
+                )
               ],
             )
           ],

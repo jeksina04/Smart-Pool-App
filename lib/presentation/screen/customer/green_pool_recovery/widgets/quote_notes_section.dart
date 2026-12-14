@@ -6,7 +6,9 @@ import '../../../../../util/app_colors.dart';
 import '../../../../../util/app_typography.dart';
 
 class QuoteNotesSection extends StatelessWidget {
-  const QuoteNotesSection({super.key});
+  final TextEditingController controller;
+
+  const QuoteNotesSection({super.key, required this.controller});
 
   @override
   Widget build(BuildContext context) {
@@ -29,6 +31,7 @@ class QuoteNotesSection extends StatelessWidget {
             ],
           ),
           child: TextField(
+            controller: controller,
             maxLines: 4,
             decoration: InputDecoration(
               hintText: context.getString('pool_condition_hint'),

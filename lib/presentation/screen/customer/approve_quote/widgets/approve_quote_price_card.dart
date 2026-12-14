@@ -2,15 +2,17 @@ import 'package:ez_localization/ez_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../../../../../domain/model/customer_model/quote_model.dart';
 import '../../../../../util/app_colors.dart';
 import '../../../../../util/app_typography.dart';
 
 class ApproveQuotePriceCard extends StatelessWidget {
-  final Map<String, dynamic> quote;
+  final QuoteModel quote;
   const ApproveQuotePriceCard({super.key, required this.quote});
 
   @override
   Widget build(BuildContext context) {
+    final lineItems = quote.lineItems;
     return Column(
       children: [
         Container(
@@ -26,10 +28,9 @@ class ApproveQuotePriceCard extends StatelessWidget {
             ],
           ),
           child: Column(
-            children: quote['prices'].asMap().entries.map<Widget>((entry) {
-              final index = entry.key;
-              final price = entry.value;
-              final isLast = index == quote['prices'].length - 1;
+            children: List.generate(lineItems.length, (index) {
+              final item = lineItems[index];
+              final isLast = index == lineItems.length - 1;
 
               return Column(
                 children: [
@@ -38,12 +39,12 @@ class ApproveQuotePriceCard extends StatelessWidget {
                     child: Row(
                       children: [
                         Text(
-                          price['label'],
+                          item.description ?? context.getString('service_default_label'),
                           style: AppTypography.sectionHeader,
                         ),
                         const Spacer(),
                         Text(
-                          price['value'],
+                          item.formattedAmount,
                           style: AppTypography.infoLabel,
                         ),
                       ],
@@ -56,12 +57,11 @@ class ApproveQuotePriceCard extends StatelessWidget {
                     ),
                 ],
               );
-            }).toList(),
+            }),
           ),
         ),
 
-        // Recurring Quote Section
-        if (quote['isRecurring']) ...[
+        if (quote.isRecurring) ...[
           16.verticalSpace,
           Container(
             padding: EdgeInsets.all(16.w),
@@ -82,11 +82,11 @@ class ApproveQuotePriceCard extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      quote['recurringDetail'],
+                      'Recurring Service',
                       style: AppTypography.quoteDetailValue,
                     ),
                     Text(
-                      quote['total'],
+                      quote.formattedTotal,
                       style: AppTypography.quickActionsHeading,
                     ),
                   ],
@@ -100,14 +100,14 @@ class ApproveQuotePriceCard extends StatelessWidget {
                       style: AppTypography.infoLabel,
                     ),
                     Text(
-                      quote['annualTotal'],
+                      "\$${((quote.totalInCents * 52) / 100.0).toStringAsFixed(2)}",
                       style: AppTypography.quoteDetailInfo,
                     ),
                   ],
                 ),
                 8.verticalSpace,
                 Text(
-                  quote['disclaimer'],
+                  'Billed monthly. You can pause or cancel with ${quote.terms?.cancellationNoticeDays ?? 30} days notice.',
                   style: AppTypography.disclaimerText.copyWith(
                     fontSize: 11.sp,
                     fontWeight: FontWeight.w500,

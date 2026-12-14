@@ -8,7 +8,16 @@ import '../../../../../util/app_colors.dart';
 import '../../../../../util/app_typography.dart';
 
 class ChatInputField extends StatelessWidget {
-  const ChatInputField({super.key});
+  final TextEditingController? controller;
+  final VoidCallback? onSendTap;
+  final VoidCallback? onPhotoTap;
+
+  const ChatInputField({
+    super.key,
+    this.controller,
+    this.onSendTap,
+    this.onPhotoTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -27,25 +36,45 @@ class ChatInputField extends StatelessWidget {
       ),
       child: Row(
         children: [
-          SvgPicture.asset(AppAssets.icAdd, width: 22.w, height: 22.h, colorFilter: ColorFilter.mode(AppColors.primaryBlue, BlendMode.srcIn),),
+          GestureDetector(
+            onTap: onPhotoTap,
+            child: SvgPicture.asset(
+              AppAssets.icAdd,
+              width: 22.w,
+              height: 22.h,
+              colorFilter: ColorFilter.mode(
+                AppColors.primaryBlue,
+                BlendMode.srcIn,
+              ),
+            ),
+          ),
           12.horizontalSpace,
           Expanded(
             child: TextField(
+              controller: controller,
               decoration: InputDecoration(
                 hintText: context.getString('message_hint'),
                 hintStyle: AppTypography.notesHint,
                 border: InputBorder.none,
                 isDense: true,
               ),
+              onSubmitted: (_) => onSendTap?.call(),
             ),
           ),
-          Container(
-            height: 44.w,
-            width: 44.w,
-            decoration: const BoxDecoration(
-                color: AppColors.dividerColor, shape: BoxShape.circle),
-            child: Center(child: SvgPicture.asset(AppAssets.icSend,))
-          )
+          GestureDetector(
+            onTap: onSendTap,
+            child: Container(
+              height: 44.w,
+              width: 44.w,
+              decoration: const BoxDecoration(
+                color: AppColors.dividerColor,
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: SvgPicture.asset(AppAssets.icSend)
+              )
+            ),
+          ),
         ],
       ),
     );

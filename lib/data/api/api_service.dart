@@ -36,21 +36,24 @@ class ApiService {
           {required String url,
           data,
           Map<String, dynamic>? queryParams,
+          dio.Options? options,
           bool isCompleteUrl = false}) =>
       isCompleteUrl
           ? _dio.postUri(Uri(path: url, queryParameters: queryParams),
               data: data,
-              options: data is FormData
+          options: options ??
+              (data is FormData
                   ? dio.Options(
-                      contentType: dio.Headers.formUrlEncodedContentType)
-                  : null)
+                  contentType: dio.Headers.formUrlEncodedContentType)
+                  : null))
           : _dio.post(url,
               queryParameters: queryParams,
               data: data,
-              options: data is FormData
+          options: options ??
+              (data is FormData
                   ? dio.Options(
-                      contentType: dio.Headers.formUrlEncodedContentType)
-                  : null);
+                  contentType: dio.Headers.formUrlEncodedContentType)
+                  : null));
 
   Future<dio.Response<T>> delete<T>(
           {required String url,
@@ -71,6 +74,20 @@ class ApiService {
           ? _dio.patchUri(Uri(path: url, queryParameters: queryParams),
               data: data)
           : _dio.patch(url, queryParameters: queryParams, data: data);
+
+  Future<dio.Response<T>> put<T>(
+      {required String url,
+        data,
+        Map<String, dynamic>? queryParams,
+        dio.Options? options,
+        bool isCompleteUrl = false}) =>
+      isCompleteUrl
+          ? _dio.putUri(Uri(path: url, queryParameters: queryParams),
+          data: data, options: options)
+          : _dio.put(url,
+          queryParameters: queryParams,
+          data: data,
+          options: options);
 
   setAuthToken(String token) {
     if (token.isNotEmpty) {

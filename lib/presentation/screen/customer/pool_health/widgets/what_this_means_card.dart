@@ -5,7 +5,8 @@ import '../../../../../util/app_colors.dart';
 import '../../../../../util/app_typography.dart';
 
 class WhatThisMeansCard extends StatelessWidget {
-  const WhatThisMeansCard({super.key});
+  final String explanation;
+  const WhatThisMeansCard({super.key, required this.explanation});
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +24,7 @@ class WhatThisMeansCard extends StatelessWidget {
           Text(context.getString('what_this_means'), style: AppTypography.companyNameText),
           8.verticalSpace,
           Text(
-            context.getString('pool_health_desc'),
+            explanation,
             style: AppTypography.infoLabel,
           ),
         ],

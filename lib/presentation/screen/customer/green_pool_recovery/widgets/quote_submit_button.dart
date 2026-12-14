@@ -6,7 +6,16 @@ import '../../../../../util/app_colors.dart';
 import '../../../../../util/app_typography.dart';
 
 class QuoteSubmitButton extends StatelessWidget {
-  const QuoteSubmitButton({super.key});
+  final bool isLoading;
+  final bool isDisabled;
+  final VoidCallback onPressed;
+
+  const QuoteSubmitButton({
+    super.key,
+    this.isLoading = false,
+    this.isDisabled = false,
+    required this.onPressed,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -14,17 +23,17 @@ class QuoteSubmitButton extends StatelessWidget {
       width: double.infinity,
       height: 56.h,
       child: ElevatedButton(
-        onPressed: () {
-          // --> Navigate to the next screen
-        },
+        onPressed: (isLoading || isDisabled) ? null : onPressed,
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primaryBlue,
+          backgroundColor: isDisabled ? AppColors.textGrey : AppColors.primaryBlue,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(28.r),
           ),
           elevation: 0,
         ),
-        child: Text(
+        child: isLoading
+            ? const CircularProgressIndicator(color: AppColors.white)
+            : Text(
           context.getString('send_for_quote'),
           style: AppTypography.signInButton,
         ),

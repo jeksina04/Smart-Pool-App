@@ -13,6 +13,7 @@ class LicenceHeaderCard extends StatelessWidget {
   final String issuedBy;
   final String expiresDate;
   final String status;
+  final bool isExpired;
 
   const LicenceHeaderCard({
     super.key,
@@ -22,10 +23,15 @@ class LicenceHeaderCard extends StatelessWidget {
     required this.issuedBy,
     required this.expiresDate,
     required this.status,
+    this.isExpired = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final statusText = status.isNotEmpty
+        ? '${status[0].toUpperCase()}${status.substring(1)}'
+        : context.getString('current_status');
+
     return Container(
       padding: EdgeInsets.all(20.w),
       decoration: BoxDecoration(
@@ -60,25 +66,36 @@ class LicenceHeaderCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      context.getString('licence_label', {'number': licenceNumber}),
-                      style: AppTypography.sectionHeader
+                      licenceNumber.isNotEmpty && licenceNumber != 'No licence on file'
+                          ? context.getString('licence_label', {'number': licenceNumber})
+                          : 'No licence on file',
+                      style: AppTypography.sectionHeader,
                     ),
-                    Text(
-                      "$licenceType · $companyName",
-                      style: AppTypography.infoLabel
-                    ),
+                    if (licenceType.isNotEmpty || companyName.isNotEmpty)
+                      Text(
+                        licenceType.isNotEmpty
+                            ? "$licenceType · $companyName"
+                            : companyName,
+                        style: AppTypography.infoLabel,
+                      ),
                   ],
                 ),
               ),
               Container(
                 padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
                 decoration: BoxDecoration(
-                  color: AppColors.phStatusBg,
+                  color: isExpired || status.toLowerCase() == 'expired'
+                      ? AppColors.notificationRed.withOpacity(0.1)
+                      : AppColors.phStatusBg,
                   borderRadius: BorderRadius.circular(12.r),
                 ),
                 child: Text(
-                  status,
-                  style: AppTypography.badgeText
+                  statusText,
+                  style: AppTypography.badgeText.copyWith(
+                    color: isExpired || status.toLowerCase() == 'expired'
+                        ? AppColors.notificationAlertText
+                        : AppColors.inRangeGreen,
+                  ),
                 ),
               ),
             ],
@@ -86,37 +103,36 @@ class LicenceHeaderCard extends StatelessWidget {
           8.verticalSpace,
           const Divider(height: 1, color: AppColors.dividerColor),
           8.verticalSpace,
-          /// Issued By Row
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                context.getString('issued_by'),
-                style: AppTypography.infoLabel,
-              ),
-              Text(
-                issuedBy,
-                style: AppTypography.skipButton
-              ),
-            ],
-          ),
-
-          8.verticalSpace,
-
-          /// Expires Date Row
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                context.getString('expires'),
-                style: AppTypography.infoLabel,
-              ),
-              Text(
-                expiresDate,
-                style: AppTypography.skipButton
-              ),
-            ],
-          ),
+          if (issuedBy.isNotEmpty) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  context.getString('issued_by'),
+                  style: AppTypography.infoLabel,
+                ),
+                Text(
+                  issuedBy,
+                  style: AppTypography.skipButton,
+                ),
+              ],
+            ),
+            8.verticalSpace,
+          ],
+          if (expiresDate.isNotEmpty)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  context.getString('expires'),
+                  style: AppTypography.infoLabel,
+                ),
+                Text(
+                  expiresDate,
+                  style: AppTypography.skipButton,
+                ),
+              ],
+            ),
         ],
       ),
     );
