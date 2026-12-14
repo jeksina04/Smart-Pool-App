@@ -116,6 +116,110 @@ class TechnicianCustomerListItem {
   }
 }
 
+class CreateTechnicianCustomerResModel {
+  final bool? success;
+  final String? message;
+  final CreateTechnicianCustomerData? data;
+
+  CreateTechnicianCustomerResModel({
+    this.success,
+    this.message,
+    this.data,
+  });
+
+  factory CreateTechnicianCustomerResModel.fromJson(dynamic json) {
+    final map = _asMap(json);
+    if (map == null) return CreateTechnicianCustomerResModel();
+    return CreateTechnicianCustomerResModel(
+      success: _parseBool(map['success']),
+      message: map['message']?.toString(),
+      data: map['data'] != null
+          ? CreateTechnicianCustomerData.fromJson(map['data'])
+          : (map.containsKey('customer')
+              ? CreateTechnicianCustomerData.fromJson(map)
+              : null),
+    );
+  }
+}
+
+class CreateTechnicianCustomerData {
+  final CreatedCustomerSummary? customer;
+  final dynamic invitation;
+  final CreatedCustomerPlanSummary? plan;
+  final String? message;
+
+  CreateTechnicianCustomerData({
+    this.customer,
+    this.invitation,
+    this.plan,
+    this.message,
+  });
+
+  factory CreateTechnicianCustomerData.fromJson(dynamic json) {
+    final map = _asMap(json);
+    if (map == null) return CreateTechnicianCustomerData();
+    return CreateTechnicianCustomerData(
+      customer: map['customer'] != null
+          ? CreatedCustomerSummary.fromJson(map['customer'])
+          : null,
+      invitation: map['invitation'],
+      plan: map['plan'] != null
+          ? CreatedCustomerPlanSummary.fromJson(map['plan'])
+          : null,
+      message: map['message']?.toString(),
+    );
+  }
+}
+
+class CreatedCustomerSummary {
+  final String? id;
+  final String? name;
+  final String? poolId;
+
+  CreatedCustomerSummary({
+    this.id,
+    this.name,
+    this.poolId,
+  });
+
+  factory CreatedCustomerSummary.fromJson(dynamic json) {
+    final map = _asMap(json);
+    if (map == null) return CreatedCustomerSummary();
+    return CreatedCustomerSummary(
+      id: map['id']?.toString(),
+      name: map['name']?.toString(),
+      poolId: (map['poolId'] ?? map['pool_id'])?.toString(),
+    );
+  }
+}
+
+class CreatedCustomerPlanSummary {
+  final String? status;
+  final String? frequency;
+  final String? serviceDay;
+  final int? proposedRateInCents;
+
+  CreatedCustomerPlanSummary({
+    this.status,
+    this.frequency,
+    this.serviceDay,
+    this.proposedRateInCents,
+  });
+
+  factory CreatedCustomerPlanSummary.fromJson(dynamic json) {
+    final map = _asMap(json);
+    if (map == null) return CreatedCustomerPlanSummary();
+    return CreatedCustomerPlanSummary(
+      status: map['status']?.toString(),
+      frequency: map['frequency']?.toString(),
+      serviceDay: (map['serviceDay'] ?? map['service_day'])?.toString(),
+      proposedRateInCents: _parseInt(
+        map['proposedRateInCents'] ?? map['proposed_rate_in_cents'],
+      ),
+    );
+  }
+}
+
 Map<String, dynamic>? _asMap(dynamic val) {
   if (val is Map<String, dynamic>) return val;
   if (val is Map) return Map<String, dynamic>.from(val);

@@ -2,6 +2,7 @@ package com.smokelaboratory.flutter_skeleton
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -13,6 +14,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Telephony
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -48,27 +50,66 @@ class MainActivity: FlutterActivity() {
             }
     }
 
-    private fun handleOpenSms(phone: String?): Boolean {
+    private fun normalizePhoneForSms(phone: String?): String {
         val raw = phone?.trim().orEmpty()
-        if (raw.isEmpty()) return false
-        val cleaned = raw.replace(Regex("[^0-9+]"), "").ifEmpty { raw }
+        if (raw.isEmpty()) return ""
+        val withoutScheme = raw.replace(Regex("^(tel:|smsto:|sms:)", RegexOption.IGNORE_CASE), "").trim()
+        val beforeExtension = withoutScheme.split(Regex("(?i)(?:ext\\.?|x|,|;|#)")).firstOrNull()?.trim().orEmpty()
+        val hasLeadingPlus = beforeExtension.startsWith("+")
+        val digitsOnly = beforeExtension.replace(Regex("[^0-9]"), "")
+        if (digitsOnly.isEmpty()) return ""
+        return if (hasLeadingPlus) "+$digitsOnly" else digitsOnly
+    }
 
-        val candidates = listOf(
+    private fun handleOpenSms(phone: String?): Boolean {
+        val cleaned = normalizePhoneForSms(phone)
+        if (cleaned.isEmpty()) return false
+
+        val defaultSmsPkg = try {
+            Telephony.Sms.getDefaultSmsPackage(this)
+        } catch (_: Exception) {
+            null
+        }?.trim()?.takeIf { it.isNotEmpty() }
+
+        val baseCandidates = listOf(
             Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$cleaned")),
             Intent(Intent.ACTION_SENDTO, Uri.parse("sms:$cleaned")),
             Intent(Intent.ACTION_VIEW, Uri.parse("smsto:$cleaned")),
             Intent(Intent.ACTION_VIEW, Uri.parse("sms:$cleaned")),
+            Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$cleaned")).apply {
+                putExtra("address", cleaned)
+            },
+            Intent(Intent.ACTION_SENDTO, Uri.parse("sms:$cleaned")).apply {
+                putExtra("address", cleaned)
+            },
         )
 
-        for (intent in candidates) {
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            try {
-                if (intent.resolveActivity(packageManager) != null) {
-                    startActivity(intent)
-                    return true
+        val candidates = buildList {
+            if (defaultSmsPkg != null) {
+                for (base in baseCandidates) {
+                    add(Intent(base).setPackage(defaultSmsPkg))
                 }
+            }
+            addAll(baseCandidates)
+        }
+
+        for (intent in candidates) {
+            try {
+                startActivity(intent)
+                return true
+            } catch (_: ActivityNotFoundException) {
+                // Try next intent candidate.
+            } catch (_: SecurityException) {
+                // Try next intent candidate.
             } catch (_: Exception) {
-                // Try next intent scheme/action fallback.
+                // Retry with NEW_TASK only if Activity launch context rejects it.
+                try {
+                    val newTaskIntent = Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(newTaskIntent)
+                    return true
+                } catch (_: Exception) {
+                    // Try next intent candidate.
+                }
             }
         }
         return false

@@ -692,6 +692,21 @@ class TechnicianRoutesDataSourceImpl extends TechnicianRoutesDataSource with Api
   }
 
   @override
+  Future<CreateTechnicianCustomerResModel> createCustomer({
+    required Map<String, dynamic> body,
+    String? idempotencyKey,
+  }) async {
+    final data = await execute(
+      apiCaller.post(
+        url: api_constants.technicianCustomers,
+        data: body,
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
+    );
+    return CreateTechnicianCustomerResModel.fromJson(data);
+  }
+
+  @override
   Future<TechnicianCustomerDetailResModel> getCustomerDetail(
       String customerId) async {
     final data = await execute(

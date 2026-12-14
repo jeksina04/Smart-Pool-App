@@ -160,6 +160,8 @@ void registerDi() {
       CreateTechnicianWorkOrder(technicianRoutesRepo);
   final getTechnicianCustomers =
       GetTechnicianCustomers(technicianRoutesRepo);
+  final createTechnicianCustomer =
+      CreateTechnicianCustomer(technicianRoutesRepo);
   final getTechnicianCustomerDetail =
       GetTechnicianCustomerDetail(technicianRoutesRepo);
   final getTechnicianCustomerVisits =
@@ -239,6 +241,7 @@ void registerDi() {
   getIt.registerSingleton<GetTechnicianWorkOrders>(getTechnicianWorkOrders);
   getIt.registerSingleton<CreateTechnicianWorkOrder>(createTechnicianWorkOrder);
   getIt.registerSingleton<GetTechnicianCustomers>(getTechnicianCustomers);
+  getIt.registerSingleton<CreateTechnicianCustomer>(createTechnicianCustomer);
   getIt.registerSingleton<GetTechnicianCustomerDetail>(
       getTechnicianCustomerDetail);
   getIt.registerSingleton<GetTechnicianCustomerVisits>(
@@ -319,6 +322,7 @@ void registerDi() {
         getTechnicianWorkOrders: getTechnicianWorkOrders,
         createTechnicianWorkOrder: createTechnicianWorkOrder,
         getTechnicianCustomers: getTechnicianCustomers,
+        createTechnicianCustomer: createTechnicianCustomer,
         getTechnicianCustomerDetail: getTechnicianCustomerDetail,
         getTechnicianCustomerVisits: getTechnicianCustomerVisits,
         getTechnicianVisitReport: getTechnicianVisitReport,

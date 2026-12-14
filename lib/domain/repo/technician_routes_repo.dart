@@ -327,6 +327,16 @@ class TechnicianRoutesRepo {
     );
   }
 
+  Future<CreateTechnicianCustomerResModel> createCustomer({
+    required Map<String, dynamic> body,
+    String? idempotencyKey,
+  }) {
+    return dataSource.createCustomer(
+      body: body,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
   Future<TechnicianCustomerDetailResModel> getCustomerDetail(
       String customerId) {
     return dataSource.getCustomerDetail(customerId);

@@ -66,6 +66,7 @@ class Interactor {
   final GetTechnicianWorkOrders getTechnicianWorkOrders;
   final CreateTechnicianWorkOrder createTechnicianWorkOrder;
   final GetTechnicianCustomers getTechnicianCustomers;
+  final CreateTechnicianCustomer createTechnicianCustomer;
   final GetTechnicianCustomerDetail getTechnicianCustomerDetail;
   final GetTechnicianCustomerVisits getTechnicianCustomerVisits;
   final GetTechnicianVisitReport getTechnicianVisitReport;
@@ -131,6 +132,7 @@ class Interactor {
     required this.getTechnicianWorkOrders,
     required this.createTechnicianWorkOrder,
     required this.getTechnicianCustomers,
+    required this.createTechnicianCustomer,
     required this.getTechnicianCustomerDetail,
     required this.getTechnicianCustomerVisits,
     required this.getTechnicianVisitReport,

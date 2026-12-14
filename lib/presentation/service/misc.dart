@@ -51,16 +51,31 @@ class MiscService {
     }
   }
 
+  static String sanitizePhoneNumber(String number) {
+    final trimmed = number.trim();
+    if (trimmed.isEmpty) return '';
+    final withoutScheme = trimmed
+        .replaceFirst(RegExp(r'^(tel:|smsto:|sms:)', caseSensitive: false), '')
+        .trim();
+    final beforeExtension =
+        withoutScheme.split(RegExp(r'(ext\.?|x|,|;|#)', caseSensitive: false)).first.trim();
+    final hasLeadingPlus = beforeExtension.startsWith('+');
+    final digitsOnly = beforeExtension.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digitsOnly.isEmpty) return '';
+    return hasLeadingPlus ? '+$digitsOnly' : digitsOnly;
+  }
+
   openPhoneDial(String number) async {
-    final phoneUri = Uri.parse("tel:$number");
+    final sanitized = sanitizePhoneNumber(number);
+    final target = sanitized.isNotEmpty ? sanitized : number.trim();
+    final phoneUri = Uri.parse("tel:$target");
     if (!await launchUrl(phoneUri, mode: LaunchMode.externalApplication)) {
       throw 'Could not open the phone dial';
     }
   }
 
   Future<bool> openSms(String number) async {
-    final cleaned = number.replaceAll(RegExp(r'[^0-9+]'), '').trim();
-    final target = cleaned.isNotEmpty ? cleaned : number.trim();
+    final target = sanitizePhoneNumber(number);
     if (target.isEmpty) return false;
 
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
@@ -74,6 +89,7 @@ class MiscService {
     }
 
     for (final uri in <Uri>[
+      Uri(scheme: 'sms', path: target),
       Uri.parse('sms:$target'),
       Uri.parse('smsto:$target'),
     ]) {

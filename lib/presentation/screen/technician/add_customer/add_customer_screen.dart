@@ -6,17 +6,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_skeleton/data/api/api_caller.dart';
+import 'package:flutter_skeleton/data/api/api_service.dart';
 import 'package:flutter_skeleton/domain/interactor/countries_interactor.dart';
 import 'package:flutter_skeleton/domain/interactor/location_lookup_interactor.dart';
+import 'package:flutter_skeleton/domain/interactor/technician_customers_interactor.dart';
 import 'package:flutter_skeleton/domain/model/countries_model.dart';
 import 'package:flutter_skeleton/domain/model/location_lookup_model.dart';
 import 'package:flutter_skeleton/domain/repo/technician_routes_repo.dart';
 import 'package:flutter_skeleton/presentation/screen/technician/dashboard/data_source/technician_routes_data_source_impl.dart';
+import 'package:flutter_skeleton/presentation/service/toast.dart';
 import 'package:flutter_skeleton/util/app_colors.dart';
 import 'package:flutter_skeleton/util/app_typography.dart';
 import 'package:get_it/get_it.dart';
 
 import 'widgets/add_customer_header_bar.dart';
+import 'widgets/city_picker_bottom_sheet.dart';
 import 'widgets/country_picker_bottom_sheet.dart';
 import 'widgets/state_picker_bottom_sheet.dart';
 
@@ -35,18 +39,16 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _addressController = TextEditingController();
   final TextEditingController _zipController = TextEditingController();
-  final TextEditingController _cityController = TextEditingController();
   final TextEditingController _gateCodeController = TextEditingController();
-  final TextEditingController _volumeController = TextEditingController(text: '10,000');
-  final TextEditingController _rateController = TextEditingController(text: '85.00');
+  final TextEditingController _volumeController = TextEditingController();
+  final TextEditingController _rateController = TextEditingController();
 
   final FocusNode _mobileFocusNode = FocusNode();
   final FocusNode _zipFocusNode = FocusNode();
-  final FocusNode _cityFocusNode = FocusNode();
 
-  String? _selectedSanitiser = 'Chlorine';
+  String? _selectedSanitiser;
   int _selectedFrequency = 0; // 0: Weekly, 1: Biweekly, 2: Monthly
-  String _selectedServiceDay = 'Friday';
+  String? _selectedServiceDay;
   bool _inviteToApp = true;
 
   List<CountryItem> _countries = const [];
@@ -66,11 +68,12 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
   String? _zipError;
   String? _lastLookedUpZip;
 
-  Timer? _cityDebounce;
-  int _citiesReqSeq = 0;
-  bool _isLoadingCities = false;
-  List<String> _citySuggestions = const [];
-  bool _showCitySuggestions = false;
+  final Map<String, List<String>> _citiesByKey = <String, List<String>>{};
+  String? _selectedCity;
+
+  bool _isSubmitting = false;
+  String? _pendingIdempotencyKey;
+  String? _lastSubmitSignature;
 
   String get _activeCountryCode {
     final code = _selectedCountry.code?.trim().toUpperCase();
@@ -80,12 +83,21 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
   List<StateItem> get _activeStates =>
       _statesByCountry[_activeCountryCode] ?? const [];
 
+  String _citiesCacheKey(String countryCode, String? stateCode) {
+    final c = countryCode.trim().toUpperCase();
+    final s = stateCode?.trim().toUpperCase() ?? '';
+    return '$c|$s';
+  }
+
+  List<String> get _activeCities =>
+      _citiesByKey[_citiesCacheKey(_activeCountryCode, _selectedState?.code)] ??
+      const [];
+
   @override
   void initState() {
     super.initState();
     _mobileFocusNode.addListener(_onMobileFocusChanged);
     _zipFocusNode.addListener(_onZipFocusChanged);
-    _cityFocusNode.addListener(_onCityFocusChanged);
     _fetchCountries();
     _fetchStatesForCountry(_activeCountryCode);
   }
@@ -117,14 +129,6 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
       setState(() {
         _zipVerified = false;
         _zipError = _invalidZipFormatMessage();
-      });
-    }
-  }
-
-  void _onCityFocusChanged() {
-    if (!_cityFocusNode.hasFocus && _showCitySuggestions) {
-      setState(() {
-        _showCitySuggestions = false;
       });
     }
   }
@@ -191,7 +195,8 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
     String? stateName,
     required String countryCode,
   }) {
-    final states = _statesByCountry[countryCode.trim().toUpperCase()] ?? const [];
+    final states =
+        _statesByCountry[countryCode.trim().toUpperCase()] ?? const [];
     final codeTarget = stateCode?.trim().toUpperCase();
     final nameTarget = stateName?.trim().toLowerCase();
 
@@ -325,17 +330,18 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
         _zipError = null;
         _lastLookedUpZip = code;
         if (cityName.isNotEmpty) {
-          _cityController.value = TextEditingValue(
-            text: cityName,
-            selection: TextSelection.collapsed(offset: cityName.length),
-          );
-          _citySuggestions = const [];
-          _showCitySuggestions = false;
+          _selectedCity = cityName;
         }
         if (resolvedState != null) {
           _selectedState = resolvedState;
         }
       });
+      if (resolvedState?.code?.trim().isNotEmpty ?? false) {
+        _fetchCities(
+          countryCode: zipCountry,
+          stateCode: resolvedState!.code,
+        );
+      }
     } catch (e) {
       if (!mounted || reqSeq != _zipReqSeq) return;
       var msg = 'Invalid ZIP code';
@@ -361,65 +367,87 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
     }
   }
 
-  void _onCityChanged(String value) {
-    _cityDebounce?.cancel();
-    final trimmed = value.trim();
-    if (trimmed.isEmpty) {
-      ++_citiesReqSeq;
-      setState(() {
-        _isLoadingCities = false;
-        _citySuggestions = const [];
-        _showCitySuggestions = false;
-      });
-      return;
+  Future<List<String>> _fetchCities({
+    required String countryCode,
+    String? stateCode,
+    String? query,
+    bool rethrowOnError = false,
+  }) async {
+    final normalizedCountry = countryCode.trim().toUpperCase();
+    final trimmedState = stateCode?.trim().toUpperCase();
+    final trimmedQuery = query?.trim();
+    final isBaseQuery = trimmedQuery == null || trimmedQuery.isEmpty;
+    final cacheKey = _citiesCacheKey(normalizedCountry, trimmedState);
+
+    if (isBaseQuery) {
+      final cached = _citiesByKey[cacheKey];
+      if (cached != null && cached.isNotEmpty) {
+        return cached;
+      }
     }
-
-    _cityDebounce = Timer(const Duration(milliseconds: 300), () {
-      if (!mounted) return;
-      _fetchCitySuggestions(trimmed);
-    });
-  }
-
-  Future<void> _fetchCitySuggestions(String query) async {
-    final reqSeq = ++_citiesReqSeq;
-    setState(() {
-      _isLoadingCities = true;
-    });
 
     try {
       final res = GetIt.I.isRegistered<GetCities>()
           ? await GetIt.I.get<GetCities>()(
-              country: _activeCountryCode,
-              state: _selectedState?.code,
-              query: query,
+              country: normalizedCountry,
+              state: (trimmedState != null && trimmedState.isNotEmpty)
+                  ? trimmedState
+                  : null,
+              query: isBaseQuery ? null : trimmedQuery,
               limit: 20,
             )
           : await TechnicianRoutesRepo(TechnicianRoutesDataSourceImpl())
               .getCities(
-              country: _activeCountryCode,
-              state: _selectedState?.code,
-              query: query,
+              country: normalizedCountry,
+              state: (trimmedState != null && trimmedState.isNotEmpty)
+                  ? trimmedState
+                  : null,
+              query: isBaseQuery ? null : trimmedQuery,
               limit: 20,
             );
-      if (!mounted || reqSeq != _citiesReqSeq) return;
       final cities = res.data?.cities ?? const <String>[];
-      setState(() {
-        _isLoadingCities = false;
-        _citySuggestions = cities;
-        _showCitySuggestions = _cityFocusNode.hasFocus && cities.isNotEmpty;
-      });
+      if (!mounted) return cities;
+      if (isBaseQuery && cities.isNotEmpty) {
+        setState(() {
+          _citiesByKey[cacheKey] = cities;
+        });
+      }
+      return cities;
     } catch (_) {
-      if (!mounted || reqSeq != _citiesReqSeq) return;
-      setState(() {
-        _isLoadingCities = false;
-        _citySuggestions = const [];
-        _showCitySuggestions = false;
-      });
+      if (rethrowOnError) rethrow;
+      return isBaseQuery ? (_citiesByKey[cacheKey] ?? const []) : const [];
     }
   }
 
-  Future<void> _openStatePicker() async {
+  Future<void> _openCityPicker() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final countryCode = _activeCountryCode;
+    final stateCode = _selectedState?.code;
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => CityPickerBottomSheet(
+        initialCities: _activeCities,
+        selectedCity: _selectedCity,
+        onLoadCities: ({String? query}) => _fetchCities(
+          countryCode: countryCode,
+          stateCode: stateCode,
+          query: query,
+          rethrowOnError: true,
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _selectedCity = picked;
+    });
+  }
+
+  Future<void> _openStatePicker() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final countryCode = _activeCountryCode;
+    final prevStateCode = _selectedState?.code?.trim().toUpperCase();
     final picked = await showModalBottomSheet<StateItem>(
       context: context,
       isScrollControlled: true,
@@ -431,11 +459,17 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
       ),
     );
     if (picked == null || !mounted) return;
+    final newStateCode = picked.code?.trim().toUpperCase();
     setState(() {
       _selectedState = picked;
-      _citySuggestions = const [];
-      _showCitySuggestions = false;
+      if (newStateCode != prevStateCode) {
+        _selectedCity = null;
+      }
     });
+    _fetchCities(
+      countryCode: countryCode,
+      stateCode: picked.code,
+    );
   }
 
   String? _validateMobileError(String raw) {
@@ -486,6 +520,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
   }
 
   Future<void> _openCountryPicker() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final picked = await showModalBottomSheet<CountryItem>(
       context: context,
       isScrollControlled: true,
@@ -507,11 +542,10 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
       }
       if (_activeCountryCode != prevCountry) {
         _selectedState = null;
+        _selectedCity = null;
         _zipVerified = false;
         _zipError = null;
         _lastLookedUpZip = null;
-        _citySuggestions = const [];
-        _showCitySuggestions = false;
       }
     });
     if (_activeCountryCode != prevCountry) {
@@ -519,10 +553,294 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
     }
   }
 
+  void _showToast(String message, {required bool isError}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    if (GetIt.I.isRegistered<ToastService>()) {
+      final toast = GetIt.I.get<ToastService>();
+      if (isError) {
+        toast.errorToast(context, message);
+      } else {
+        toast.successToast(context, message);
+      }
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor:
+            isError ? const Color(0xFFDD5A5A) : const Color(0xFF87CC6C),
+        behavior: SnackBarBehavior.floating,
+        content: Text(message),
+      ),
+    );
+  }
+
+  String _extractSubmitError(Object error, {required String fallback}) {
+    if (error is ApiException) {
+      if (error.statusCode == 403 ||
+          error.code?.trim().toUpperCase() == 'FORBIDDEN') {
+        return (error.message.trim().isNotEmpty &&
+                error.message != 'Something went wrong')
+            ? error.message.trim()
+            : 'Only lead technicians or office staff can add customers.';
+      }
+      if (error.message.trim().isNotEmpty &&
+          error.message != 'Something went wrong') {
+        return error.message.trim();
+      }
+    }
+    if (error is HttpException && error.message.trim().isNotEmpty) {
+      return error.message.trim();
+    }
+    if (error is SocketException) return 'Internet not connected';
+    return fallback;
+  }
+
+  String _buildE164Phone(String raw, CountryItem country) {
+    final trimmed = raw.trim();
+    final digits = trimmed.replaceAll(RegExp(r'\D'), '');
+    if (digits.isEmpty) return '';
+    if (trimmed.startsWith('+')) return '+$digits';
+
+    final dialDigits = (country.dialCode ?? '+1').replaceAll(RegExp(r'\D'), '');
+    if (dialDigits.isNotEmpty &&
+        country.maxDigits != null &&
+        digits.length == dialDigits.length + country.maxDigits! &&
+        digits.startsWith(dialDigits)) {
+      return '+$digits';
+    }
+    return '+$dialDigits$digits';
+  }
+
+  String _mapSanitizerType(String label) {
+    switch (label.trim().toLowerCase()) {
+      case 'saltwater':
+      case 'salt':
+        return 'salt';
+      default:
+        return label.trim().toLowerCase();
+    }
+  }
+
+  String get _frequencyValue {
+    const values = ['weekly', 'biweekly', 'monthly'];
+    return (_selectedFrequency >= 0 && _selectedFrequency < values.length)
+        ? values[_selectedFrequency]
+        : 'weekly';
+  }
+
+  Future<void> _onAddCustomerPressed() async {
+    if (_isSubmitting) return;
+    FocusScope.of(context).unfocus();
+
+    final fullName = _fullNameController.text.trim();
+    if (fullName.isEmpty) {
+      _showToast('Please enter the customer full name.', isError: true);
+      return;
+    }
+    final nameParts = fullName
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    final firstName = nameParts.first;
+    final lastName =
+        nameParts.length > 1 ? nameParts.sublist(1).join(' ') : '';
+
+    final rawMobile = _mobileController.text.trim();
+    if (rawMobile.isEmpty) {
+      setState(() => _mobileError = 'Please enter a mobile number.');
+      _mobileFocusNode.requestFocus();
+      _showToast('Please enter a mobile number.', isError: true);
+      return;
+    }
+    final mobileErr = _validateMobileError(_mobileController.text);
+    if (mobileErr != null) {
+      setState(() => _mobileError = mobileErr);
+      _mobileFocusNode.requestFocus();
+      _showToast(mobileErr, isError: true);
+      return;
+    }
+    final phoneE164 = _buildE164Phone(_mobileController.text, _selectedCountry);
+
+    final email = _emailController.text.trim();
+    if (email.isEmpty ||
+        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      _showToast('Please enter a valid email address.', isError: true);
+      return;
+    }
+
+    final addressLine1 = _addressController.text.trim();
+    if (addressLine1.isEmpty) {
+      _showToast('Please enter the street address.', isError: true);
+      return;
+    }
+
+    final zipText = _zipController.text.trim();
+    if (zipText.isEmpty) {
+      setState(() => _zipError = 'Please enter a ZIP code.');
+      _zipFocusNode.requestFocus();
+      _showToast('Please enter a ZIP code.', isError: true);
+      return;
+    }
+    if (_zipError != null || !_shouldTriggerZipLookup(zipText)) {
+      final zipMsg = _zipError ?? _invalidZipFormatMessage();
+      setState(() => _zipError = zipMsg);
+      _zipFocusNode.requestFocus();
+      _showToast(zipMsg, isError: true);
+      return;
+    }
+
+    final stateCode = (_selectedState?.code?.trim().isNotEmpty ?? false)
+        ? _selectedState!.code!.trim().toUpperCase()
+        : (_selectedState?.name?.trim() ?? '');
+    if (stateCode.isEmpty) {
+      _showToast('Please select a state.', isError: true);
+      return;
+    }
+
+    final city = _selectedCity?.trim() ?? '';
+    if (city.isEmpty) {
+      _showToast('Please select a city.', isError: true);
+      return;
+    }
+
+    final volumeRaw =
+        _volumeController.text.trim().replaceAll(RegExp(r'[,\s]'), '');
+    final volumeGallons = int.tryParse(volumeRaw);
+    if (volumeGallons == null || volumeGallons <= 0) {
+      _showToast('Please enter a valid pool volume in gallons.', isError: true);
+      return;
+    }
+
+    final selectedSanitiser = _selectedSanitiser?.trim() ?? '';
+    if (selectedSanitiser.isEmpty) {
+      _showToast('Please select a sanitiser.', isError: true);
+      return;
+    }
+    final sanitizerType = _mapSanitizerType(selectedSanitiser);
+
+    final selectedDay = _selectedServiceDay?.trim() ?? '';
+    if (selectedDay.isEmpty) {
+      _showToast('Please select a service day.', isError: true);
+      return;
+    }
+    final serviceDay = selectedDay.toLowerCase();
+
+    final rateRaw =
+        _rateController.text.trim().replaceAll(RegExp(r'[\$,\s]'), '');
+    final rateDollars = double.tryParse(rateRaw);
+    if (rateRaw.isEmpty ||
+        rateDollars == null ||
+        !rateDollars.isFinite ||
+        rateDollars < 0) {
+      _showToast('Please enter a valid service rate.', isError: true);
+      return;
+    }
+    final rateInCents = (rateDollars * 100).round();
+
+    final gateCode = _gateCodeController.text.trim();
+    final frequency = _frequencyValue;
+
+    final body = <String, dynamic>{
+      'firstName': firstName,
+      'lastName': lastName,
+      'phone': phoneE164,
+      'email': email,
+      'addressLine1': addressLine1,
+      'city': city,
+      'state': stateCode,
+      'zip': zipText,
+      if (gateCode.isNotEmpty) 'gateCode': gateCode,
+      'volumeGallons': volumeGallons,
+      'sanitizerType': sanitizerType,
+      'frequency': frequency,
+      'serviceDay': serviceDay,
+      'rateInCents': rateInCents,
+      'inviteToApp': _inviteToApp,
+    };
+
+    final signature =
+        '$firstName|$lastName|$phoneE164|$email|$addressLine1|$city|$stateCode|$zipText|$gateCode|$volumeGallons|$sanitizerType|$frequency|$serviceDay|$rateInCents|$_inviteToApp';
+    if (_lastSubmitSignature != signature || _pendingIdempotencyKey == null) {
+      _lastSubmitSignature = signature;
+      _pendingIdempotencyKey = ApiService.generateUuidV4();
+    }
+    final keyUuid = _pendingIdempotencyKey!;
+
+    setState(() {
+      _isSubmitting = true;
+      _mobileError = null;
+      _zipError = null;
+    });
+
+    try {
+      final res = GetIt.I.isRegistered<CreateTechnicianCustomer>()
+          ? await GetIt.I.get<CreateTechnicianCustomer>()(
+              body: body,
+              idempotencyKey: keyUuid,
+            )
+          : await TechnicianRoutesRepo(TechnicianRoutesDataSourceImpl())
+              .createCustomer(
+              body: body,
+              idempotencyKey: keyUuid,
+            );
+
+      if (!mounted) return;
+
+      if (res.success == false || res.data == null) {
+        final msg = (res.message?.trim().isNotEmpty ?? false)
+            ? res.message!.trim()
+            : 'Unable to add customer.';
+        setState(() => _isSubmitting = false);
+        _showToast(msg, isError: true);
+        return;
+      }
+
+      _pendingIdempotencyKey = null;
+      _lastSubmitSignature = null;
+      setState(() => _isSubmitting = false);
+
+      final baseMessage = (res.data?.message?.trim().isNotEmpty ?? false)
+          ? res.data!.message!.trim()
+          : ((res.message?.trim().isNotEmpty ?? false)
+              ? res.message!.trim()
+              : 'Customer added. The office confirms the price and schedule before the first visit.');
+      final hasInvitation = res.data?.invitation != null;
+      final successMessage = (hasInvitation &&
+              !baseMessage.toLowerCase().contains('invit'))
+          ? '$baseMessage App invitation sent.'
+          : baseMessage;
+      _showToast(successMessage, isError: false);
+      Navigator.of(context).pop(res.data);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      final msg = _extractSubmitError(
+        e,
+        fallback: 'Unable to add customer.',
+      );
+      final rawField = e.details?['field']?.toString().trim().toLowerCase() ?? '';
+      setState(() {
+        _isSubmitting = false;
+        if (rawField == 'phone' || rawField == 'mobile') {
+          _mobileError = msg;
+        } else if (rawField == 'zip' || rawField == 'zipcode') {
+          _zipError = msg;
+        }
+      });
+      _showToast(msg, isError: true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      _showToast(
+        _extractSubmitError(e, fallback: 'Unable to add customer.'),
+        isError: true,
+      );
+    }
+  }
+
   @override
   void dispose() {
     _zipDebounce?.cancel();
-    _cityDebounce?.cancel();
     _fullNameController.dispose();
     _mobileFocusNode.removeListener(_onMobileFocusChanged);
     _mobileFocusNode.dispose();
@@ -532,9 +850,6 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
     _zipFocusNode.removeListener(_onZipFocusChanged);
     _zipFocusNode.dispose();
     _zipController.dispose();
-    _cityFocusNode.removeListener(_onCityFocusChanged);
-    _cityFocusNode.dispose();
-    _cityController.dispose();
     _gateCodeController.dispose();
     _volumeController.dispose();
     _rateController.dispose();
@@ -654,151 +969,222 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                                 ),
                                 child: Row(
                                   children: [
-                                    Expanded(
-                                      child: TextField(
-                                        controller: _volumeController,
-                                        keyboardType: TextInputType.number,
-                                        style: TextStyle(
-                                          fontFamily: AppTypography.poppinsFont,
-                                          fontSize: 14.sp,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.darkNavy,
+                                      Expanded(
+                                        child: TextField(
+                                          controller: _volumeController,
+                                          keyboardType: TextInputType.number,
+                                          style: TextStyle(
+                                            fontFamily: AppTypography.poppinsFont,
+                                            fontSize: 14.sp,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.darkNavy,
+                                          ),
+                                          decoration: InputDecoration(
+                                            hintText: 'e.g. 10,000',
+                                            hintStyle: TextStyle(
+                                              fontFamily:
+                                                  AppTypography.poppinsFont,
+                                              fontSize: 14.sp,
+                                              fontWeight: FontWeight.w400,
+                                              color: const Color(0xFF8A99AD),
+                                            ),
+                                            border: InputBorder.none,
+                                            contentPadding: EdgeInsets.zero,
+                                            isDense: true,
+                                          ),
                                         ),
-                                        decoration: const InputDecoration(
-                                          border: InputBorder.none,
-                                          contentPadding: EdgeInsets.zero,
-                                          isDense: true,
-                                        ),
                                       ),
-                                    ),
-                                    Text(
-                                      'gal',
-                                      style: TextStyle(
-                                        fontFamily: AppTypography.poppinsFont,
-                                        fontSize: 13.sp,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.textGrey,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        14.horizontalSpace,
-
-                        // Sanitiser Field
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildFieldLabel('Sanitiser'),
-                              6.verticalSpace,
-                              InkWell(
-                                onTap: _showSanitiserPicker,
-                                borderRadius: BorderRadius.circular(25.r),
-                                child: Container(
-                                  height: 50.h,
-                                  padding: EdgeInsets.symmetric(horizontal: 16.w),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.white,
-                                    borderRadius: BorderRadius.circular(25.r),
-                                    boxShadow: const [
-                                      BoxShadow(
-                                        color: Color(0x06102A50),
-                                        blurRadius: 8,
-                                        offset: Offset(0, 2),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
                                       Text(
-                                        _selectedSanitiser ?? 'Select',
+                                        'gal',
                                         style: TextStyle(
                                           fontFamily: AppTypography.poppinsFont,
-                                          fontSize: 14.sp,
+                                          fontSize: 13.sp,
                                           fontWeight: FontWeight.w600,
-                                          color: AppColors.darkNavy,
+                                          color: AppColors.textGrey,
                                         ),
-                                      ),
-                                      Icon(
-                                        Icons.chevron_right_rounded,
-                                        size: 20.w,
-                                        color: const Color(0xFF9AA5B5),
                                       ),
                                     ],
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
+                          14.horizontalSpace,
+
+                          // Sanitiser Field
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildFieldLabel('Sanitiser'),
+                                6.verticalSpace,
+                                InkWell(
+                                  onTap: _showSanitiserPicker,
+                                  borderRadius: BorderRadius.circular(25.r),
+                                  child: Container(
+                                    height: 50.h,
+                                    padding: EdgeInsets.symmetric(horizontal: 16.w),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.white,
+                                      borderRadius: BorderRadius.circular(25.r),
+                                      boxShadow: const [
+                                        BoxShadow(
+                                          color: Color(0x06102A50),
+                                          blurRadius: 8,
+                                          offset: Offset(0, 2),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            _selectedSanitiser ?? 'Select sanitiser',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontFamily: AppTypography.poppinsFont,
+                                              fontSize: 14.sp,
+                                              fontWeight: _selectedSanitiser != null
+                                                  ? FontWeight.w600
+                                                  : FontWeight.w400,
+                                              color: _selectedSanitiser != null
+                                                  ? AppColors.darkNavy
+                                                  : const Color(0xFF8A99AD),
+                                            ),
+                                          ),
+                                        ),
+                                        Icon(
+                                          Icons.chevron_right_rounded,
+                                          size: 20.w,
+                                          color: const Color(0xFF9AA5B5),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      24.verticalSpace,
+
+                      // ── 4. SERVICE SECTION ──────────────────────────────
+                      _buildSectionHeader('Service'),
+                      12.verticalSpace,
+
+                      _buildFieldLabel('Frequency'),
+                      8.verticalSpace,
+
+                      // Frequency Segmented Control: Weekly | Biweekly | Monthly
+                      Container(
+                        width: double.infinity,
+                        height: 48.h,
+                        padding: EdgeInsets.all(4.w),
+                        decoration: BoxDecoration(
+                          color: AppColors.white,
+                          borderRadius: BorderRadius.circular(24.r),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x06102A50),
+                              blurRadius: 8,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                    24.verticalSpace,
-
-                    // ── 4. SERVICE SECTION ──────────────────────────────
-                    _buildSectionHeader('Service'),
-                    12.verticalSpace,
-
-                    _buildFieldLabel('Frequency'),
-                    8.verticalSpace,
-
-                    // Frequency Segmented Control: Weekly | Biweekly | Monthly
-                    Container(
-                      width: double.infinity,
-                      height: 48.h,
-                      padding: EdgeInsets.all(4.w),
-                      decoration: BoxDecoration(
-                        color: AppColors.white,
-                        borderRadius: BorderRadius.circular(24.r),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x06102A50),
-                            blurRadius: 8,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
+                        child: Row(
+                          children: [
+                            _buildFrequencyButton('Weekly', 0),
+                            _buildFrequencyButton('Biweekly', 1),
+                            _buildFrequencyButton('Monthly', 2),
+                          ],
+                        ),
                       ),
-                      child: Row(
+                      8.verticalSpace,
+
+                      // Helper note
+                      Text(
+                        'Winter customers often move to biweekly — the frequency can be changed later without ending the contract.',
+                        style: TextStyle(
+                          fontFamily: AppTypography.poppinsFont,
+                          fontSize: 11.5.sp,
+                          fontWeight: FontWeight.w400,
+                          color: AppColors.textGrey,
+                          height: 1.4,
+                        ),
+                      ),
+                      16.verticalSpace,
+
+                      Row(
                         children: [
-                          _buildFrequencyButton('Weekly', 0),
-                          _buildFrequencyButton('Biweekly', 1),
-                          _buildFrequencyButton('Monthly', 2),
-                        ],
-                      ),
-                    ),
-                    8.verticalSpace,
+                          // Service Day Selector
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildFieldLabel('Service day'),
+                                6.verticalSpace,
+                                InkWell(
+                                  onTap: _showServiceDayPicker,
+                                  borderRadius: BorderRadius.circular(25.r),
+                                  child: Container(
+                                    height: 50.h,
+                                    padding: EdgeInsets.symmetric(horizontal: 16.w),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.white,
+                                      borderRadius: BorderRadius.circular(25.r),
+                                      boxShadow: const [
+                                        BoxShadow(
+                                          color: Color(0x06102A50),
+                                          blurRadius: 8,
+                                          offset: Offset(0, 2),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.calendar_today_outlined,
+                                          size: 18.w,
+                                          color: const Color(0xFF7A8A9E),
+                                        ),
+                                        10.horizontalSpace,
+                                        Expanded(
+                                          child: Text(
+                                            _selectedServiceDay ?? 'Select day',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontFamily: AppTypography.poppinsFont,
+                                              fontSize: 14.sp,
+                                              fontWeight: _selectedServiceDay != null
+                                                  ? FontWeight.w600
+                                                  : FontWeight.w400,
+                                              color: _selectedServiceDay != null
+                                                  ? AppColors.darkNavy
+                                                  : const Color(0xFF8A99AD),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          14.horizontalSpace,
 
-                    // Helper note
-                    Text(
-                      'Winter customers often move to biweekly — the frequency can be changed later without ending the contract.',
-                      style: TextStyle(
-                        fontFamily: AppTypography.poppinsFont,
-                        fontSize: 11.5.sp,
-                        fontWeight: FontWeight.w400,
-                        color: AppColors.textGrey,
-                        height: 1.4,
-                      ),
-                    ),
-                    16.verticalSpace,
-
-                    Row(
-                      children: [
-                        // Service Day Selector
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildFieldLabel('Service day'),
-                              6.verticalSpace,
-                              InkWell(
-                                onTap: _showServiceDayPicker,
-                                borderRadius: BorderRadius.circular(25.r),
-                                child: Container(
+                          // Rate Field
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildFieldLabel('Rate'),
+                                6.verticalSpace,
+                                Container(
                                   height: 50.h,
                                   padding: EdgeInsets.symmetric(horizontal: 16.w),
                                   decoration: BoxDecoration(
@@ -815,83 +1201,44 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                                   child: Row(
                                     children: [
                                       Icon(
-                                        Icons.calendar_today_outlined,
+                                        Icons.credit_card_outlined,
                                         size: 18.w,
                                         color: const Color(0xFF7A8A9E),
                                       ),
                                       10.horizontalSpace,
-                                      Text(
-                                        _selectedServiceDay,
-                                        style: TextStyle(
-                                          fontFamily: AppTypography.poppinsFont,
-                                          fontSize: 14.sp,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.darkNavy,
+                                      Expanded(
+                                        child: TextField(
+                                          controller: _rateController,
+                                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                          style: TextStyle(
+                                            fontFamily: AppTypography.poppinsFont,
+                                            fontSize: 14.sp,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.darkNavy,
+                                          ),
+                                          decoration: InputDecoration(
+                                            hintText: 'e.g. 85.00',
+                                            hintStyle: TextStyle(
+                                              fontFamily:
+                                                  AppTypography.poppinsFont,
+                                              fontSize: 14.sp,
+                                              fontWeight: FontWeight.w400,
+                                              color: const Color(0xFF8A99AD),
+                                            ),
+                                            border: InputBorder.none,
+                                            contentPadding: EdgeInsets.zero,
+                                            isDense: true,
+                                          ),
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                        14.horizontalSpace,
-
-                        // Rate Field
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildFieldLabel('Rate'),
-                              6.verticalSpace,
-                              Container(
-                                height: 50.h,
-                                padding: EdgeInsets.symmetric(horizontal: 16.w),
-                                decoration: BoxDecoration(
-                                  color: AppColors.white,
-                                  borderRadius: BorderRadius.circular(25.r),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                      color: Color(0x06102A50),
-                                      blurRadius: 8,
-                                      offset: Offset(0, 2),
-                                    ),
-                                  ],
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.credit_card_outlined,
-                                      size: 18.w,
-                                      color: const Color(0xFF7A8A9E),
-                                    ),
-                                    10.horizontalSpace,
-                                    Expanded(
-                                      child: TextField(
-                                        controller: _rateController,
-                                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                        style: TextStyle(
-                                          fontFamily: AppTypography.poppinsFont,
-                                          fontSize: 14.sp,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.darkNavy,
-                                        ),
-                                        decoration: const InputDecoration(
-                                          border: InputBorder.none,
-                                          contentPadding: EdgeInsets.zero,
-                                          isDense: true,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
                     20.verticalSpace,
 
                     // ── 5. INVITE THEM TO THE APP CARD ──────────────────
@@ -955,43 +1302,37 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                       width: double.infinity,
                       height: 52.h,
                       child: ElevatedButton(
-                        onPressed: () {
-                          final mobileErr =
-                              _validateMobileError(_mobileController.text);
-                          if (mobileErr != null) {
-                            setState(() => _mobileError = mobileErr);
-                            _mobileFocusNode.requestFocus();
-                            return;
-                          }
-                          final zipText = _zipController.text.trim();
-                          if (_zipError != null ||
-                              (zipText.isNotEmpty &&
-                                  !_shouldTriggerZipLookup(zipText))) {
-                            setState(() {
-                              _zipError ??= _invalidZipFormatMessage();
-                            });
-                            _zipFocusNode.requestFocus();
-                            return;
-                          }
-                          Navigator.of(context).maybePop();
-                        },
+                        onPressed: _isSubmitting ? null : _onAddCustomerPressed,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primaryBlue,
+                          disabledBackgroundColor:
+                              AppColors.primaryBlue.withValues(alpha: 0.7),
                           foregroundColor: AppColors.white,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(26.r),
                           ),
                         ),
-                        child: Text(
-                          'Add customer',
-                          style: TextStyle(
-                            fontFamily: AppTypography.poppinsFont,
-                            fontSize: 16.sp,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.white,
-                          ),
-                        ),
+                        child: _isSubmitting
+                            ? SizedBox(
+                                width: 22.w,
+                                height: 22.w,
+                                child: const CircularProgressIndicator(
+                                  strokeWidth: 2.4,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    AppColors.white,
+                                  ),
+                                ),
+                              )
+                            : Text(
+                                'Add customer',
+                                style: TextStyle(
+                                  fontFamily: AppTypography.poppinsFont,
+                                  fontSize: 16.sp,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.white,
+                                ),
+                              ),
                       ),
                     ),
                     20.verticalSpace,
@@ -1109,107 +1450,101 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
   }
 
   void _showSanitiserPicker() {
-    final options = ['Chlorine', 'Saltwater', 'Mineral', 'Bromine', 'Ozone'];
-    showModalBottomSheet(
-      context: context,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
-      ),
-      backgroundColor: AppColors.white,
-      builder: (context) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: EdgeInsets.symmetric(vertical: 14.h),
-                child: Text(
-                  'Select Sanitiser',
-                  style: TextStyle(
-                    fontFamily: AppTypography.poppinsFont,
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.darkNavy,
-                  ),
-                ),
-              ),
-              const Divider(height: 1, thickness: 1, color: Color(0xFFEFF2F6)),
-              ...options.map((opt) {
-                final isSelected = opt == _selectedSanitiser;
-                return ListTile(
-                  title: Text(
-                    opt,
-                    style: TextStyle(
-                      fontFamily: AppTypography.poppinsFont,
-                      fontSize: 14.sp,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                      color: isSelected ? AppColors.primaryBlue : AppColors.darkNavy,
-                    ),
-                  ),
-                  trailing: isSelected
-                      ? const Icon(Icons.check_rounded, color: AppColors.primaryBlue)
-                      : null,
-                  onTap: () {
-                    setState(() => _selectedSanitiser = opt);
-                    Navigator.of(context).pop();
-                  },
-                );
-              }),
-            ],
-          ),
-        );
-      },
+    _showOptionPickerSheet(
+      title: 'Select Sanitiser',
+      options: const ['Chlorine', 'Saltwater', 'Mineral', 'Bromine', 'Ozone'],
+      selectedValue: _selectedSanitiser,
+      onSelected: (opt) => setState(() => _selectedSanitiser = opt),
     );
   }
 
   void _showServiceDayPicker() {
-    final days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    showModalBottomSheet(
+    _showOptionPickerSheet(
+      title: 'Select Service Day',
+      options: const [
+        'Monday',
+        'Tuesday',
+        'Wednesday',
+        'Thursday',
+        'Friday',
+        'Saturday',
+      ],
+      selectedValue: _selectedServiceDay,
+      onSelected: (day) => setState(() => _selectedServiceDay = day),
+    );
+  }
+
+  void _showOptionPickerSheet({
+    required String title,
+    required List<String> options,
+    required String? selectedValue,
+    required ValueChanged<String> onSelected,
+  }) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
       ),
       backgroundColor: AppColors.white,
-      builder: (context) {
+      builder: (sheetContext) {
         return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: EdgeInsets.symmetric(vertical: 14.h),
-                child: Text(
-                  'Select Service Day',
-                  style: TextStyle(
-                    fontFamily: AppTypography.poppinsFont,
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.darkNavy,
-                  ),
-                ),
-              ),
-              const Divider(height: 1, thickness: 1, color: Color(0xFFEFF2F6)),
-              ...days.map((day) {
-                final isSelected = day == _selectedServiceDay;
-                return ListTile(
-                  title: Text(
-                    day,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: 0.72.sh),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: EdgeInsets.symmetric(vertical: 14.h),
+                  child: Text(
+                    title,
                     style: TextStyle(
                       fontFamily: AppTypography.poppinsFont,
-                      fontSize: 14.sp,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                      color: isSelected ? AppColors.primaryBlue : AppColors.darkNavy,
+                      fontSize: 16.sp,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.darkNavy,
                     ),
                   ),
-                  trailing: isSelected
-                      ? const Icon(Icons.check_rounded, color: AppColors.primaryBlue)
-                      : null,
-                  onTap: () {
-                    setState(() => _selectedServiceDay = day);
-                    Navigator.of(context).pop();
-                  },
-                );
-              }),
-            ],
+                ),
+                const Divider(height: 1, thickness: 1, color: Color(0xFFEFF2F6)),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: options.map((opt) {
+                        final isSelected = opt == selectedValue;
+                        return ListTile(
+                          title: Text(
+                            opt,
+                            style: TextStyle(
+                              fontFamily: AppTypography.poppinsFont,
+                              fontSize: 14.sp,
+                              fontWeight: isSelected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: isSelected
+                                  ? AppColors.primaryBlue
+                                  : AppColors.darkNavy,
+                            ),
+                          ),
+                          trailing: isSelected
+                              ? const Icon(
+                                  Icons.check_rounded,
+                                  color: AppColors.primaryBlue,
+                                )
+                              : null,
+                          onTap: () {
+                            onSelected(opt);
+                            Navigator.of(sheetContext).pop();
+                          },
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -1348,22 +1683,12 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
   String _formatSelectedStateLabel(StateItem state) {
     final name = state.name?.trim() ?? '';
     final code = state.code?.trim() ?? '';
-    if (name.isNotEmpty && code.isNotEmpty && name.toUpperCase() != code.toUpperCase()) {
+    if (name.isNotEmpty &&
+        code.isNotEmpty &&
+        name.toUpperCase() != code.toUpperCase()) {
       return '$name ($code)';
     }
     return name.isNotEmpty ? name : code;
-  }
-
-  void _selectCitySuggestion(String city) {
-    setState(() {
-      _cityController.value = TextEditingValue(
-        text: city,
-        selection: TextSelection.collapsed(offset: city.length),
-      );
-      _citySuggestions = const [];
-      _showCitySuggestions = false;
-    });
-    _cityFocusNode.unfocus();
   }
 
   Widget _buildPropertyLocationFields() {
@@ -1371,9 +1696,9 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
         (_selectedCountry.zipExample?.trim().isNotEmpty ?? false)
             ? _selectedCountry.zipExample!.trim()
             : '78704';
-    final stateLabel = _selectedState != null
-        ? _formatSelectedStateLabel(_selectedState!)
-        : '';
+    final stateLabel =
+        _selectedState != null ? _formatSelectedStateLabel(_selectedState!) : '';
+    final cityLabel = _selectedCity?.trim() ?? '';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1414,10 +1739,10 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                           child: TextField(
                             controller: _zipController,
                             focusNode: _zipFocusNode,
-                            keyboardType: _activeCountryCode == 'US'
-                                ? TextInputType.number
-                                : TextInputType.text,
-                            textCapitalization: TextCapitalization.characters,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
                             onChanged: _onZipChanged,
                             style: TextStyle(
                               fontFamily: AppTypography.poppinsFont,
@@ -1562,153 +1887,60 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
           ),
         14.verticalSpace,
 
-        // City Field with live autocomplete suggestions
+        // City Dropdown Field
         _buildFieldLabel('City'),
         6.verticalSpace,
-        Container(
-          height: 50.h,
-          decoration: BoxDecoration(
-            color: AppColors.white,
-            borderRadius: BorderRadius.circular(25.r),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x06102A50),
-                blurRadius: 8,
-                offset: Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _cityController,
-                  focusNode: _cityFocusNode,
-                  onChanged: _onCityChanged,
-                  onTap: () {
-                    if (_citySuggestions.isNotEmpty) {
-                      setState(() => _showCitySuggestions = true);
-                    }
-                  },
-                  style: TextStyle(
-                    fontFamily: AppTypography.poppinsFont,
-                    fontSize: 14.sp,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.darkNavy,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: 'e.g. Austin',
-                    hintStyle: TextStyle(
-                      fontFamily: AppTypography.poppinsFont,
-                      fontSize: 14.sp,
-                      color: const Color(0xFF8A99AD),
-                    ),
-                    prefixIcon: Padding(
-                      padding: EdgeInsets.only(left: 14.w, right: 10.w),
-                      child: Icon(
-                        Icons.location_city_outlined,
-                        size: 20.w,
-                        color: const Color(0xFF7A8A9E),
-                      ),
-                    ),
-                    prefixIconConstraints: BoxConstraints(minWidth: 44.w),
-                    border: InputBorder.none,
-                    contentPadding:
-                        EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
-                  ),
-                ),
-              ),
-              if (_isLoadingCities)
-                Padding(
-                  padding: EdgeInsets.only(right: 14.w),
-                  child: SizedBox(
-                    width: 16.w,
-                    height: 16.w,
-                    child: const CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                )
-              else if (_cityController.text.isNotEmpty &&
-                  _cityFocusNode.hasFocus)
-                IconButton(
-                  onPressed: () {
-                    _cityController.clear();
-                    setState(() {
-                      _citySuggestions = const [];
-                      _showCitySuggestions = false;
-                    });
-                  },
-                  icon: Icon(
-                    Icons.close_rounded,
-                    size: 18.w,
-                    color: const Color(0xFF7A8A9E),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        if (_showCitySuggestions && _citySuggestions.isNotEmpty) ...[
-          8.verticalSpace,
-          Container(
-            width: double.infinity,
-            constraints: BoxConstraints(maxHeight: 190.h),
+        InkWell(
+          onTap: _openCityPicker,
+          borderRadius: BorderRadius.circular(25.r),
+          child: Container(
+            height: 50.h,
+            padding: EdgeInsets.symmetric(horizontal: 14.w),
             decoration: BoxDecoration(
               color: AppColors.white,
-              borderRadius: BorderRadius.circular(16.r),
-              border: Border.all(color: const Color(0xFFE5ECF4)),
+              borderRadius: BorderRadius.circular(25.r),
               boxShadow: const [
                 BoxShadow(
-                  color: Color(0x0D102A50),
-                  blurRadius: 12,
-                  offset: Offset(0, 4),
+                  color: Color(0x06102A50),
+                  blurRadius: 8,
+                  offset: Offset(0, 2),
                 ),
               ],
             ),
-            child: ListView.separated(
-              shrinkWrap: true,
-              padding: EdgeInsets.symmetric(vertical: 4.h),
-              itemCount: _citySuggestions.length,
-              separatorBuilder: (_, __) => const Divider(
-                height: 1,
-                thickness: 1,
-                indent: 14,
-                endIndent: 14,
-                color: Color(0xFFF3F6FA),
-              ),
-              itemBuilder: (context, index) {
-                final city = _citySuggestions[index];
-                return InkWell(
-                  canRequestFocus: false,
-                  onTap: () => _selectCitySuggestion(city),
-                  child: Padding(
-                    padding:
-                        EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.location_on_outlined,
-                          size: 16.w,
-                          color: const Color(0xFF7A8A9E),
-                        ),
-                        8.horizontalSpace,
-                        Expanded(
-                          child: Text(
-                            city,
-                            style: TextStyle(
-                              fontFamily: AppTypography.poppinsFont,
-                              fontSize: 13.5.sp,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.darkNavy,
-                            ),
-                          ),
-                        ),
-                      ],
+            child: Row(
+              children: [
+                Icon(
+                  Icons.location_city_outlined,
+                  size: 20.w,
+                  color: const Color(0xFF7A8A9E),
+                ),
+                10.horizontalSpace,
+                Expanded(
+                  child: Text(
+                    cityLabel.isNotEmpty ? cityLabel : 'Select city',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: AppTypography.poppinsFont,
+                      fontSize: 14.sp,
+                      fontWeight:
+                          cityLabel.isNotEmpty ? FontWeight.w600 : FontWeight.w400,
+                      color: cityLabel.isNotEmpty
+                          ? AppColors.darkNavy
+                          : const Color(0xFF8A99AD),
                     ),
                   ),
-                );
-              },
+                ),
+                4.horizontalSpace,
+                Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 20.w,
+                  color: const Color(0xFF9AA5B5),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ],
     );
   }

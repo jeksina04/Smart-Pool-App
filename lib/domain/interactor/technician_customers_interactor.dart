@@ -18,3 +18,19 @@ class GetTechnicianCustomers {
     );
   }
 }
+
+class CreateTechnicianCustomer {
+  final TechnicianRoutesRepo _repo;
+
+  CreateTechnicianCustomer(this._repo);
+
+  Future<CreateTechnicianCustomerResModel> call({
+    required Map<String, dynamic> body,
+    String? idempotencyKey,
+  }) {
+    return _repo.createCustomer(
+      body: body,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+}

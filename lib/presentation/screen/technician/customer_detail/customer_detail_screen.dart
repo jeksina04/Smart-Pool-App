@@ -247,7 +247,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   }
 
   String _sanitizePhone(String phone) {
-    final cleaned = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+    final cleaned = MiscService.sanitizePhoneNumber(phone);
     return cleaned.isNotEmpty ? cleaned : phone.trim();
   }
 

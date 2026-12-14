@@ -147,6 +147,10 @@ abstract class TechnicianRoutesDataSource {
     String? search,
     bool onMyRoute = false,
   });
+  Future<CreateTechnicianCustomerResModel> createCustomer({
+    required Map<String, dynamic> body,
+    String? idempotencyKey,
+  });
   Future<TechnicianCustomerDetailResModel> getCustomerDetail(
       String customerId);
   Future<TechnicianCustomerVisitsResModel> getCustomerVisits({
