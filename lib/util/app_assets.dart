@@ -57,4 +57,6 @@ abstract class AppAssets {
   static const String icSend = 'assets/drawables/ic_send.svg';
   static const String icClose = 'assets/drawables/ic_close.svg';
   static const String icPhotos = 'assets/drawables/ic_photos.svg';
+
+  static const String icTransfer = 'assets/drawables/ic_transfer.svg';
 }

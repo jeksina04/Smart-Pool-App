@@ -655,4 +655,51 @@ abstract class AppTypography {
     color: AppColors.darkNavy,
   );
 
+  /// Payment due text: 13sp, weight 700, color #A12525
+  static TextStyle get paymentDue => TextStyle(
+        fontFamily: poppinsFont,
+        fontSize: 13.sp,
+        fontWeight: FontWeight.w700,
+        color: AppColors.notificationAlertText,
+      );
+
+  /// Other Ways to pay text: 13.33sp, weight 400, color #000000
+  static TextStyle get otherWaysToPay => TextStyle(
+        fontFamily: poppinsFont,
+        fontSize: 13.33.sp,
+        fontWeight: FontWeight.w400,
+        color: AppColors.black,
+      );
+
+  /// Cheapest text: 13sp, weight 400, color #157A4C
+  static TextStyle get cheapestText => TextStyle(
+        fontFamily: poppinsFont,
+        fontSize: 13.sp,
+        fontWeight: FontWeight.w400,
+        color: AppColors.inRangeGreen,
+      );
+
+  /// How to Pay Info Banner text: 12.5sp, weight 600, color #157A4C
+  static TextStyle get howToPayInfoBannerText => TextStyle(
+        fontFamily: poppinsFont,
+        fontSize: 12.5.sp,
+        fontWeight: FontWeight.w600,
+        color: AppColors.inRangeGreen,
+      );
+
+  /// How to Pay Info Banner Bold text: 12.5sp, weight 600, color #157A4C
+  static TextStyle get howToPayInfoBannerBoldText => TextStyle(
+        fontFamily: poppinsFont,
+        fontSize: 12.5.sp,
+        fontWeight: FontWeight.w900,
+        color: AppColors.inRangeGreen,
+      );
+
+  /// Default text: 11.sp, weight: 600, color #0D5BC4
+  static TextStyle get defaultText => TextStyle(
+        fontFamily: poppinsFont,
+        fontSize: 11.sp,
+        fontWeight: FontWeight.w600,
+        color: AppColors.infoBannerText,
+      );
 }
