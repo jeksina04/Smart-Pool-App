@@ -46,6 +46,7 @@ import 'domain/interactor/technician_roles_interactor.dart';
 import 'domain/interactor/technician_shopping_list_interactor.dart';
 import 'domain/interactor/technician_send_location_interactor.dart';
 import 'domain/interactor/technician_sync_flush_interactor.dart';
+import 'domain/interactor/technician_sync_status_interactor.dart';
 import 'domain/interactor/technician_today_routes_interactor.dart';
 import 'domain/interactor/technician_update_route_order_interactor.dart';
 import 'domain/interactor/technician_visit_brief_interactor.dart';
@@ -158,6 +159,14 @@ void registerDi() {
       GetTechnicianWorkOrders(technicianRoutesRepo);
   final createTechnicianWorkOrder =
       CreateTechnicianWorkOrder(technicianRoutesRepo);
+  final getTechnicianWorkOrderDetail =
+      GetTechnicianWorkOrderDetail(technicianRoutesRepo);
+  final addTechnicianWorkOrderPhoto =
+      AddTechnicianWorkOrderPhoto(technicianRoutesRepo);
+  final toggleTechnicianWorkOrderChecklist =
+      ToggleTechnicianWorkOrderChecklist(technicianRoutesRepo);
+  final completeTechnicianWorkOrder =
+      CompleteTechnicianWorkOrder(technicianRoutesRepo);
   final getTechnicianCustomers =
       GetTechnicianCustomers(technicianRoutesRepo);
   final createTechnicianCustomer =
@@ -181,6 +190,9 @@ void registerDi() {
   final getTechnicianEndOfDay = GetTechnicianEndOfDay(technicianRoutesRepo);
   final clockOutTechnicianShift = ClockOutTechnicianShift(technicianRoutesRepo);
   final flushTechnicianSyncQueue = FlushTechnicianSyncQueue(technicianRoutesRepo);
+  final getTechnicianSyncStatus = GetTechnicianSyncStatus(technicianRoutesRepo);
+  final getTechnicianDevices = GetTechnicianDevices(technicianRoutesRepo);
+  final registerTechnicianDevice = RegisterTechnicianDevice(technicianRoutesRepo);
   final getTechnicianVisitDetail = GetTechnicianVisitDetail(technicianRoutesRepo);
   final sendTechnicianOnMyWay = SendTechnicianOnMyWay(technicianRoutesRepo);
   final getTechnicianPoolEquipment = GetTechnicianPoolEquipment(technicianRoutesRepo);
@@ -240,6 +252,14 @@ void registerDi() {
       markAllTechnicianNotificationsRead);
   getIt.registerSingleton<GetTechnicianWorkOrders>(getTechnicianWorkOrders);
   getIt.registerSingleton<CreateTechnicianWorkOrder>(createTechnicianWorkOrder);
+  getIt.registerSingleton<GetTechnicianWorkOrderDetail>(
+      getTechnicianWorkOrderDetail);
+  getIt.registerSingleton<AddTechnicianWorkOrderPhoto>(
+      addTechnicianWorkOrderPhoto);
+  getIt.registerSingleton<ToggleTechnicianWorkOrderChecklist>(
+      toggleTechnicianWorkOrderChecklist);
+  getIt.registerSingleton<CompleteTechnicianWorkOrder>(
+      completeTechnicianWorkOrder);
   getIt.registerSingleton<GetTechnicianCustomers>(getTechnicianCustomers);
   getIt.registerSingleton<CreateTechnicianCustomer>(createTechnicianCustomer);
   getIt.registerSingleton<GetTechnicianCustomerDetail>(
@@ -261,6 +281,9 @@ void registerDi() {
   getIt.registerSingleton<GetTechnicianEndOfDay>(getTechnicianEndOfDay);
   getIt.registerSingleton<ClockOutTechnicianShift>(clockOutTechnicianShift);
   getIt.registerSingleton<FlushTechnicianSyncQueue>(flushTechnicianSyncQueue);
+  getIt.registerSingleton<GetTechnicianSyncStatus>(getTechnicianSyncStatus);
+  getIt.registerSingleton<GetTechnicianDevices>(getTechnicianDevices);
+  getIt.registerSingleton<RegisterTechnicianDevice>(registerTechnicianDevice);
   getIt.registerSingleton<GetTechnicianVisitDetail>(getTechnicianVisitDetail);
   getIt.registerSingleton<SendTechnicianOnMyWay>(sendTechnicianOnMyWay);
   getIt.registerSingleton<GetTechnicianPoolEquipment>(getTechnicianPoolEquipment);
@@ -321,6 +344,10 @@ void registerDi() {
         markAllTechnicianNotificationsRead: markAllTechnicianNotificationsRead,
         getTechnicianWorkOrders: getTechnicianWorkOrders,
         createTechnicianWorkOrder: createTechnicianWorkOrder,
+        getTechnicianWorkOrderDetail: getTechnicianWorkOrderDetail,
+        addTechnicianWorkOrderPhoto: addTechnicianWorkOrderPhoto,
+        toggleTechnicianWorkOrderChecklist: toggleTechnicianWorkOrderChecklist,
+        completeTechnicianWorkOrder: completeTechnicianWorkOrder,
         getTechnicianCustomers: getTechnicianCustomers,
         createTechnicianCustomer: createTechnicianCustomer,
         getTechnicianCustomerDetail: getTechnicianCustomerDetail,
@@ -335,6 +362,9 @@ void registerDi() {
         getTechnicianEndOfDay: getTechnicianEndOfDay,
         clockOutTechnicianShift: clockOutTechnicianShift,
         flushTechnicianSyncQueue: flushTechnicianSyncQueue,
+        getTechnicianSyncStatus: getTechnicianSyncStatus,
+        getTechnicianDevices: getTechnicianDevices,
+        registerTechnicianDevice: registerTechnicianDevice,
         getTechnicianVisitDetail: getTechnicianVisitDetail,
         patchTechnicianVisit: patchTechnicianVisit,
         calculateWaterLsi: calculateWaterLsi,

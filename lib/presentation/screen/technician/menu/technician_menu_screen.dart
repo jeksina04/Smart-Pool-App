@@ -71,9 +71,10 @@ class TechnicianMenuScreen extends StatelessWidget {
         ? technicianRole!.trim()
         : (resolvedProfile?.formattedRoleWithBadge() ?? '');
 
-    final effectiveAvatarUrl = (avatarUrl?.trim().isNotEmpty ?? false)
-        ? avatarUrl!.trim()
-        : (resolvedProfile?.resolvedAvatarUrl ?? loginPerson?.avatarUrl);
+    final effectiveAvatarUrl =
+        TechnicianProfileData.resolveAvatarUrl(avatarUrl) ??
+            resolvedProfile?.resolvedAvatarUrl ??
+            TechnicianProfileData.resolveAvatarUrl(loginPerson?.avatarUrl);
 
     final effectiveInitials = (initials?.trim().isNotEmpty ?? false)
         ? initials!.trim()

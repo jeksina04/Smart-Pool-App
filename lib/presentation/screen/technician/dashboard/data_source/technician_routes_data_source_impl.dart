@@ -26,6 +26,7 @@ import 'package:flutter_skeleton/domain/model/technician_pool_equipment_model.da
 import 'package:flutter_skeleton/domain/model/technician_pool_health_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_profile_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_sync_flush_model.dart';
+import 'package:flutter_skeleton/domain/model/technician_sync_status_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_today_routes_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_visit_brief_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_visit_complete_model.dart';
@@ -305,6 +306,61 @@ class TechnicianRoutesDataSourceImpl extends TechnicianRoutesDataSource with Api
     );
 
     return TechnicianSyncFlushResModel.fromJson(data);
+  }
+
+  @override
+  Future<TechnicianSyncStatusResModel> getSyncStatus({
+    required String deviceId,
+  }) async {
+    var data = await execute(
+      apiCaller.get(
+        url: api_constants.technicianSyncStatus,
+        queryParams: <String, dynamic>{'deviceId': deviceId},
+      ),
+    );
+
+    return TechnicianSyncStatusResModel.fromJson(data);
+  }
+
+  @override
+  Future<TechnicianDevicesResModel> getDevices() async {
+    var data = await execute(
+      apiCaller.get(
+        url: api_constants.technicianDevices,
+      ),
+    );
+
+    return TechnicianDevicesResModel.fromJson(data);
+  }
+
+  @override
+  Future<TechnicianRegisterDeviceResModel> registerDevice({
+    required String deviceId,
+    required String platform,
+    required String deviceModel,
+    required String appVersion,
+    String? pushToken,
+    required bool isPrimaryForRoute,
+    String? idempotencyKey,
+  }) async {
+    final payload = <String, dynamic>{
+      'deviceId': deviceId,
+      'platform': platform,
+      'deviceModel': deviceModel,
+      'appVersion': appVersion,
+      'isPrimaryForRoute': isPrimaryForRoute,
+      if (pushToken != null && pushToken.trim().isNotEmpty)
+        'pushToken': pushToken.trim(),
+    };
+    var data = await execute(
+      apiCaller.post(
+        url: api_constants.technicianDevices,
+        data: payload,
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
+    );
+
+    return TechnicianRegisterDeviceResModel.fromJson(data);
   }
 
   TechnicianVisitDetailResModel _parseAndCacheVisitDetailResponse(
@@ -920,6 +976,77 @@ class TechnicianRoutesDataSourceImpl extends TechnicianRoutesDataSource with Api
       ),
     );
     return CreateTechnicianWorkOrderResModel.fromJson(data);
+  }
+
+  @override
+  Future<TechnicianWorkOrderDetailResModel> getWorkOrderDetail(
+      String workOrderId) async {
+    final data = await execute(
+      apiCaller.get(
+        url: '${api_constants.technicianWorkOrders}/${workOrderId.trim()}',
+      ),
+    );
+    return TechnicianWorkOrderDetailResModel.fromJson(data);
+  }
+
+  @override
+  Future<TechnicianWorkOrderPhotosResModel> addWorkOrderPhoto({
+    required String workOrderId,
+    required String storageKey,
+    String? idempotencyKey,
+  }) async {
+    final data = await execute(
+      apiCaller.post(
+        url:
+            '${api_constants.technicianWorkOrders}/${workOrderId.trim()}/photos',
+        data: <String, dynamic>{
+          'storageKey': storageKey.trim(),
+        },
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
+    );
+    return TechnicianWorkOrderPhotosResModel.fromJson(data);
+  }
+
+  @override
+  Future<TechnicianWorkOrderDetailResModel> toggleWorkOrderChecklistItem({
+    required String workOrderId,
+    required String itemId,
+    required bool done,
+    String? idempotencyKey,
+  }) async {
+    final data = await execute(
+      apiCaller.post(
+        url:
+            '${api_constants.technicianWorkOrders}/${workOrderId.trim()}/checklist',
+        data: <String, dynamic>{
+          'itemId': itemId.trim(),
+          'done': done,
+        },
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
+    );
+    return TechnicianWorkOrderDetailResModel.fromJson(data);
+  }
+
+  @override
+  Future<TechnicianWorkOrderDetailResModel> completeWorkOrder({
+    required String workOrderId,
+    String? note,
+    String? idempotencyKey,
+  }) async {
+    final trimmedNote = note?.trim() ?? '';
+    final data = await execute(
+      apiCaller.post(
+        url:
+            '${api_constants.technicianWorkOrders}/${workOrderId.trim()}/complete',
+        data: <String, dynamic>{
+          if (trimmedNote.isNotEmpty) 'note': trimmedNote,
+        },
+        headers: _idempotencyHeaders(idempotencyKey),
+      ),
+    );
+    return TechnicianWorkOrderDetailResModel.fromJson(data);
   }
 
   @override

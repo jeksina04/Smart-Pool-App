@@ -18,6 +18,7 @@ import '../model/technician_pool_equipment_model.dart';
 import '../model/technician_pool_health_model.dart';
 import '../model/technician_profile_model.dart';
 import '../model/technician_sync_flush_model.dart';
+import '../model/technician_sync_status_model.dart';
 import '../model/technician_today_routes_model.dart';
 import '../model/technician_visit_brief_model.dart';
 import '../model/technician_visit_complete_model.dart';
@@ -72,6 +73,19 @@ abstract class TechnicianRoutesDataSource {
     required int cursor,
     required int queueRemaining,
     required List<Map<String, dynamic>> items,
+    String? idempotencyKey,
+  });
+  Future<TechnicianSyncStatusResModel> getSyncStatus({
+    required String deviceId,
+  });
+  Future<TechnicianDevicesResModel> getDevices();
+  Future<TechnicianRegisterDeviceResModel> registerDevice({
+    required String deviceId,
+    required String platform,
+    required String deviceModel,
+    required String appVersion,
+    String? pushToken,
+    required bool isPrimaryForRoute,
     String? idempotencyKey,
   });
   Future<TechnicianVisitDetailResModel> getVisitDetail(String visitId);
@@ -192,6 +206,24 @@ abstract class TechnicianRoutesDataSource {
     int? roughPriceInCents,
     required bool needsQuoteFirst,
     List<String>? photoKeys,
+    String? idempotencyKey,
+  });
+  Future<TechnicianWorkOrderDetailResModel> getWorkOrderDetail(
+      String workOrderId);
+  Future<TechnicianWorkOrderPhotosResModel> addWorkOrderPhoto({
+    required String workOrderId,
+    required String storageKey,
+    String? idempotencyKey,
+  });
+  Future<TechnicianWorkOrderDetailResModel> toggleWorkOrderChecklistItem({
+    required String workOrderId,
+    required String itemId,
+    required bool done,
+    String? idempotencyKey,
+  });
+  Future<TechnicianWorkOrderDetailResModel> completeWorkOrder({
+    required String workOrderId,
+    String? note,
     String? idempotencyKey,
   });
 

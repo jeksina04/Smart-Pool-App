@@ -5,11 +5,11 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_skeleton/data/api/api_caller.dart';
 import 'package:flutter_skeleton/data/api/api_service.dart';
-import 'package:flutter_skeleton/data/storage/storage.dart';
 import 'package:flutter_skeleton/domain/interactor/interactor.dart';
 import 'package:flutter_skeleton/domain/model/technician_end_of_day_model.dart';
 import 'package:flutter_skeleton/presentation/custom/full_screen_loader.dart';
 import 'package:flutter_skeleton/presentation/service/technician_location_tracker.dart';
+import 'package:flutter_skeleton/presentation/service/technician_sync_service.dart';
 import 'package:flutter_skeleton/util/app_assets.dart';
 import 'package:flutter_skeleton/util/app_colors.dart';
 import 'package:flutter_skeleton/util/app_typography.dart';
@@ -39,7 +39,6 @@ class _EndOfDayScreenState extends State<EndOfDayScreen> {
   bool _isLoading = true;
   bool _isSyncing = false;
   bool _isClockingOut = false;
-  late bool _hasSyncedNow;
   String? _errorMessage;
   String? _pendingSyncIdempotencyKey;
   String? _pendingClockOutIdempotencyKey;
@@ -48,7 +47,6 @@ class _EndOfDayScreenState extends State<EndOfDayScreen> {
   @override
   void initState() {
     super.initState();
-    _hasSyncedNow = widget.initialSynced;
     _fetchEndOfDay();
   }
 
@@ -77,12 +75,10 @@ class _EndOfDayScreenState extends State<EndOfDayScreen> {
     }
   }
 
-  int get _pendingCount {
-    if (_hasSyncedNow) return 0;
-    final serverCount = _data?.serverSeesPending ?? 0;
-    final localCount = GetIt.I.get<StorageService>().offlineSyncQueue.length;
-    return serverCount > localCount ? serverCount : localCount;
-  }
+  TechnicianLocalQueueCounts get _localCounts =>
+      TechnicianSyncService.instance.getLocalQueueCounts();
+
+  int get _pendingCount => _localCounts.total;
 
   bool get _hasPendingWork => _pendingCount > 0;
 
@@ -97,46 +93,54 @@ class _EndOfDayScreenState extends State<EndOfDayScreen> {
     if (_isSyncing) return;
 
     _pendingSyncIdempotencyKey ??= ApiService.generateUuidV4();
-    final storage = GetIt.I.get<StorageService>();
-    final deviceId = storage.techDeviceId;
-    final queuedItems = storage.offlineSyncQueue;
 
     setState(() {
       _isSyncing = true;
     });
 
     try {
-      await GetIt.I.get<Interactor>().flushTechnicianSyncQueue(
-            deviceId: deviceId,
-            cursor: 0,
-            queueRemaining: _pendingCount,
-            items: queuedItems,
-            idempotencyKey: _pendingSyncIdempotencyKey,
-          );
+      final outcome = await TechnicianSyncService.instance.syncNow(
+        idempotencyKey: _pendingSyncIdempotencyKey,
+      );
       if (!mounted) return;
 
       _pendingSyncIdempotencyKey = null;
-      storage.clearOfflineSyncQueue();
       setState(() {
-        _hasSyncedNow = true;
-        _data?.serverSeesPending = 0;
+        if (outcome.allCleared) {
+          _data?.serverSeesPending = 0;
+        }
         _isSyncing = false;
       });
+
+      final String toastMsg;
+      if (outcome.rejectedMessages.isNotEmpty) {
+        toastMsg = outcome.rejectedMessages.first;
+      } else if (outcome.retryMessages.isNotEmpty) {
+        toastMsg = outcome.retryMessages.first;
+      } else if (outcome.allCleared) {
+        toastMsg = 'Everything is synced with the office.';
+      } else {
+        toastMsg = 'Could not sync — try again when you have signal.';
+      }
+
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Everything is synced with the office.'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(toastMsg),
+          duration: const Duration(seconds: 3),
         ),
       );
-      _fetchEndOfDay();
+      if (outcome.allCleared) {
+        _fetchEndOfDay();
+      }
     } catch (e) {
       if (!mounted) return;
       // Retain _pendingSyncIdempotencyKey so retries reuse the same UUID.
       setState(() {
         _isSyncing = false;
       });
-      final msg =
-          e is HttpException ? e.message : 'Sync failed. Please try again.';
+      final msg = e is HttpException
+          ? e.message
+          : 'Could not sync — try again when you have signal.';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(msg),
@@ -564,6 +568,18 @@ class _EndOfDayScreenState extends State<EndOfDayScreen> {
   }
 
   Widget _buildSyncWarningBanner(int pendingCount) {
+    final counts = _localCounts;
+    final parts = <String>[
+      if (counts.jobs > 0) '${counts.jobs} ${counts.jobs == 1 ? 'job' : 'jobs'}',
+      if (counts.photos > 0)
+        '${counts.photos} ${counts.photos == 1 ? 'photo' : 'photos'}',
+      if (counts.items > 0)
+        '${counts.items} ${counts.items == 1 ? 'item' : 'items'}',
+    ];
+    final summary = parts.isNotEmpty
+        ? '${parts.join(' and ')} ${pendingCount == 1 ? 'is' : 'are'} still on this phone. '
+        : '$pendingCount pending ${pendingCount == 1 ? 'item is' : 'items are'} still on this phone. ';
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
@@ -596,8 +612,7 @@ class _EndOfDayScreenState extends State<EndOfDayScreen> {
                 ),
                 children: [
                   TextSpan(
-                    text:
-                        '$pendingCount pending ${pendingCount == 1 ? 'item is' : 'items are'} still on this phone. ',
+                    text: summary,
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   const TextSpan(

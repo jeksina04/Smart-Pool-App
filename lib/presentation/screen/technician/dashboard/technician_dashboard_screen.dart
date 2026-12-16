@@ -564,6 +564,16 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
             key: _scaffoldKey,
       backgroundColor: const Color(0xFFF7FAFC),
       drawerEnableOpenDragGesture: true,
+      onDrawerChanged: (isOpened) {
+        if (!isOpened) return;
+        final latestProfile =
+            GetIt.I.get<StorageService>().technicianProfile?.data;
+        if (latestProfile != null && mounted) {
+          setState(() {
+            _profileData = latestProfile;
+          });
+        }
+      },
       drawer: Drawer(
         width: 290.w,
         child: TechnicianMenuScreen(
@@ -837,67 +847,15 @@ class _TechnicianDashboardScreenState extends State<TechnicianDashboardScreen> {
             ),
           ),
         ),
-        // Bottom Fixed Container: Tell the office & Start route button
+        // Bottom Fixed Container: Start route button
         Container(
           padding: EdgeInsets.fromLTRB(20.w, 10.h, 20.w, 12.h),
           decoration: const BoxDecoration(
             color: Color(0xFFF7FAFC),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildRunningLateButton(),
-              12.verticalSpace,
-              _buildStartRouteButton(stops),
-            ],
-          ),
+          child: _buildStartRouteButton(stops),
         ),
       ],
-    );
-  }
-
-  Widget _buildRunningLateButton() {
-    return Container(
-      width: double.infinity,
-      height: 52.h,
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(26.r),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x08102A50),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {},
-          borderRadius: BorderRadius.circular(26.r),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.notifications_none_rounded,
-                size: 20.w,
-                color: AppColors.darkNavy,
-              ),
-              8.horizontalSpace,
-              Text(
-                'Tell the office I am running late',
-                style: TextStyle(
-                  fontFamily: AppTypography.poppinsFont,
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.darkNavy,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 

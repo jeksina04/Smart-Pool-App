@@ -9,6 +9,7 @@ import 'package:flutter_skeleton/presentation/screen/customer/filter_deep_clean/
 import 'package:get_it/get_it.dart';
 
 import '../../domain/interactor/interactor.dart';
+import '../../domain/model/technician_shopping_list_model.dart';
 import '../screen/customer/approve_quote/approve_quote_page.dart';
 import '../screen/customer/dashboard/dashboard_page.dart';
 import '../screen/customer/equipment_inspection/equipment_inspection_page.dart';
@@ -421,10 +422,15 @@ Route? onGenerateRoute(RouteSettings settings) {
           : (settings.arguments is Map
               ? Map<String, dynamic>.from(settings.arguments as Map)
               : null);
+      final rawInitial = args?['initialSelectedItems'];
       page = ShoppingListScreen(
         stopId: args?['stopId']?.toString(),
         visitId: args?['visitId']?.toString(),
+        workOrderId: args?['workOrderId']?.toString(),
         customerName: args?['customerName']?.toString(),
+        initialSelectedItems: rawInitial is List<ShoppingListItemDto>
+            ? rawInitial
+            : const [],
       );
       break;
     case Routes.technicianServiceHistory:
@@ -664,6 +670,7 @@ Route? onGenerateRoute(RouteSettings settings) {
     case Routes.techWorkOrderDetail:
       final args = settings.arguments as Map<String, dynamic>?;
       page = TechWorkOrderDetailScreen(
+        workOrderId: args?['workOrderId']?.toString(),
         orderNumber: args?['orderNumber'] ?? 'WO #1042',
         customer: args?['customer'],
         type: args?['type'] ?? 'Repair',

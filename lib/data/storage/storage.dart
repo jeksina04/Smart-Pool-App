@@ -393,6 +393,17 @@ class StorageService {
     }
   }
 
+  int get syncCursor {
+    final val = _box.get(syncCursorKey);
+    if (val is int) return val;
+    if (val is String) return int.tryParse(val) ?? 0;
+    return 0;
+  }
+
+  set syncCursor(int value) {
+    _box.put(syncCursorKey, value);
+  }
+
   List<Map<String, dynamic>> get offlineSyncQueue {
     final raw = _box.get(offlineSyncQueueKey);
     if (raw is! String || raw.isEmpty) return const [];
@@ -410,14 +421,50 @@ class StorageService {
 
   void enqueueOfflineAction(Map<String, dynamic> item) {
     final current = List<Map<String, dynamic>>.from(offlineSyncQueue);
-    final key = item['idempotencyKey']?.toString();
-    if (key != null &&
-        key.isNotEmpty &&
-        current.any((e) => e['idempotencyKey']?.toString() == key)) {
+    final normalized = Map<String, dynamic>.from(item);
+    final existingClientUuid = normalized['clientUuid']?.toString().trim() ?? '';
+    final existingIdemKey =
+        normalized['idempotencyKey']?.toString().trim() ?? '';
+    if (existingClientUuid.isEmpty && existingIdemKey.isNotEmpty) {
+      normalized['clientUuid'] = existingIdemKey;
+    } else if (existingClientUuid.isEmpty) {
+      normalized['clientUuid'] = ApiService.generateUuidV4();
+    }
+    final clientUuid = normalized['clientUuid']?.toString() ?? '';
+    final key = normalized['idempotencyKey']?.toString();
+    if ((key != null &&
+            key.isNotEmpty &&
+            current.any((e) => e['idempotencyKey']?.toString() == key)) ||
+        (clientUuid.isNotEmpty &&
+            current.any((e) => e['clientUuid']?.toString() == clientUuid))) {
       return;
     }
-    current.add(item);
+    current.add(normalized);
     _box.put(offlineSyncQueueKey, json.encode(current));
+  }
+
+  void removeOfflineSyncItems(Set<String> clientUuids) {
+    if (clientUuids.isEmpty) return;
+    final current = List<Map<String, dynamic>>.from(offlineSyncQueue);
+    current.removeWhere((e) {
+      final cu = e['clientUuid']?.toString().trim() ?? '';
+      final ik = e['idempotencyKey']?.toString().trim() ?? '';
+      return (cu.isNotEmpty && clientUuids.contains(cu)) ||
+          (ik.isNotEmpty && clientUuids.contains(ik));
+    });
+    if (current.isEmpty) {
+      _box.delete(offlineSyncQueueKey);
+    } else {
+      _box.put(offlineSyncQueueKey, json.encode(current));
+    }
+  }
+
+  void replaceOfflineSyncQueue(List<Map<String, dynamic>> items) {
+    if (items.isEmpty) {
+      _box.delete(offlineSyncQueueKey);
+    } else {
+      _box.put(offlineSyncQueueKey, json.encode(items));
+    }
   }
 
   void clearOfflineSyncQueue() {
@@ -535,6 +582,51 @@ class StorageService {
       _box.delete(pendingVisitMediaKey);
     } else {
       _box.put(pendingVisitMediaKey, json.encode(current));
+    }
+  }
+
+  List<Map<String, dynamic>> getWorkOrderSelectedParts(String workOrderId) {
+    final target = workOrderId.trim();
+    if (target.isEmpty) return const [];
+    final raw = _box.get(workOrderSelectedPartsKey);
+    if (raw is! String || raw.isEmpty) return const [];
+    try {
+      final decoded = json.decode(raw);
+      if (decoded is Map && decoded[target] is List) {
+        return (decoded[target] as List)
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
+    } catch (_) {}
+    return const [];
+  }
+
+  void saveWorkOrderSelectedParts(
+    String workOrderId,
+    List<Map<String, dynamic>> items,
+  ) {
+    final target = workOrderId.trim();
+    if (target.isEmpty) return;
+    Map<String, dynamic> map = <String, dynamic>{};
+    final raw = _box.get(workOrderSelectedPartsKey);
+    if (raw is String && raw.isNotEmpty) {
+      try {
+        final decoded = json.decode(raw);
+        if (decoded is Map) {
+          map = Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {}
+    }
+    if (items.isEmpty) {
+      map.remove(target);
+    } else {
+      map[target] = items;
+    }
+    if (map.isEmpty) {
+      _box.delete(workOrderSelectedPartsKey);
+    } else {
+      _box.put(workOrderSelectedPartsKey, json.encode(map));
     }
   }
 

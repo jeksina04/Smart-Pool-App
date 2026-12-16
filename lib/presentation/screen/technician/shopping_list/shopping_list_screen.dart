@@ -19,6 +19,18 @@ import 'widgets/add_item_bottom_sheet.dart';
 import 'widgets/shopping_item_row.dart';
 import 'widgets/shopping_list_header_bar.dart';
 
+class ShoppingListPopResult {
+  final String? stopId;
+  final List<ShoppingListItemDto> items;
+  final Set<String> toggledItemIds;
+
+  const ShoppingListPopResult({
+    this.stopId,
+    this.items = const [],
+    this.toggledItemIds = const {},
+  });
+}
+
 /// Screen: "T14 · Items needed / Shopping List"
 /// Loads GET /api/mob/technician/shopping-list(?stopId=...), toggles installed
 /// status via PATCH /api/mob/technician/shopping-list/{id}, and opens T15
@@ -26,13 +38,17 @@ import 'widgets/shopping_list_header_bar.dart';
 class ShoppingListScreen extends StatefulWidget {
   final String? stopId;
   final String? visitId;
+  final String? workOrderId;
   final String? customerName;
+  final List<ShoppingListItemDto> initialSelectedItems;
 
   const ShoppingListScreen({
     super.key,
     this.stopId,
     this.visitId,
+    this.workOrderId,
     this.customerName,
+    this.initialSelectedItems = const [],
   });
 
   @override
@@ -48,10 +64,17 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
   bool _isLoading = true;
   String? _errorMessage;
   final Set<String> _updatingItemIds = {};
+  final Set<String> _sessionToggledIds = {};
 
   @override
   void initState() {
     super.initState();
+    for (final selected in widget.initialSelectedItems) {
+      final id = selected.id?.trim() ?? '';
+      if (id.isNotEmpty && selected.installed) {
+        _sessionToggledIds.add(id);
+      }
+    }
     _resolvedStopId = _resolveInitialStopId();
     _loadShoppingList();
   }
@@ -114,11 +137,34 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
         return;
       }
 
+      final mergedItems = List<ShoppingListItemDto>.from(data.items);
+      final prepended = <ShoppingListItemDto>[];
+      for (final selected in widget.initialSelectedItems) {
+        final selectedId = selected.id?.trim() ?? '';
+        if (selectedId.isEmpty) continue;
+        final existingIdx =
+            mergedItems.indexWhere((e) => e.id?.trim() == selectedId);
+        if (existingIdx < 0) {
+          prepended.add(
+            selected.installed
+                ? selected
+                : selected.copyWith(installed: true, status: 'used'),
+          );
+        } else if (!mergedItems[existingIdx].installed &&
+            _sessionToggledIds.contains(selectedId)) {
+          mergedItems[existingIdx] = mergedItems[existingIdx]
+              .copyWith(installed: true, status: 'used');
+        }
+      }
+      if (prepended.isNotEmpty) {
+        mergedItems.insertAll(0, prepended);
+      }
+
       setState(() {
         _resolvedStopId = data.stopId?.trim().isNotEmpty == true
             ? data.stopId!.trim()
             : _resolvedStopId;
-        _items = List<ShoppingListItemDto>.from(data.items);
+        _items = mergedItems;
         _notes = List<ShoppingListItemDto>.from(data.notes);
         _billedInstalledTotalInCents = data.billedInstalledTotalInCents ??
             _computeBilledInstalledTotal(_items);
@@ -210,6 +256,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
       final updated = res.item;
       setState(() {
         _updatingItemIds.remove(itemId);
+        _sessionToggledIds.add(itemId);
         if (updated != null) {
           final currentIndex =
               _items.indexWhere((element) => element.id == itemId);
@@ -247,10 +294,22 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
       if (item.isNoteOnly) {
         _notes = [..._notes, item];
       } else {
+        final addedId = item.id?.trim() ?? '';
+        if (addedId.isNotEmpty) {
+          _sessionToggledIds.add(addedId);
+        }
         _items = [..._items, item];
         _billedInstalledTotalInCents = _computeBilledInstalledTotal(_items);
       }
     });
+  }
+
+  ShoppingListPopResult _buildPopResult() {
+    return ShoppingListPopResult(
+      stopId: _resolvedStopId,
+      items: List<ShoppingListItemDto>.from(_items),
+      toggledItemIds: Set<String>.from(_sessionToggledIds),
+    );
   }
 
   void _showAddItemDialog() {
@@ -267,16 +326,23 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
       return const FullScreenLoader();
     }
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF7FAFC),
-      body: SafeArea(
-        child: Column(
-          children: [
-            /// Header bar with back button, title, and + button
-            ShoppingListHeaderBar(
-              onBack: () => Navigator.of(context).maybePop(),
-              onAdd: _showAddItemDialog,
-            ),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          Navigator.of(context).pop(_buildPopResult());
+        }
+      },
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF7FAFC),
+        body: SafeArea(
+          child: Column(
+            children: [
+              /// Header bar with back button, title, and + button
+              ShoppingListHeaderBar(
+                onBack: () => Navigator.of(context).pop(_buildPopResult()),
+                onAdd: _showAddItemDialog,
+              ),
 
             /// Body Content
             Expanded(
@@ -412,6 +478,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 

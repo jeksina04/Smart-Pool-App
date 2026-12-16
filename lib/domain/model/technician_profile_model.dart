@@ -164,9 +164,13 @@ class TechnicianProfileData {
     return initialsFromName(displayName);
   }
 
-  String? get resolvedAvatarUrl {
-    final raw = avatarUrl?.trim();
-    if (raw == null || raw.isEmpty) return null;
+  String? get resolvedAvatarUrl => resolveAvatarUrl(avatarUrl);
+
+  static String? resolveAvatarUrl(String? rawUrl) {
+    final raw = rawUrl?.trim();
+    if (raw == null || raw.isEmpty || raw.toLowerCase() == 'null') {
+      return null;
+    }
     if (raw.startsWith('http://') || raw.startsWith('https://')) {
       return raw;
     }
