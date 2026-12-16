@@ -1,5 +1,6 @@
 import 'app_config_interactor.dart';
 import 'countries_interactor.dart';
+import 'legal_documents_interactor.dart';
 import 'location_lookup_interactor.dart';
 import 'login_interactor.dart';
 import 'logout_interactor.dart';
@@ -17,6 +18,7 @@ import 'technician_customers_interactor.dart';
 import 'technician_end_of_day_interactor.dart';
 import 'technician_equipment_detail_interactor.dart';
 import 'technician_equipment_event_interactor.dart';
+import 'technician_help_interactor.dart';
 import 'technician_notifications_interactor.dart';
 import 'technician_notifications_read_interactor.dart';
 import 'technician_on_my_way_interactor.dart';
@@ -57,6 +59,7 @@ class Interactor {
   final GetTechnicianBadges getTechnicianBadges;
   final GetTechnicianProfile getTechnicianProfile;
   final PatchTechnicianProfile patchTechnicianProfile;
+  final SaveTechnicianProfilePhoto saveTechnicianProfilePhoto;
   final GetTechnicianRoles getTechnicianRoles;
   final GetTechnicianShoppingList getTechnicianShoppingList;
   final UpdateShoppingListItemStatus updateShoppingListItemStatus;
@@ -113,6 +116,10 @@ class Interactor {
   final AbortTechnicianMultipartMediaUpload abortTechnicianMultipartMediaUpload;
   final CompleteTechnicianVisit completeTechnicianVisit;
   final EmailTechnicianVisitReport emailTechnicianVisitReport;
+  final GetTechnicianHelp getTechnicianHelp;
+  final ReportTechnicianProblem reportTechnicianProblem;
+  final GetLegalDocuments getLegalDocuments;
+  final GetLegalDocumentDetail getLegalDocumentDetail;
 
   Interactor(
     this.login, {
@@ -130,6 +137,7 @@ class Interactor {
     required this.getTechnicianBadges,
     required this.getTechnicianProfile,
     required this.patchTechnicianProfile,
+    required this.saveTechnicianProfilePhoto,
     required this.getTechnicianRoles,
     required this.getTechnicianShoppingList,
     required this.updateShoppingListItemStatus,
@@ -184,6 +192,10 @@ class Interactor {
     required this.abortTechnicianMultipartMediaUpload,
     required this.completeTechnicianVisit,
     required this.emailTechnicianVisitReport,
+    required this.getTechnicianHelp,
+    required this.reportTechnicianProblem,
+    required this.getLegalDocuments,
+    required this.getLegalDocumentDetail,
   });
 }
 

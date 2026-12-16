@@ -53,6 +53,7 @@ class StorageService {
   final _box = Hive.box(box);
   final Map<String, TechnicianVisitSession> _visitSessions =
       <String, TechnicianVisitSession>{};
+  final ValueNotifier<int> technicianProfileVersion = ValueNotifier<int>(0);
 
   bool hasData(String key) => _box.containsKey(key);
 
@@ -181,7 +182,60 @@ class StorageService {
       _box.delete(technicianProfileKey);
     } else {
       _box.put(technicianProfileKey, json.encode(model.toJson()));
+      final avatar = model.data?.avatarUrl?.trim();
+      if (avatar != null && avatar.isNotEmpty) {
+        _syncUserInfoAvatar(avatar);
+      }
     }
+    technicianProfileVersion.value = technicianProfileVersion.value + 1;
+  }
+
+  void updateSavedAvatarUrl(String avatarUrl) {
+    final trimmed = avatarUrl.trim();
+    if (trimmed.isEmpty) return;
+    final current = technicianProfile;
+    technicianProfile = TechnicianProfileResModel(
+      success: current?.success ?? true,
+      message: current?.message,
+      data: (current?.data ?? TechnicianProfileData()).copyWith(
+        avatarUrl: trimmed,
+      ),
+    );
+  }
+
+  void _syncUserInfoAvatar(String avatarUrl) {
+    final currentUser = userInfo;
+    final data = currentUser?.data;
+    final person = data?.person;
+    if (currentUser == null || data == null || person == null) return;
+    if (person.avatarUrl?.trim() == avatarUrl) return;
+    userInfo = LoginResModel(
+      success: currentUser.success,
+      message: currentUser.message,
+      data: LoginData(
+        message: data.message,
+        welcomeHeader: data.welcomeHeader,
+        welcomeSubheader: data.welcomeSubheader,
+        role: data.role,
+        homeScreen: data.homeScreen,
+        destinationDescription: data.destinationDescription,
+        termsAccepted: data.termsAccepted,
+        uiNotice: data.uiNotice,
+        accessToken: data.accessToken,
+        refreshToken: data.refreshToken,
+        deviceId: data.deviceId,
+        techDeviceId: data.techDeviceId,
+        person: PersonModel(
+          id: person.id,
+          firstName: person.firstName,
+          lastName: person.lastName,
+          email: person.email,
+          phone: person.phone,
+          avatarUrl: avatarUrl,
+        ),
+        company: data.company,
+      ),
+    );
   }
 
   List<String> get workTypes {

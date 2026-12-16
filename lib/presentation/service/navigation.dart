@@ -372,7 +372,16 @@ Route? onGenerateRoute(RouteSettings settings) {
       page = const SettingsPage();
       break;
     case Routes.termsAndConditions:
-      page = const TermsAndConditionsPage();
+      final args = settings.arguments as Map<String, dynamic>?;
+      page = TermsAndConditionsPage(
+        documentIdOrType:
+            (args?['documentIdOrType']?.toString().trim().isNotEmpty ?? false)
+                ? args!['documentIdOrType'].toString().trim()
+                : 'terms_of_service',
+        initialTitle: args?['title']?.toString(),
+        initialVersion: args?['version']?.toString(),
+        initialPublishedAt: args?['publishedAt']?.toString(),
+      );
       break;
     case Routes.deleteAccount:
       page =  const DeleteAccountPage();

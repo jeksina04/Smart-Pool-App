@@ -3,8 +3,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_skeleton/data/api/api_caller.dart';
+import 'package:flutter_skeleton/data/api/api_service.dart';
 import 'package:flutter_skeleton/data/storage/storage.dart';
+import 'package:flutter_skeleton/domain/interactor/interactor.dart';
 import 'package:flutter_skeleton/domain/interactor/technician_profile_interactor.dart';
+import 'package:flutter_skeleton/domain/model/technician_equipment_detail_model.dart';
 import 'package:flutter_skeleton/domain/model/technician_profile_model.dart';
 import 'package:flutter_skeleton/domain/repo/technician_routes_repo.dart';
 import 'package:flutter_skeleton/presentation/custom/full_screen_loader.dart';
@@ -55,10 +58,16 @@ class TechnicianProfileScreen extends StatefulWidget {
 class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
   TechnicianProfileData? _profile;
   bool _isLoading = false;
+  bool _isUploadingPhoto = false;
   String? _errorMessage;
   late String _technicianName;
   File? _profileImageFile;
   final ImagePicker _imagePicker = ImagePicker();
+  String? _pendingAvatarClientUuid;
+  String? _pendingUploadUrlIdemKey;
+  String? _pendingSavePhotoIdemKey;
+  String? _pendingStorageKey;
+  bool _pendingPutDone = false;
 
   @override
   void initState() {
@@ -202,6 +211,7 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
   }
 
   void _showPhotoSourceBottomSheet() {
+    if (_isUploadingPhoto) return;
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
@@ -309,6 +319,73 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
     );
   }
 
+  String _inferMimeType(String path) {
+    final lower = path.trim().toLowerCase();
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    if (lower.endsWith('.heic')) return 'image/heic';
+    return 'image/jpeg';
+  }
+
+  Future<TechnicianUploadUrlResModel> _callGetUploadUrl({
+    required String mimeType,
+    required String clientUuid,
+    required String idempotencyKey,
+  }) {
+    if (GetIt.I.isRegistered<Interactor>()) {
+      return GetIt.I.get<Interactor>().getTechnicianUploadUrl(
+            purpose: 'avatar',
+            mimeType: mimeType,
+            clientUuid: clientUuid,
+            idempotencyKey: idempotencyKey,
+          );
+    }
+    return TechnicianRoutesRepo(TechnicianRoutesDataSourceImpl())
+        .getTechnicianUploadUrl(
+      purpose: 'avatar',
+      mimeType: mimeType,
+      clientUuid: clientUuid,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  Future<void> _callUploadSignedBytes({
+    required String uploadUrl,
+    required List<int> bytes,
+    required Map<String, String> headers,
+  }) {
+    if (GetIt.I.isRegistered<Interactor>()) {
+      return GetIt.I.get<Interactor>().uploadFileToSignedUrl(
+            uploadUrl: uploadUrl,
+            bytes: bytes,
+            headers: headers,
+          );
+    }
+    return TechnicianRoutesRepo(TechnicianRoutesDataSourceImpl())
+        .uploadFileToSignedUrl(
+      uploadUrl: uploadUrl,
+      bytes: bytes,
+      headers: headers,
+    );
+  }
+
+  Future<TechnicianProfilePhotoResModel> _callSaveProfilePhoto({
+    required String storageKey,
+    required String idempotencyKey,
+  }) {
+    if (GetIt.I.isRegistered<SaveTechnicianProfilePhoto>()) {
+      return GetIt.I.get<SaveTechnicianProfilePhoto>()(
+        storageKey: storageKey,
+        idempotencyKey: idempotencyKey,
+      );
+    }
+    return TechnicianRoutesRepo(TechnicianRoutesDataSourceImpl())
+        .saveProfilePhoto(
+      storageKey: storageKey,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
   Future<void> _pickPhoto(ImageSource source) async {
     try {
       final XFile? photo = await _imagePicker.pickImage(
@@ -318,13 +395,137 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
         maxHeight: 1080,
       );
 
-      if (photo != null && mounted) {
-        setState(() {
-          _profileImageFile = File(photo.path);
-        });
-      }
+      if (photo == null || !mounted) return;
+      setState(() {
+        _profileImageFile = File(photo.path);
+        _pendingAvatarClientUuid = ApiService.generateUuidV4();
+        _pendingUploadUrlIdemKey = ApiService.generateUuidV4();
+        _pendingSavePhotoIdemKey = ApiService.generateUuidV4();
+        _pendingStorageKey = null;
+        _pendingPutDone = false;
+      });
+      await _uploadSelectedProfilePhoto();
     } catch (e) {
       debugPrint('Error picking photo: $e');
+    }
+  }
+
+  Future<void> _uploadSelectedProfilePhoto() async {
+    final file = _profileImageFile;
+    if (file == null || _isUploadingPhoto) return;
+
+    setState(() => _isUploadingPhoto = true);
+
+    try {
+      final bytes = await file.readAsBytes();
+      final mimeType = _inferMimeType(file.path);
+
+      String storageKey = _pendingStorageKey ?? '';
+      if (storageKey.isEmpty || !_pendingPutDone) {
+        _pendingAvatarClientUuid ??= ApiService.generateUuidV4();
+        _pendingUploadUrlIdemKey ??= ApiService.generateUuidV4();
+
+        // Step 1: POST /api/mob/technician/uploads (purpose: avatar)
+        final uploadRes = await _callGetUploadUrl(
+          mimeType: mimeType,
+          clientUuid: _pendingAvatarClientUuid!,
+          idempotencyKey: _pendingUploadUrlIdemKey!,
+        );
+        final uploadData = uploadRes.data;
+        final uploadUrl = uploadData?.uploadUrl?.trim() ?? '';
+        storageKey = uploadData?.storageKey?.trim() ?? '';
+        final maxBytes = uploadData?.maxBytes;
+        if (uploadUrl.isEmpty || storageKey.isEmpty) {
+          throw const ApiException('Unable to prepare photo upload.');
+        }
+        if (maxBytes != null && bytes.length > maxBytes) {
+          throw const ApiException('Photo exceeds maximum allowed size.');
+        }
+        _pendingStorageKey = storageKey;
+
+        // Step 2: PUT bytes to signed uploadUrl (no Authorization header)
+        final headers = Map<String, String>.from(uploadData?.headers ?? {});
+        headers.putIfAbsent('Content-Type', () => mimeType);
+        await _callUploadSignedBytes(
+          uploadUrl: uploadUrl,
+          bytes: bytes,
+          headers: headers,
+        );
+        _pendingPutDone = true;
+      }
+
+      // Step 3: POST /api/mob/technician/profile/photo
+      _pendingSavePhotoIdemKey ??= ApiService.generateUuidV4();
+      final saveRes = await _callSaveProfilePhoto(
+        storageKey: storageKey,
+        idempotencyKey: _pendingSavePhotoIdemKey!,
+      );
+      if (!mounted) return;
+
+      final savedAvatarUrl = saveRes.avatarUrl?.trim();
+      if (savedAvatarUrl != null && savedAvatarUrl.isNotEmpty) {
+        PaintingBinding.instance.imageCache.clear();
+        PaintingBinding.instance.imageCache.clearLiveImages();
+      }
+      setState(() {
+        if (savedAvatarUrl != null && savedAvatarUrl.isNotEmpty) {
+          _profile = (_profile ?? TechnicianProfileData())
+              .copyWith(avatarUrl: savedAvatarUrl);
+        }
+        _pendingAvatarClientUuid = null;
+        _pendingUploadUrlIdemKey = null;
+        _pendingSavePhotoIdemKey = null;
+        _pendingStorageKey = null;
+        _pendingPutDone = false;
+        _isUploadingPhoto = false;
+      });
+
+      if (savedAvatarUrl != null &&
+          savedAvatarUrl.isNotEmpty &&
+          GetIt.I.isRegistered<StorageService>()) {
+        GetIt.I.get<StorageService>().updateSavedAvatarUrl(savedAvatarUrl);
+      }
+
+      _fetchProfile(showFullLoader: false);
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: Color(0xFF1E2837),
+            content: Text('Profile photo updated.'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+    } catch (e, st) {
+      debugPrint('Profile photo upload failed: $e\n$st');
+      if (!mounted) return;
+      // Keep _pending* keys so retry resumes cleanly without duplicates.
+      setState(() => _isUploadingPhoto = false);
+      String msg = 'Could not update profile photo.';
+      if (e is ApiException) {
+        msg = e.message;
+      } else if (e is HttpException) {
+        msg = e.message;
+      } else if (e is SocketException) {
+        msg = 'Internet not connected';
+      }
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: const Color(0xFFC5221F),
+            content: Text(msg),
+            action: SnackBarAction(
+              label: 'Retry',
+              textColor: AppColors.white,
+              onPressed: _uploadSelectedProfilePhoto,
+            ),
+            duration: const Duration(seconds: 4),
+          ),
+        );
     }
   }
 
@@ -515,7 +716,7 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
         children: [
           /// Avatar Circle
           GestureDetector(
-            onTap: _showPhotoSourceBottomSheet,
+            onTap: _isUploadingPhoto ? null : _showPhotoSourceBottomSheet,
             child: Container(
               width: 76.w,
               height: 76.w,
@@ -525,7 +726,27 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
               ),
               clipBehavior: Clip.antiAlias,
               alignment: Alignment.center,
-              child: _buildProfileAvatarContent(),
+              child: Stack(
+                fit: StackFit.expand,
+                alignment: Alignment.center,
+                children: [
+                  Center(child: _buildProfileAvatarContent()),
+                  if (_isUploadingPhoto)
+                    Container(
+                      color: Colors.black.withValues(alpha: 0.35),
+                      child: Center(
+                        child: SizedBox(
+                          width: 24.w,
+                          height: 24.w,
+                          child: const CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: AppColors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
           14.verticalSpace,
@@ -574,21 +795,31 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
             child: Material(
               color: Colors.transparent,
               child: InkWell(
-                onTap: _showPhotoSourceBottomSheet,
+                onTap: _isUploadingPhoto ? null : _showPhotoSourceBottomSheet,
                 borderRadius: BorderRadius.circular(20.r),
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.camera_alt_outlined,
-                        size: 16.w,
-                        color: AppColors.darkNavy,
-                      ),
+                      if (_isUploadingPhoto)
+                        SizedBox(
+                          width: 15.w,
+                          height: 15.w,
+                          child: const CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.darkNavy,
+                          ),
+                        )
+                      else
+                        Icon(
+                          Icons.camera_alt_outlined,
+                          size: 16.w,
+                          color: AppColors.darkNavy,
+                        ),
                       8.horizontalSpace,
                       Text(
-                        'Change photo',
+                        _isUploadingPhoto ? 'Uploading...' : 'Change photo',
                         style: TextStyle(
                           fontFamily: AppTypography.poppinsFont,
                           fontSize: 13.sp,

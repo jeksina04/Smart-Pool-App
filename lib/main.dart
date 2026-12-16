@@ -1,5 +1,6 @@
 import 'package:ez_localization/ez_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_skeleton/data/api/api_service.dart';
 import 'package:flutter_skeleton/data/storage/storage.dart';
 import 'package:flutter_skeleton/domain/interactor/app_config_interactor.dart';
@@ -18,6 +19,7 @@ import 'package:hive_flutter/adapters.dart';
 
 import 'data/storage/storage_constants.dart';
 import 'domain/interactor/countries_interactor.dart';
+import 'domain/interactor/legal_documents_interactor.dart';
 import 'domain/interactor/location_lookup_interactor.dart';
 import 'domain/interactor/login_interactor.dart';
 import 'domain/interactor/logout_interactor.dart';
@@ -35,6 +37,7 @@ import 'domain/interactor/technician_customers_interactor.dart';
 import 'domain/interactor/technician_end_of_day_interactor.dart';
 import 'domain/interactor/technician_equipment_detail_interactor.dart';
 import 'domain/interactor/technician_equipment_event_interactor.dart';
+import 'domain/interactor/technician_help_interactor.dart';
 import 'domain/interactor/technician_notifications_interactor.dart';
 import 'domain/interactor/technician_notifications_read_interactor.dart';
 import 'domain/interactor/technician_on_my_way_interactor.dart';
@@ -91,28 +94,41 @@ void main() async {
     VisitMediaUploadService.instance.flushPendingMedia();
   }
 
-  runApp(EzLocalizationBuilder(
-    delegate: EzLocalizationDelegate(
-      supportedLocales: const [
-        Locale('en'),
-        Locale('ar'),
-      ],
-      locale: GetIt.I<StorageService>().appLocale,
-    ),
-    builder: (context, localizationDelegate) => MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        primarySwatch: Colors.blue,
+  runApp(
+    ScreenUtilInit(
+      designSize: const Size(360, 690),
+      minTextAdapt: true,
+      splitScreenMode: true,
+      builder: (context, child) => EzLocalizationBuilder(
+        delegate: EzLocalizationDelegate(
+          supportedLocales: const [
+            Locale('en'),
+            Locale('ar'),
+          ],
+          locale: GetIt.I<StorageService>().appLocale,
+        ),
+        builder: (context, localizationDelegate) => MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(
+            primarySwatch: Colors.blue,
+          ),
+          builder: (context, widget) {
+            return MediaQuery.withNoTextScaling(
+              child: widget ?? const SizedBox.shrink(),
+            );
+          },
+          supportedLocales: localizationDelegate.supportedLocales,
+          locale: localizationDelegate.locale,
+          localizationsDelegates: localizationDelegate.localizationDelegates,
+          localeResolutionCallback:
+              localizationDelegate.localeResolutionCallback,
+          navigatorKey: GetIt.I<NavigationService>().navigatorKey,
+          onGenerateRoute: onGenerateRoute,
+          initialRoute: Routes.init,
+        ),
       ),
-      supportedLocales: localizationDelegate.supportedLocales,
-      locale: localizationDelegate.locale,
-      localizationsDelegates: localizationDelegate.localizationDelegates,
-      localeResolutionCallback: localizationDelegate.localeResolutionCallback,
-      navigatorKey: GetIt.I<NavigationService>().navigatorKey,
-      onGenerateRoute: onGenerateRoute,
-      initialRoute: Routes.init,
     ),
-  ));
+  );
 }
 
 void registerDi() {
@@ -144,6 +160,8 @@ void registerDi() {
   final technicianBadges = GetTechnicianBadges(technicianRoutesRepo);
   final getTechnicianProfile = GetTechnicianProfile(technicianRoutesRepo);
   final patchTechnicianProfile = PatchTechnicianProfile(technicianRoutesRepo);
+  final saveTechnicianProfilePhoto =
+      SaveTechnicianProfilePhoto(technicianRoutesRepo);
   final getTechnicianRoles = GetTechnicianRoles(technicianRoutesRepo);
   final getTechnicianShoppingList =
       GetTechnicianShoppingList(technicianRoutesRepo);
@@ -229,6 +247,11 @@ void registerDi() {
       CompleteTechnicianVisit(technicianRoutesRepo);
   final emailTechnicianVisitReport =
       EmailTechnicianVisitReport(technicianRoutesRepo);
+  final getTechnicianHelp = GetTechnicianHelp(technicianRoutesRepo);
+  final reportTechnicianProblem =
+      ReportTechnicianProblem(technicianRoutesRepo);
+  final getLegalDocuments = GetLegalDocuments(technicianRoutesRepo);
+  final getLegalDocumentDetail = GetLegalDocumentDetail(technicianRoutesRepo);
 
   getIt.registerSingleton<Login>(login);
   getIt.registerSingleton<Logout>(logout);
@@ -241,6 +264,8 @@ void registerDi() {
   getIt.registerSingleton<GetTechnicianBadges>(technicianBadges);
   getIt.registerSingleton<GetTechnicianProfile>(getTechnicianProfile);
   getIt.registerSingleton<PatchTechnicianProfile>(patchTechnicianProfile);
+  getIt.registerSingleton<SaveTechnicianProfilePhoto>(
+      saveTechnicianProfilePhoto);
   getIt.registerSingleton<GetTechnicianRoles>(getTechnicianRoles);
   getIt.registerSingleton<GetTechnicianShoppingList>(getTechnicianShoppingList);
   getIt.registerSingleton<UpdateShoppingListItemStatus>(
@@ -318,6 +343,10 @@ void registerDi() {
       abortTechnicianMultipartMediaUpload);
   getIt.registerSingleton<CompleteTechnicianVisit>(completeTechnicianVisit);
   getIt.registerSingleton<EmailTechnicianVisitReport>(emailTechnicianVisitReport);
+  getIt.registerSingleton<GetTechnicianHelp>(getTechnicianHelp);
+  getIt.registerSingleton<ReportTechnicianProblem>(reportTechnicianProblem);
+  getIt.registerSingleton<GetLegalDocuments>(getLegalDocuments);
+  getIt.registerSingleton<GetLegalDocumentDetail>(getLegalDocumentDetail);
 
   getIt.registerLazySingleton<Interactor>(() => Interactor(
         login,
@@ -335,6 +364,7 @@ void registerDi() {
         getTechnicianBadges: technicianBadges,
         getTechnicianProfile: getTechnicianProfile,
         patchTechnicianProfile: patchTechnicianProfile,
+        saveTechnicianProfilePhoto: saveTechnicianProfilePhoto,
         getTechnicianRoles: getTechnicianRoles,
         getTechnicianShoppingList: getTechnicianShoppingList,
         updateShoppingListItemStatus: updateShoppingListItemStatus,
@@ -391,6 +421,10 @@ void registerDi() {
             abortTechnicianMultipartMediaUpload,
         completeTechnicianVisit: completeTechnicianVisit,
         emailTechnicianVisitReport: emailTechnicianVisitReport,
+        getTechnicianHelp: getTechnicianHelp,
+        reportTechnicianProblem: reportTechnicianProblem,
+        getLegalDocuments: getLegalDocuments,
+        getLegalDocumentDetail: getLegalDocumentDetail,
       ));
 }
 

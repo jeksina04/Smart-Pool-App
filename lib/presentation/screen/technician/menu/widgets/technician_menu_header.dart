@@ -71,6 +71,7 @@ class TechnicianMenuHeader extends StatelessWidget {
           ClipOval(
             child: Image.network(
               resolvedUrl,
+              key: ValueKey<String>(resolvedUrl),
               width: 48.w,
               height: 48.w,
               fit: BoxFit.cover,

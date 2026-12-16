@@ -1,4 +1,5 @@
 import '../model/countries_model.dart';
+import '../model/legal_documents_model.dart';
 import '../model/location_lookup_model.dart';
 import '../model/technician_roles_model.dart';
 import '../model/technician_shopping_list_model.dart';
@@ -10,6 +11,7 @@ import '../model/technician_visit_report_model.dart';
 import '../model/technician_customers_model.dart';
 import '../model/technician_end_of_day_model.dart';
 import '../model/technician_equipment_detail_model.dart';
+import '../model/technician_help_model.dart';
 import '../model/technician_location_model.dart';
 import '../model/technician_notifications_model.dart';
 import '../model/technician_on_my_way_model.dart';
@@ -52,6 +54,16 @@ class TechnicianRoutesRepo {
   }) {
     return dataSource.patchProfile(
       fields: fields,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  Future<TechnicianProfilePhotoResModel> saveProfilePhoto({
+    required String storageKey,
+    String? idempotencyKey,
+  }) {
+    return dataSource.saveProfilePhoto(
+      storageKey: storageKey,
       idempotencyKey: idempotencyKey,
     );
   }
@@ -649,6 +661,34 @@ class TechnicianRoutesRepo {
       to: to,
       idempotencyKey: idempotencyKey,
     );
+  }
+
+  Future<TechnicianHelpResModel> getHelpSupport() {
+    return dataSource.getHelpSupport();
+  }
+
+  Future<TechnicianProblemReportResModel> reportProblem({
+    required String description,
+    required String appVersion,
+    required String platform,
+    Map<String, dynamic>? syncSnapshot,
+    String? idempotencyKey,
+  }) {
+    return dataSource.reportProblem(
+      description: description,
+      appVersion: appVersion,
+      platform: platform,
+      syncSnapshot: syncSnapshot,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  Future<LegalDocumentsResModel> getLegalDocuments() {
+    return dataSource.getLegalDocuments();
+  }
+
+  Future<LegalDocumentDetailResModel> getLegalDocumentDetail(String idOrType) {
+    return dataSource.getLegalDocumentDetail(idOrType);
   }
 }
 

@@ -71,6 +71,30 @@ class TechnicianProfileData {
     this.companies = const [],
   });
 
+  TechnicianProfileData copyWith({
+    String? avatarUrl,
+  }) {
+    return TechnicianProfileData(
+      id: id,
+      firstName: firstName,
+      lastName: lastName,
+      name: name,
+      initials: initials,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
+      badgeId: badgeId,
+      role: role,
+      companyName: companyName,
+      memberSince: memberSince,
+      contact: contact,
+      rating: rating,
+      reviews: reviews,
+      vehicle: vehicle,
+      employment: employment,
+      settings: settings,
+      companies: companies,
+    );
+  }
+
   factory TechnicianProfileData.fromJson(dynamic json) {
     final map = _asMap(json);
     if (map == null) return TechnicianProfileData();
@@ -580,4 +604,38 @@ bool? _parseBool(dynamic val) {
   }
   if (val is num) return val != 0;
   return null;
+}
+
+class TechnicianProfilePhotoResModel {
+  final bool? success;
+  final String? message;
+  final String? avatarUrl;
+
+  TechnicianProfilePhotoResModel({
+    this.success,
+    this.message,
+    this.avatarUrl,
+  });
+
+  factory TechnicianProfilePhotoResModel.fromJson(dynamic json) {
+    final map = _asMap(json);
+    if (map == null) return TechnicianProfilePhotoResModel();
+    final dataMap = _asMap(map['data']);
+    final errorMap = _asMap(map['error']);
+    final msg = (map['message'] ??
+            errorMap?['message'] ??
+            (map['error'] is String ? map['error'] : null))
+        ?.toString();
+    final rawAvatar = (dataMap?['avatarUrl'] ??
+            dataMap?['avatar_url'] ??
+            map['avatarUrl'] ??
+            map['avatar_url'])
+        ?.toString()
+        .trim();
+    return TechnicianProfilePhotoResModel(
+      success: _parseBool(map['success']),
+      message: msg,
+      avatarUrl: (rawAvatar != null && rawAvatar.isNotEmpty) ? rawAvatar : null,
+    );
+  }
 }
