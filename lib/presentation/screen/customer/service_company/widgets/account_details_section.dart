@@ -36,11 +36,7 @@ class AccountDetailsSection extends StatelessWidget {
               title: context.getString('plan'),
               trailingText: account!.planName!,
               onTap: () {
-                Navigator.pushNamed(
-                  context,
-                  Routes.dashboard,
-                  arguments: {'index': 4},
-                );
+                Navigator.pushNamed(context, Routes.myPlan);
               },
             ),
           if (account?.serviceDay?.isNotEmpty == true)
@@ -69,7 +65,9 @@ class AccountDetailsSection extends StatelessWidget {
                     {'company': companyName},
                   ),
               isLast: true,
-              onTap: () {},
+              onTap: () {
+                Navigator.pushNamed(context, Routes.termsAndConditions);
+              },
             ),
         ],
       ),

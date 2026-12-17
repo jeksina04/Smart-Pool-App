@@ -4,13 +4,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get_it/get_it.dart';
 
-import '../../../../domain/interactor/interactor.dart';
 import '../../../../domain/model/customer_model/customer_notification_model.dart';
 import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';
 import '../../../../util/app_typography.dart';
 import '../../../service/navigation.dart';
-import '../../login/bloc/login_state.dart';
 import './widgets/unread_banner.dart';
 import 'bloc/notification_bloc.dart';
 import 'bloc/notification_event.dart';
@@ -217,20 +215,17 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                         'type': item.type ?? '',
                                         'time': _formatTime(item.createdAt),
                                       }).toList(),
-                                      /*onItemTap: (data) {
-                                        final clickedItem = sectionItems.firstWhere(
-                                              (element) => element.id == data['id'],
-                                        );
-                                        _handleTargetNavigation(clickedItem.target);
-                                      },*/
                                       onItemTap: (data) {
                                         final clickedItem = sectionItems.firstWhere(
                                               (element) => element.id == data['id'],
                                         );
-                                        if (clickedItem.id != null && clickedItem.id!.isNotEmpty) {
+                                        if (clickedItem.id != null &&
+                                            clickedItem.id!.isNotEmpty &&
+                                            !(clickedItem.read ?? false)) {
                                           _notificationBloc.add(
                                             MarkSingleNotificationReadEvent(
                                               notificationId: clickedItem.id!,
+                                              readThrough: clickedItem.createdAt,
                                             ),
                                           );
                                         }

@@ -18,7 +18,12 @@ mixin class ApiCaller {
       }
     } catch (e) {
       if (e is DioException) {
-        if (e.response?.data is Map && e.response?.data['message'] != null) {
+        if (e.response?.data is Map &&
+            e.response?.data['error'] is Map &&
+            e.response?.data['error']['message'] != null) {
+          message = e.response?.data['error']['message'].toString() ?? message;
+        } else if (e.response?.data is Map &&
+            e.response?.data['message'] != null) {
           message = e.response?.data['message'].toString() ?? message;
         } else if (e.response?.data is Map && e.response?.data['error'] != null) {
           message = e.response?.data['error'].toString() ?? message;

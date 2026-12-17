@@ -5,13 +5,11 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:get_it/get_it.dart';
 
-import '../../../../domain/interactor/interactor.dart';
 import '../../../../domain/model/customer_model/technician_profile_model.dart';
 import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';
 import '../../../../util/app_typography.dart';
 import '../../../service/navigation.dart';
-import '../../login/bloc/login_state.dart';
 import 'bloc/technician_profile_bloc.dart';
 import 'bloc/technician_profile_event.dart';
 import 'bloc/technician_profile_state.dart';
@@ -248,7 +246,14 @@ class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
           /// Office Message Button
           MessageOfficeButton(
             onPressed: () {
-              Navigator.pushNamed(context, Routes.poolCareSupport,);
+              Navigator.pushNamed(
+                context,
+                Routes.dashboard,
+                arguments: {
+                  'index': 3,
+                  'showSupport': true,
+                },
+              );
             },
           ),
           8.verticalSpace,

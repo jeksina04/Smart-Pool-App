@@ -6,12 +6,12 @@ import 'package:flutter_skeleton/presentation/screen/customer/request_service/bl
 import 'package:flutter_svg/svg.dart';
 import 'package:get_it/get_it.dart';
 
-import '../../../../domain/interactor/interactor.dart';
 import '../../../../domain/model/customer_model/service_request_model.dart';
 import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';
 import '../../../../util/app_typography.dart';
 import '../../../custom/custom_bloc_consumer.dart';
+import '../../../service/toast.dart';
 import '../../login/bloc/login_state.dart';
 import 'bloc/request_service_bloc.dart';
 import 'bloc/request_service_event.dart';
@@ -46,18 +46,15 @@ class _RequestServicePageState extends State<RequestServicePage> {
       value: _requestServiceBloc,
       child: CustomBlocConsumer<RequestServiceBloc, RequestServiceState>(
         listener: (context, state) {
-          // Listen for successful service request submission
-          if (state is ServiceRequestSubmittedState) {
+          if (state is PhotoUploadedSuccessState) {
+            GetIt.I.get<ToastService>().successToast(context, state.message);
+          } else if (state is ServiceRequestSubmittedState) {
             final msg = state.response.data?.message ??
                 context.getString('service_request_sent_success');
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(msg)),
-            );
+            GetIt.I.get<ToastService>().successToast(context, msg);
             Navigator.pop(context);
           } else if (state is RequestServiceErrorState) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(state.message)),
-            );
+            GetIt.I.get<ToastService>().errorToast(context, state.message);
           }
         },
         builder: (context, state) {

@@ -5,7 +5,6 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:get_it/get_it.dart';
 
-import '../../../../domain/interactor/interactor.dart';
 import '../../../../domain/model/customer_model/customer_pools_model.dart';
 import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';

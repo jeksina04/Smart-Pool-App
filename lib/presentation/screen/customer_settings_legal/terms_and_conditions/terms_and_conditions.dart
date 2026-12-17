@@ -1,114 +1,233 @@
-import 'package:ez_localization/ez_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_skeleton/presentation/screen/customer_settings_legal/terms_and_conditions/widgets/download_pdf_button.dart';
-import 'package:flutter_skeleton/presentation/screen/customer_settings_legal/terms_and_conditions/widgets/legal_section_card.dart';
-import 'package:flutter_skeleton/util/app_colors.dart';
-import 'package:flutter_svg/svg.dart';
+import 'package:flutter_skeleton/presentation/screen/customer_settings_legal/terms_and_conditions/widgets/legal_document_content.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:get_it/get_it.dart';
+import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../data/api/api_constants.dart';
 import '../../../../util/app_assets.dart';
+import '../../../../util/app_colors.dart';
 import '../../../../util/app_typography.dart';
 
-class TermsAndConditionsPage extends StatefulWidget {
-  const TermsAndConditionsPage({super.key});
+import '../legal_and_documents/bloc/legal_documents_bloc.dart';
+import '../legal_and_documents/bloc/legal_documents_event.dart';
+import '../legal_and_documents/bloc/legal_documents_state.dart';
+
+import 'widgets/download_pdf_button.dart';
+
+class TermsAndConditionsPage extends StatelessWidget {
+  final String? documentId;
+
+  const TermsAndConditionsPage({
+    super.key,
+    this.documentId,
+  });
 
   @override
-  State<TermsAndConditionsPage> createState() => _TermsAndConditionsPageState();
+  Widget build(BuildContext context) {
+    final id = documentId?.isNotEmpty == true
+        ? documentId!
+        : 'terms_of_service';
+
+    return BlocProvider(
+      create: (_) => GetIt.I<LegalDocumentsBloc>()
+        ..add(FetchLegalDocumentEvent(id)),
+      child: const _LegalDocumentDetailView(),
+    );
+  }
 }
 
-class _TermsAndConditionsPageState extends State<TermsAndConditionsPage> {
+class _LegalDocumentDetailView extends StatelessWidget {
+  const _LegalDocumentDetailView();
+
+  Future<void> _downloadPdf(
+      BuildContext context,
+      String? documentId,
+      ) async {
+    if (documentId == null || documentId.isEmpty) {
+      return;
+    }
+
+    final url = Uri.parse(
+      '$baseUrl$customerLegalDocuments/'
+          '${Uri.encodeComponent(documentId)}/pdf',
+    );
+
+    final launched = await launchUrl(
+      url,
+      mode: LaunchMode.externalApplication,
+    );
+
+    if (!launched && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to open the PDF document.'),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        backgroundColor: AppColors.dashboardBg,
-        body: SafeArea(
-            child: Column(children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 0),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: GestureDetector(
+      backgroundColor: AppColors.dashboardBg,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 0),
+              child: Row(
+                children: [
+                  GestureDetector(
                     onTap: () => Navigator.pop(context),
                     child: Container(
                       width: 36.w,
                       height: 36.w,
-                      decoration: const BoxDecoration(
-                          color: AppColors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                                color: AppColors.cardShadow,
-                                blurRadius: 8,
-                                offset: Offset(0, 2))
-                          ]),
                       padding: EdgeInsets.all(10.w),
+                      decoration: const BoxDecoration(
+                        color: AppColors.white,
+                        shape: BoxShape.circle,
+                      ),
                       child: SvgPicture.asset(AppAssets.icBack),
                     ),
                   ),
-                ),
-                Text(
-                  context.getString('terms_and_conditions_title'),
-                  style: AppTypography.sectionHeader,
-                ),
-              ],
+                  Expanded(
+                    child: BlocBuilder<LegalDocumentsBloc,
+                        LegalDocumentsState>(
+                      builder: (context, state) {
+                        final title = state
+                        is LegalDocumentDetailLoadedState
+                            ? state.document.title ??
+                            'Legal document'
+                            : 'Legal document';
+
+                        return Text(
+                          title,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.sectionHeader,
+                        );
+                      },
+                    ),
+                  ),
+                  SizedBox(width: 36.w),
+                ],
+              ),
             ),
-          ),
-          8.verticalSpace,
-          Expanded(
-              child: SingleChildScrollView(
-                  padding: EdgeInsets.symmetric(horizontal: 20.w),
-                  child: Column(children: [
-                    // --> Replace with legal document content
-                    Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          context.getString(
-                              'last_updated', {'date': '2 Aug 2026'}),
-                          style: AppTypography.dayTitle,
-                        )),
-                    8.verticalSpace,
-                    LegalSectionCard(
-                      index: '1',
-                      title: 'The service',
-                      content:
-                          'Smart Pool schedules, records and bills pool maintenance visits, and stores the readings and photographs captured during them.',
-                    ),
-                    LegalSectionCard(
-                      index: '2',
-                      title: 'Your account',
-                      content:
-                          'You are responsible for keeping your sign-in details secure and for activity carried out under your account.',
-                    ),
-                    LegalSectionCard(
-                      index: '3',
-                      title: 'AI recommendations',
-                      content:
-                          'Chemical dosage guidance produced by the application is advisory. See the AI advisory disclaimer.',
-                    ),
-                    LegalSectionCard(
-                      index: '4',
-                      title: 'Billing',
-                      content:
-                          'Subscription fees and per-visit charges are billed to the payment method on file. Failed payments may suspend service.',
-                    ),
-                    LegalSectionCard(
-                      index: '5',
-                      title: 'Cancellation',
-                      content:
-                          'You may cancel at any time. Visits already completed remain payable.',
-                    ),
 
-                    16.verticalSpace,
+            8.verticalSpace,
 
-                    DownloadPDFButton(
-                      onTap: () {}, // --> Trigger download logic
-                    ),
+            Expanded(
+              child: BlocBuilder<LegalDocumentsBloc,
+                  LegalDocumentsState>(
+                builder: (context, state) {
+                  if (state is LegalDocumentsLoadingState ||
+                      state is LegalDocumentsInitialState) {
+                    return const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.primaryBlue,
+                      ),
+                    );
+                  }
 
-                    8.verticalSpace
-                  ])))
-        ])));
+                  if (state is LegalDocumentsErrorState) {
+                    return Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(state.message),
+                          TextButton(
+                            onPressed: () {
+                              context
+                                  .read<LegalDocumentsBloc>()
+                                  .add(
+                                const FetchLegalDocumentEvent(
+                                  'terms_of_service',
+                                ),
+                              );
+                            },
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+
+                  if (state is LegalDocumentDetailLoadedState) {
+                    final document = state.document;
+
+                    final date = document.updatedAt ??
+                        document.publishedAt;
+
+                    return Column(
+                      children: [
+                        Expanded(
+                          child: SingleChildScrollView(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 20.w,
+                              vertical: 16.h,
+                            ),
+                            child: Column(
+                              crossAxisAlignment:
+                              CrossAxisAlignment.start,
+                              children: [
+                                if (date != null)
+                                  Text(
+                                    'Last updated: ${DateFormat('MMM d, yyyy').format(date.toLocal())}',
+                                    style: AppTypography.dayTitle,
+                                  ),
+
+                                if (document.version?.isNotEmpty ==
+                                    true) ...[
+                                  6.verticalSpace,
+                                  Text(
+                                    'Version ${document.version}',
+                                    style: AppTypography.infoLabel,
+                                  ),
+                                ],
+
+                                16.verticalSpace,
+
+                                if (document.contentMarkdown?.isNotEmpty == true)
+                                  LegalDocumentContent(
+                                    content: document.contentMarkdown!,
+                                  )
+                                else
+                                  const Text('Document content is unavailable.',),
+
+                                20.verticalSpace,
+                              ],
+                            ),
+                          ),
+                        ),
+
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 20.w,
+                            vertical: 12.h,
+                          ),
+                          child: DownloadPDFButton(
+                            onTap: () => _downloadPdf(
+                              context,
+                              document.id,
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  }
+
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

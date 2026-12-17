@@ -6,7 +6,6 @@ import 'package:flutter_skeleton/presentation/screen/customer/add_on_checkout_sh
 import 'package:flutter_svg/svg.dart';
 import 'package:get_it/get_it.dart';
 
-import '../../../../domain/interactor/interactor.dart';
 import '../../../../domain/model/customer_model/add_on_checkout_model.dart';
 import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';

@@ -19,19 +19,3 @@ class LogoutResModel {
   factory LogoutResModel.fromJson(Map<String, dynamic> json) => _$LogoutResModelFromJson(json);
   Map<String, dynamic> toJson() => _$LogoutResModelToJson(this);
 }
-
-/*class LogoutResModel {
-  final bool? success;
-  final String? message;
-
-  LogoutResModel({this.success, this.message});
-
-  factory LogoutResModel.fromJson(dynamic json) {
-    if (json is! Map<String, dynamic>) return LogoutResModel();
-    return LogoutResModel(
-      success: json['success'] as bool?,
-      message: json['message'] as String? ??
-          (json['data'] is Map ? json['data']['message'] as String? : null),
-    );
-  }
-}*/

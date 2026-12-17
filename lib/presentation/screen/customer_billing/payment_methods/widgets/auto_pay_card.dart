@@ -5,22 +5,24 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../../../util/app_colors.dart';
 import '../../../../../util/app_typography.dart';
 
-class AutoPayCard extends StatefulWidget {
-  const AutoPayCard({super.key});
+class AutoPayCard extends StatelessWidget {
+  final bool isEnabled;
+  final bool hasDefaultMethod;
+  final ValueChanged<bool> onChanged;
 
-  @override
-  State<AutoPayCard> createState() => _AutoPayCardState();
-}
-
-class _AutoPayCardState extends State<AutoPayCard> {
-  bool _isAutoPayEnabled = true;
+  const AutoPayCard({
+    super.key,
+    required this.isEnabled,
+    required this.hasDefaultMethod,
+    required this.onChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.white,
         borderRadius: BorderRadius.circular(16.r),
         boxShadow: [
           BoxShadow(
@@ -45,10 +47,10 @@ class _AutoPayCardState extends State<AutoPayCard> {
             ),
           ),
           Switch.adaptive(
-            value: _isAutoPayEnabled,
-            activeColor: Colors.white,
+            value: isEnabled,
+            activeColor: AppColors.white,
             activeTrackColor: AppColors.primaryBlue,
-            onChanged: (value) => setState(() => _isAutoPayEnabled = value),
+            onChanged: hasDefaultMethod ? onChanged : null,
           ),
         ],
       ),

@@ -73,10 +73,6 @@ class _EquipmentInspectionPageState extends State<EquipmentInspectionPage> {
           child: BlocBuilder<AddOnDetailBloc, AddOnDetailState>(
             builder: (context, state) {
               AddOnDetailData? detailData;
-              /*if (state is SuccessState<AddOnDetailResModel>) {
-                detailData = state.loginResponse.data;
-              }*/
-
               if (state is AddOnDetailLoadingState) {
                 return const Center(child: CircularProgressIndicator());
               }

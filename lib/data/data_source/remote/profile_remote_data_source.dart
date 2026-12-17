@@ -5,6 +5,9 @@ import '../../../domain/model/customer_model/customer_invoices_model.dart';
 import '../../../domain/model/customer_model/customer_licence_model.dart';
 import '../../../domain/model/customer_model/customer_plan_model.dart';
 import '../../../domain/model/customer_model/customer_profile_model.dart';
+import '../../../domain/model/customer_model/delete_account_model.dart';
+import '../../../domain/model/customer_model/invoice_detail_model.dart';
+import '../../../domain/model/customer_model/legal_documents_model.dart';
 import '../../../domain/model/customer_model/logout_model.dart';
 import '../../../domain/model/customer_model/service_status_model.dart';
 import '../../../domain/model/customer_model/switch_company_model.dart';
@@ -19,6 +22,11 @@ abstract class ProfileRemoteDataSource {
   Future<CustomerLicenceResModel> getCustomerLicence();
   Future<TechnicianProfileResModel> getTechnicianProfile({required String id});
   Future<SwitchCompanyResModel> switchCompany({required String companyId, String? idempotencyKey});
+  Future<InvoiceDetailResModel> getInvoiceDetail({required String id});
+  Future<List<int>> downloadInvoicePdf({required String id});
+  Future<LegalDocumentsResModel> getLegalDocuments();
+  Future<LegalDocumentResModel> getLegalDocument({required String id,});
+  Future<DeleteAccountResModel> deleteAccount({required String idempotencyKey});
 }
 
 class ProfileRemoteDataSourceImpl with ApiCaller implements ProfileRemoteDataSource {
@@ -84,5 +92,66 @@ class ProfileRemoteDataSourceImpl with ApiCaller implements ProfileRemoteDataSou
       ),
     );
     return SwitchCompanyResModel.fromJson(data);
+  }
+
+  @override
+  Future<InvoiceDetailResModel> getInvoiceDetail({required String id}) async {
+    var data = await execute(apiCaller.get(url: '${api_constants.customerInvoices}/$id'));
+    return InvoiceDetailResModel.fromJson(data);
+  }
+
+  @override
+  Future<List<int>> downloadInvoicePdf({required String id}) async {
+    var data = await execute(
+      apiCaller.get(
+        url: '${api_constants.customerInvoices}/$id/pdf',
+        options: Options(responseType: ResponseType.bytes),
+      ),
+    );
+    return List<int>.from(data);
+  }
+
+  @override
+  Future<LegalDocumentsResModel> getLegalDocuments() async {
+    final data = await execute(
+      apiCaller.get(
+        url: api_constants.customerLegalDocuments,
+        //options: option,
+      ),
+    );
+
+    return LegalDocumentsResModel.fromJson(
+      Map<String, dynamic>.from(data as Map),
+    );
+  }
+
+  @override
+  Future<LegalDocumentResModel> getLegalDocument({
+    required String id,
+  }) async {
+    final data = await execute(
+      apiCaller.get(
+        url: '${api_constants.customerLegalDocuments}/'
+            '${Uri.encodeComponent(id)}',
+        //options: _platformOptions,
+      ),
+    );
+
+    return LegalDocumentResModel.fromJson(
+      Map<String, dynamic>.from(data as Map),
+    );
+  }
+
+  @override
+  Future<DeleteAccountResModel> deleteAccount({required String idempotencyKey}) async {
+    final options = Options(headers: {'Idempotency-Key': idempotencyKey});
+    var data = await execute(
+      apiCaller.delete(
+        url: api_constants.customerAccount,
+        data: <String, dynamic>{},
+        options: options,
+      ),
+    );
+    return DeleteAccountResModel.fromJson(Map<String, dynamic>.from(data as Map));
   }
 }

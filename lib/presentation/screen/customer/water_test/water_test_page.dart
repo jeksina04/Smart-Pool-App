@@ -8,13 +8,11 @@ import 'package:flutter_skeleton/presentation/screen/customer/water_test/widgets
 import 'package:flutter_svg/svg.dart';
 import 'package:get_it/get_it.dart';
 
-import '../../../../domain/interactor/interactor.dart';
 import '../../../../domain/model/customer_model/water_test_history_model.dart';
 import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';
 import '../../../../util/app_typography.dart';
 import '../../../service/navigation.dart';
-import '../../login/bloc/login_state.dart';
 import 'bloc/water_test_bloc.dart';
 import 'bloc/water_test_event.dart';
 import 'bloc/water_test_state.dart';

@@ -6,7 +6,6 @@ import 'package:flutter_skeleton/presentation/screen/customer/scheduled_visits/w
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get_it/get_it.dart';
 
-import '../../../../domain/interactor/interactor.dart';
 import '../../../../domain/model/customer_model/scheduled_visits_model.dart';
 import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';
@@ -138,7 +137,7 @@ class _ScheduledVisitsPageState extends State<ScheduledVisitsPage> {
                                     'date': visit.scheduledDate ?? '',
                                     'desc': visit.displayTitle,
                                     'canMarkNotAvailable': visit.canMarkNotAvailable,
-                                    'notAvailable': visit.notAvailable, // Pass notAvailable object containing reason label
+                                    'notAvailable': visit.notAvailable,
                                   };
                                 }).toList(),
                                 onMarkNotAvailable: (visitId) {

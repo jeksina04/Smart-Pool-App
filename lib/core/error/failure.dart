@@ -55,3 +55,18 @@ class UnknownFailure extends Failure {
     super.message = 'An unexpected error occurred. Please try again.',
   ]);
 }
+
+// Returned when payment methods cannot be added or accessed
+class PaymentMethodsUnavailableFailure extends Failure {
+  const PaymentMethodsUnavailableFailure([
+    super.message = 'Payment methods are currently unavailable.',
+  ]);
+}
+
+// Returned when payment operation conflicts with current payment state
+class PaymentConflictFailure extends Failure {
+  const PaymentConflictFailure(
+      super.message, {
+        super.statusCode,
+      });
+}

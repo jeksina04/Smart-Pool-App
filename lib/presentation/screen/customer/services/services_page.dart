@@ -4,13 +4,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get_it/get_it.dart';
 
-import '../../../../domain/interactor/interactor.dart';
 import '../../../../domain/model/customer_model/add_ons_model.dart';
 import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';
 import '../../../../util/app_typography.dart';
 import '../../../service/navigation.dart';
-import '../../login/bloc/login_state.dart';
 import 'bloc/services_bloc.dart';
 import 'bloc/services_event.dart';
 import 'bloc/services_state.dart';
@@ -69,11 +67,6 @@ class _ServicesPageState extends State<ServicesPage> {
                     if (state is ServicesLoadingState) {
                       return const Center(child: CircularProgressIndicator());
                     }
-
-                    /*ServicesDataModel? servicesData;
-                    if (state is SuccessState<ServicesDataModel>) {
-                      servicesData = state.loginResponse;
-                    }*/
 
                     AddOnsData? addOnsData;
                     if (state is ServicesLoadedState) {

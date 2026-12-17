@@ -8,7 +8,6 @@ import 'package:get_it/get_it.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../data/api/api_constants.dart';
-import '../../../../domain/interactor/interactor.dart';
 import '../../../../domain/model/customer_model/service_status_model.dart';
 import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';

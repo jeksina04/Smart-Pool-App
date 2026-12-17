@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import '../../../../data/api/api_caller.dart';
 import '../../../../data/api/api_constants.dart' as api_constants;
+import '../../../domain/model/customer_model/help_and_support_model.dart';
 import '../../../domain/model/customer_model/service_request_model.dart';
 import '../../../domain/model/customer_model/support_chat_model.dart';
 import '../../../domain/model/customer_model/support_report_model.dart';
@@ -21,6 +22,7 @@ abstract class SupportRemoteDataSource {
     required Map<String, dynamic> body,
     String? idempotencyKey,
   });
+  Future<HelpAndSupportResModel> getHelpAndSupport();
 }
 
 class SupportRemoteDataSourceImpl with ApiCaller implements SupportRemoteDataSource {
@@ -109,4 +111,14 @@ class SupportRemoteDataSourceImpl with ApiCaller implements SupportRemoteDataSou
     );
     return CreateSupportReportResModel.fromJson(data);
   }
+
+
+  @override
+  Future<HelpAndSupportResModel> getHelpAndSupport() async {
+    final data = await execute(apiCaller.get(url: api_constants.customerHelp,),);
+    return HelpAndSupportResModel.fromJson(
+      Map<String, dynamic>.from(data as Map),
+    );
+  }
+
 }

@@ -9,6 +9,7 @@ class PayInvoiceSummary extends StatelessWidget {
   final String amount;
   final String fee_added;
   final String total;
+  final bool isPayAll;
 
   const PayInvoiceSummary({
     super.key,
@@ -16,6 +17,7 @@ class PayInvoiceSummary extends StatelessWidget {
     required this.amount,
     required this.fee_added,
     required this.total,
+    this.isPayAll = false,
   });
 
   @override
@@ -25,18 +27,20 @@ class PayInvoiceSummary extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16.r),
         color: AppColors.white,
-        boxShadow: [
+        boxShadow: const [
           BoxShadow(
             color: AppColors.cardShadow,
             blurRadius: 8,
-            offset: const Offset(0, 2),
+            offset: Offset(0, 2),
           ),
         ],
       ),
       child: Column(
         children: [
           _buildSummaryRow(
-            context.getString('invoice', {'id': invoiceId}),
+            isPayAll
+                ? 'All unpaid invoices'
+                : context.getString('invoice', {'id': invoiceId}),
             amount,
           ),
           8.verticalSpace,

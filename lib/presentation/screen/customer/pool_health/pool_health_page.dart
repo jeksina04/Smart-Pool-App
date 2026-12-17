@@ -7,12 +7,10 @@ import 'package:flutter_skeleton/presentation/screen/customer/pool_health/widget
 import 'package:flutter_skeleton/presentation/screen/customer/pool_health/widgets/pool_metrics_list.dart';
 import 'package:flutter_skeleton/presentation/screen/customer/pool_health/widgets/pool_score_chart.dart';
 import 'package:flutter_skeleton/presentation/screen/customer/pool_health/widgets/what_this_means_card.dart';
-import 'package:flutter_skeleton/presentation/screen/login/bloc/login_state.dart';
 import 'package:flutter_skeleton/util/app_assets.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get_it/get_it.dart';
 
-import '../../../../domain/interactor/interactor.dart';
 import '../../../../domain/model/customer_model/pool_health_model.dart';
 import '../../../../util/app_colors.dart';
 import '../../../../util/app_typography.dart';

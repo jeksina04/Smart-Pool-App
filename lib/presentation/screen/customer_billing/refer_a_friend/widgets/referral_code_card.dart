@@ -2,7 +2,6 @@ import 'package:ez_localization/ez_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/svg.dart';
-import 'package:hive/hive.dart';
 
 import '../../../../../util/app_assets.dart';
 import '../../../../../util/app_colors.dart';

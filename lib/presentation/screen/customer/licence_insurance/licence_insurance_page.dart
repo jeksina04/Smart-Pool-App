@@ -6,12 +6,10 @@ import 'package:flutter_svg/svg.dart';
 import 'package:get_it/get_it.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../../domain/interactor/interactor.dart';
 import '../../../../domain/model/customer_model/customer_licence_model.dart';
 import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';
 import '../../../../util/app_typography.dart';
-import '../../login/bloc/login_state.dart';
 import 'bloc/licence_insurance_bloc.dart';
 import 'bloc/licence_insurance_event.dart';
 import 'bloc/licence_insurance_state.dart';

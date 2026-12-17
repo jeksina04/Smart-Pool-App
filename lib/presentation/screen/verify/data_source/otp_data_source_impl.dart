@@ -21,13 +21,20 @@ class OtpDataSourceImpl extends OtpDataSource with ApiCaller {
     String countryCode = "US",
   }) async {
     final Map<String, dynamic> body = {
-      "phone": _cleanPhone(phone),
-      "countryCode": countryCode,
+      //"phone": _cleanPhone(phone),
+      //"countryCode": countryCode,
       "purpose": purpose.value,
     };
+
+    if (phone.isNotEmpty) {
+      body["phone"] = _cleanPhone(phone);
+      body["countryCode"] = countryCode;
+    }
+
     if (email.isNotEmpty) {
       body["email"] = email;
     }
+
     var data = await execute(
       apiCaller.post(url: api_constants.sendOtp, data: body),
     );
@@ -42,11 +49,17 @@ class OtpDataSourceImpl extends OtpDataSource with ApiCaller {
     String countryCode = "US",
   }) async {
     final Map<String, dynamic> body = {
-      "phone": _cleanPhone(phone),
-      "countryCode": countryCode,
+      //"phone": _cleanPhone(phone),
+      //"countryCode": countryCode,
       "purpose": purpose.value,
       "code": code,
     };
+
+    if (phone.isNotEmpty) {
+      body["phone"] = _cleanPhone(phone);
+      body["countryCode"] = countryCode;
+    }
+
     var data = await execute(
       apiCaller.post(url: api_constants.verifyOtp, data: body),
     );

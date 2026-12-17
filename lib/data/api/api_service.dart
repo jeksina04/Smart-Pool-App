@@ -24,31 +24,32 @@ class ApiService {
   }
 
   Future<dio.Response<T>> get<T>(
-          {required String url,
-          Map<String, dynamic>? queryParams,
-          bool isCompleteUrl = false}) =>
+      {required String url,
+        Map<String, dynamic>? queryParams,
+        bool isCompleteUrl = false,
+        dio.Options? options,}) =>
       isCompleteUrl
-          ? _dio.getUri(Uri(path: url, queryParameters: queryParams))
-          : _dio.get(url, queryParameters: queryParams);
+          ? _dio.getUri(Uri(path: url, queryParameters: queryParams), options: options)
+          : _dio.get(url, queryParameters: queryParams, options: options);
 
   /// pass FormData.fromMap() as data in case of form data type
   Future<dio.Response<T>> post<T>(
-          {required String url,
-          data,
-          Map<String, dynamic>? queryParams,
-          dio.Options? options,
-          bool isCompleteUrl = false}) =>
+      {required String url,
+        data,
+        Map<String, dynamic>? queryParams,
+        dio.Options? options,
+        bool isCompleteUrl = false,}) =>
       isCompleteUrl
           ? _dio.postUri(Uri(path: url, queryParameters: queryParams),
-              data: data,
+          data: data,
           options: options ??
               (data is FormData
                   ? dio.Options(
                   contentType: dio.Headers.formUrlEncodedContentType)
                   : null))
           : _dio.post(url,
-              queryParameters: queryParams,
-              data: data,
+          queryParameters: queryParams,
+          data: data,
           options: options ??
               (data is FormData
                   ? dio.Options(
@@ -56,24 +57,27 @@ class ApiService {
                   : null));
 
   Future<dio.Response<T>> delete<T>(
-          {required String url,
-          data,
-          Map<String, dynamic>? queryParams,
-          bool isCompleteUrl = false}) =>
+      {required String url,
+        data,
+        Map<String, dynamic>? queryParams,
+        dio.Options? options,
+        bool isCompleteUrl = false}) =>
       isCompleteUrl
           ? _dio.deleteUri(Uri(path: url, queryParameters: queryParams),
-              data: data)
-          : _dio.delete(url, queryParameters: queryParams, data: data);
+          data: data,
+          options: options)
+          : _dio.delete(url, queryParameters: queryParams, data: data, options: options);
 
   Future<dio.Response<T>> patch<T>(
-          {required String url,
-          data,
-          Map<String, dynamic>? queryParams,
-          bool isCompleteUrl = false}) =>
+      {required String url,
+        data,
+        Map<String, dynamic>? queryParams,
+        dio.Options? options,
+        bool isCompleteUrl = false}) =>
       isCompleteUrl
           ? _dio.patchUri(Uri(path: url, queryParameters: queryParams),
-              data: data)
-          : _dio.patch(url, queryParameters: queryParams, data: data);
+          data: data, options: options)
+          : _dio.patch(url, queryParameters: queryParams, data: data, options: options);
 
   Future<dio.Response<T>> put<T>(
       {required String url,

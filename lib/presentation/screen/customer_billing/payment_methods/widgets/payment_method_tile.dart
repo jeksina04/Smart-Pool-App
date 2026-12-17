@@ -2,6 +2,7 @@ import 'package:ez_localization/ez_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/svg.dart';
+
 import '../../../../../util/app_assets.dart';
 import '../../../../../util/app_colors.dart';
 import '../../../../../util/app_typography.dart';
@@ -10,16 +11,16 @@ class PaymentMethodTile extends StatelessWidget {
   final String title;
   final String subtitle;
   final bool isDefault;
-  final bool showChevron;
   final VoidCallback onTap;
+  final VoidCallback? onRemove;
 
   const PaymentMethodTile({
     super.key,
     required this.title,
     required this.subtitle,
     this.isDefault = false,
-    this.showChevron = false,
     required this.onTap,
+    this.onRemove,
   });
 
   @override
@@ -65,8 +66,11 @@ class PaymentMethodTile extends StatelessWidget {
                   style: AppTypography.defaultText,
                 ),
               ),
-            if (showChevron)
-              SvgPicture.asset(AppAssets.icChevronRight,),
+            if (!isDefault && onRemove != null)
+              IconButton(
+                onPressed: onRemove,
+                icon: SvgPicture.asset(AppAssets.icDelete),
+              ),
           ],
         ),
       ),

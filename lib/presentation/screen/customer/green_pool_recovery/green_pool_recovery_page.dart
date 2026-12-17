@@ -8,7 +8,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get_it/get_it.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../domain/model/customer_model/add_on_checkout_model.dart';
 import '../../../../domain/model/customer_model/add_ons_model.dart';
 import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';

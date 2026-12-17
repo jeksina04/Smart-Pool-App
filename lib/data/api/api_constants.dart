@@ -40,6 +40,16 @@ const String customerSupportMessages = "/api/mob/customer/support/messages";
 const String customerSupportSocketAuth = "/api/mob/customer/support/socket-auth";
 const String customerSupportRead = "/api/mob/customer/support/read";
 const String customerPools = "/api/mob/customer/pools";
+const String customerPaymentMethods = "/api/mob/customer/payment-methods";
+const String customerLegalDocuments = "/api/mob/legal/documents";
+const String customerHelp = "/api/mob/customer/help";
+const String customerNotificationPreferences = "/api/mob/customer/notification-preferences";
+const String customerReportEmails = "/api/mob/customer/report-emails";
+const String customerProfilePhone = "/api/mob/customer/profile/phone";
+const String customerProfileEmail = "/api/mob/customer/profile/email";
+const String customerProfilePhoto = "/api/mob/customer/profile/photo";
+const String customerUploads = "/api/mob/customer/uploads";
+const String customerAccount = "/api/mob/customer/account";
 
 // Request codes
 const int loginApiReq = 1;

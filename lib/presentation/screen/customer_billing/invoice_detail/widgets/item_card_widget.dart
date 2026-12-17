@@ -1,35 +1,49 @@
 import 'package:ez_localization/ez_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import '../../../../../domain/model/customer_model/invoice_detail_model.dart';
 import '../../../../../util/app_colors.dart';
 import '../../../../../util/app_typography.dart';
 
 class InvoiceDetailItemsCard extends StatelessWidget {
-  const InvoiceDetailItemsCard({super.key,});
+  final List<InvoiceLineItemDetail> lines;
+  final InvoiceDetailInfo? info;
+
+  const InvoiceDetailItemsCard({
+    super.key,
+    required this.lines,
+    this.info,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.white,
         borderRadius: BorderRadius.circular(16.r),
-        boxShadow: [
+        boxShadow: const [
           BoxShadow(
             color: AppColors.cardShadow,
-            blurRadius: 8.r,
-            offset: const Offset(0, 2),
+            blurRadius: 8,
+            offset: Offset(0, 2),
           )
         ],
       ),
       child: Column(
         children: [
-          // --> Replace with Actual data
-          _buildItem("Weekly Pool Cleaning", "Visit of 18 Aug · Ray Delgado", "\$135.00"),
-          const Divider(height: 1, color: AppColors.dividerColor,),
-          _buildItem("Bag of salt 40lb", "Added on the 18 Aug visit", "\$18.00"),
-          const Divider(height: 1, color: AppColors.dividerColor,),
-          _buildItem("Sales tax · 8.25% on parts — Fort Bend County", null, "\$1.49"),
-          const Divider(height: 1, color: AppColors.dividerColor,),
+          for (int i = 0; i < lines.length; i++) ...[
+            _buildItem(
+              lines[i].description ?? 'Service item',
+              null,
+              lines[i].formattedAmount,
+            ),
+            if (i != lines.length - 1 || (info?.taxInCents ?? 0) > 0)
+              const Divider(height: 1, color: AppColors.dividerColor),
+          ],
+          if ((info?.taxInCents ?? 0) > 0) ...[
+            _buildItem("Sales tax", null, info!.formattedTax),
+          ],
+          const Divider(height: 1, color: AppColors.dividerColor),
           Container(
             padding: EdgeInsets.all(16.w),
             decoration: BoxDecoration(
@@ -40,7 +54,7 @@ class InvoiceDetailItemsCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(context.getString('total_label'), style: AppTypography.nextButton),
-                Text("\$154.49", style: AppTypography.quickActionsHeading),
+                Text(info?.formattedTotal ?? '\$0.00', style: AppTypography.quickActionsHeading),
               ],
             ),
           ),
@@ -62,9 +76,7 @@ class InvoiceDetailItemsCard extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: isSalesTax
-                      ? AppTypography.inputHint
-                      : AppTypography.sectionHeader,
+                  style: isSalesTax ? AppTypography.inputHint : AppTypography.sectionHeader,
                 ),
                 if (subtitle != null) ...[
                   4.verticalSpace,
@@ -79,9 +91,7 @@ class InvoiceDetailItemsCard extends StatelessWidget {
           16.horizontalSpace,
           Text(
             price,
-            style: isSalesTax
-                ? AppTypography.inputText
-                : AppTypography.poolHealthScore,
+            style: isSalesTax ? AppTypography.inputText : AppTypography.poolHealthScore,
           ),
         ],
       ),

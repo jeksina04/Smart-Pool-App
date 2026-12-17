@@ -8,8 +8,13 @@ import '../../../../../../util/app_typography.dart';
 
 class PayInvoiceHeader extends StatelessWidget {
   final String invoiceId;
+  final bool isPayAll;
 
-  const PayInvoiceHeader({super.key, required this.invoiceId});
+  const PayInvoiceHeader({
+    super.key,
+    required this.invoiceId,
+    this.isPayAll = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +25,9 @@ class PayInvoiceHeader extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              context.getString('pay_invoice_id', {'id': invoiceId}),
+              isPayAll
+                  ? 'Pay all invoices'
+                  : context.getString('pay_invoice_id', {'id': invoiceId}),
               style: AppTypography.poolCareSupport,
             ),
             Align(
@@ -42,9 +49,7 @@ class PayInvoiceHeader extends StatelessWidget {
                       ),
                     ],
                   ),
-                  child: SvgPicture.asset(
-                    AppAssets.icClose,
-                  ),
+                  child: SvgPicture.asset(AppAssets.icClose),
                 ),
               ),
             ),

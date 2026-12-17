@@ -57,21 +57,6 @@ class HistoryCardItem extends StatelessWidget {
             Padding(
               padding: EdgeInsets.only(right: 8.w),
               child: GestureDetector(
-                /*onTap: () {
-                  Navigator.pushNamed(
-                    context,
-                    Routes.rateTechnician,
-                    arguments: {
-                      'visitId': item.id ?? item.visitId,
-                      'technicianName': item.technicianName,
-                      'date': date,
-                    },
-                  ).then((result) {
-                    if (result == true && onRefresh != null) {
-                      onRefresh!();
-                    }
-                  });
-                },*/
                 onTap: () {
                   final actualVisitId = (item.visitId != null && item.visitId!.isNotEmpty)
                       ? item.visitId!
@@ -99,23 +84,6 @@ class HistoryCardItem extends StatelessWidget {
           SvgPicture.asset(AppAssets.icChevronRight),
         ],
       ),
-      /*onTap: () => Navigator.pushNamed(
-        context,
-        Routes.visitDetail,
-        arguments: {
-          'id': item.id ?? item.visitId,
-          'visitId': item.visitId ?? item.id,
-          'date': date,
-          'desc': description,
-          'isRepair': isRepair,
-          'canRate': canRate,
-        },
-      ).then((result) {
-        if (result == true && onRefresh != null) {
-          onRefresh!();
-        }
-      }),*/
-
       onTap: () {
         final actualVisitId = (item.visitId != null && item.visitId!.isNotEmpty)
             ? item.visitId!

@@ -6,7 +6,6 @@ import 'package:flutter_skeleton/presentation/screen/customer/approve_quote/bloc
 import 'package:flutter_svg/svg.dart';
 import 'package:get_it/get_it.dart';
 
-import '../../../../domain/interactor/interactor.dart';
 import '../../../../domain/model/customer_model/quote_model.dart';
 import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';

@@ -6,13 +6,13 @@ import 'package:flutter_skeleton/presentation/screen/customer/report_issue/widge
 import 'package:flutter_svg/svg.dart';
 import 'package:get_it/get_it.dart';
 
-import '../../../../domain/interactor/interactor.dart';
 import '../../../../domain/model/customer_model/service_request_model.dart';
 import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';
 import '../../../../util/app_typography.dart';
 import '../../../custom/custom_bloc_consumer.dart';
 import '../../../service/navigation.dart';
+import '../../../service/toast.dart';
 import '../../login/bloc/login_state.dart';
 import '../request_service/bloc/request_service_bloc.dart';
 import '../request_service/bloc/request_service_event.dart';
@@ -47,13 +47,13 @@ class _ReportIssuePageState extends State<ReportIssuePage> {
       value: _requestServiceBloc,
       child: CustomBlocConsumer<RequestServiceBloc, RequestServiceState>(
         listener: (context, state) {
-          if (state is ServiceRequestSubmittedState) {
+          if (state is PhotoUploadedSuccessState) {
+            GetIt.I.get<ToastService>().successToast(context, state.message);
+          } else if (state is ServiceRequestSubmittedState) {
             final res = state.response.data;
-            final msg = res?.message ?? '';
+            final msg = res?.message ?? 'Issue reported successfully.';
 
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(msg)),
-            );
+            GetIt.I.get<ToastService>().successToast(context, msg);
 
             if (res?.supportThreadOpened ?? false) {
               Navigator.pushNamedAndRemoveUntil(
@@ -68,6 +68,8 @@ class _ReportIssuePageState extends State<ReportIssuePage> {
             } else {
               Navigator.pop(context);
             }
+          } else if (state is RequestServiceErrorState) {
+            GetIt.I.get<ToastService>().errorToast(context, state.message);
           }
         },
         builder: (context, state) {
@@ -91,7 +93,6 @@ class _ReportIssuePageState extends State<ReportIssuePage> {
                   Padding(
                     padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 0),
                     child: SizedBox(
-                      height: 40.h,
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
@@ -130,7 +131,7 @@ class _ReportIssuePageState extends State<ReportIssuePage> {
                           8.verticalSpace,
                         ],
                       ),
-                    )
+                    ),
                   ),
                 ],
               ),

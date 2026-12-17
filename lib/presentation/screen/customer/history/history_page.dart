@@ -6,12 +6,10 @@ import 'package:flutter_skeleton/presentation/screen/customer/history/bloc/histo
 import 'package:flutter_svg/svg.dart';
 import 'package:get_it/get_it.dart';
 
-import '../../../../domain/interactor/interactor.dart';
 import '../../../../domain/model/customer_model/customer_history_model.dart';
 import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';
 import '../../../../util/app_typography.dart';
-import '../../login/bloc/login_state.dart';
 import 'bloc/history_bloc.dart';
 import 'bloc/history_event.dart';
 import 'widgets/history_filter_tabs.dart';

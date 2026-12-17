@@ -35,13 +35,25 @@ import '../screen/customer/upcoming_visit/upcoming_visit_page.dart';
 import '../screen/customer/visit_detail/visit_detail_page.dart';
 import '../screen/customer/water_test/water_test_page.dart';
 import '../screen/customer_billing/how_to_pay/how_to_pay_page.dart';
+import '../screen/customer_billing/invoice_detail/bloc/invoice_detail_bloc.dart';
+import '../screen/customer_billing/invoice_detail/bloc/invoice_detail_event.dart';
 import '../screen/customer_billing/invoice_detail/invoice_detail_page.dart';
 import '../screen/customer_billing/invoices/invoices_page.dart';
+import '../screen/customer_billing/my_plan/bloc/my_plan_bloc.dart';
+import '../screen/customer_billing/my_plan/bloc/my_plan_event.dart';
 import '../screen/customer_billing/my_plan/my_plan_page.dart';
+import '../screen/customer_billing/payment_methods/bloc/payment_methods_bloc.dart';
 import '../screen/customer_billing/payment_methods/payment_methods_page.dart';
 import '../screen/customer_billing/refer_a_friend/refer_a_friend.dart';
+import '../screen/customer_settings_legal/delete_account/bloc/delete_account_bloc.dart';
 import '../screen/customer_settings_legal/delete_account/delete_account.dart';
+import '../screen/customer_settings_legal/legal_and_documents/bloc/legal_documents_bloc.dart';
+import '../screen/customer_settings_legal/legal_and_documents/bloc/legal_documents_event.dart';
+import '../screen/customer_settings_legal/settings/bloc/settings_bloc.dart';
+import '../screen/customer_settings_legal/settings/bloc/settings_event.dart';
 import '../screen/customer_settings_legal/settings/settings_page.dart';
+import '../screen/help_and_change_password/help_and_support/bloc/help_and_support_bloc.dart';
+import '../screen/help_and_change_password/help_and_support/bloc/help_and_support_event.dart';
 import '../screen/help_and_change_password/help_and_support/help_and_support.dart';
 import '../screen/init_page.dart';
 import '../screen/onboarding/onboarding_page.dart';
@@ -276,11 +288,20 @@ Route? onGenerateRoute(RouteSettings settings) {
       );
       break;
     case Routes.invoices:
-      page = const InvoicesPage();
+      final args = settings.arguments;
+      final initialTab = args is int
+          ? args
+          : (args is Map<String, dynamic> ? (args['initialTabIndex'] ?? 0) : 0);
+      page = InvoicesPage(initialTabIndex: initialTab);
       break;
     case Routes.invoiceDetail:
       final args = settings.arguments as Map<String, dynamic>;
-      page = InvoiceDetailPage(invoice: args);
+      final invoiceId = args['invoiceId']?.toString() ?? args['id']?.toString() ?? '';
+      page = BlocProvider(
+        create: (_) => GetIt.I<InvoiceDetailBloc>()
+          ..add(FetchInvoiceDetailEvent(invoiceId: invoiceId)),
+        child: InvoiceDetailPage(invoice: args),
+      );
       break;
     case Routes.howToPay:
       final args = settings.arguments as Map<String, dynamic>;
@@ -290,25 +311,45 @@ Route? onGenerateRoute(RouteSettings settings) {
       page = const ReferAFriendPage();
       break;
     case Routes.paymentMethods:
-      page = const PaymentMethodsPage();
+      page = BlocProvider(
+        create: (_) => GetIt.I<PaymentMethodBloc>(),
+        child: const PaymentMethodsPage(),
+      );
       break;
     case Routes.myPlan:
-      page = const MyPlanPage();
+      page = BlocProvider(
+        create: (_) => GetIt.I<MyPlanBloc>()..add(const FetchMyPlanEvent()),
+        child: const MyPlanPage(),
+      );
       break;
     case Routes.settings:
-      page = const SettingsPage();
+      page = BlocProvider(
+        create: (_) => GetIt.I<SettingsBloc>()..add(const FetchSettingsEvent()),
+        child: const SettingsPage(),
+      );
       break;
     case Routes.termsAndConditions:
       page = const TermsAndConditionsPage();
       break;
     case Routes.deleteAccount:
-      page =  const DeleteAccountPage();
+      page = BlocProvider(
+        create: (_) => GetIt.I<DeleteAccountBloc>(),
+        child: const DeleteAccountPage(),
+      );
       break;
     case Routes.legalAndDocuments:
-      page = const LegalAndDocumentsPage();
+      page = BlocProvider(
+        create: (_) => GetIt.I<LegalDocumentsBloc>()
+          ..add(const FetchLegalDocumentsEvent()),
+        child: const LegalAndDocumentsPage(),
+      );
       break;
     case Routes.helpAndSupport:
-      page = const HelpAndSupportPage();
+      page = BlocProvider(
+        create: (_) => GetIt.I.get<HelpAndSupportBloc>()
+          ..add(const FetchHelpAndSupportEvent()),
+        child: const HelpAndSupportPage(),
+      );
       break;
     case Routes.changePassword: // --> Navigation from Customer Settings
       page = const ChangePasswordPage();

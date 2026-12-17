@@ -2,18 +2,15 @@ import 'package:ez_localization/ez_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_skeleton/domain/use_case/customer/visits/get_visit_detail_use_case.dart';
 import 'package:flutter_skeleton/presentation/screen/customer/visit_detail/bloc/visit_detail_state.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get_it/get_it.dart';
 
-import '../../../../domain/interactor/interactor.dart';
 import '../../../../domain/model/customer_model/visit_detail_model.dart';
 import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';
 import '../../../../util/app_typography.dart';
 import '../../../service/navigation.dart';
-import '../../login/bloc/login_state.dart';
 import 'bloc/visit_detail_bloc.dart';
 import 'bloc/visit_detail_event.dart';
 import 'widgets/before_after_photos.dart';

@@ -17,14 +17,16 @@ class CustomerPlanResModel {
 
   CustomerPlanResModel({this.success, this.message, this.data});
 
-  factory CustomerPlanResModel.fromJson(Map<String, dynamic> json) => _$CustomerPlanResModelFromJson(json);
+  factory CustomerPlanResModel.fromJson(Map<String, dynamic> json) =>
+      _$CustomerPlanResModelFromJson(json);
+
   Map<String, dynamic> toJson() => _$CustomerPlanResModelToJson(this);
 }
 
 @JsonSerializable(explicitToJson: true)
 class CustomerPlanData {
   final List<ContractPlanModel>? plans;
-  final List<dynamic>? availablePlans;
+  final List<AvailablePlanModel>? availablePlans;
   final String? changePolicy;
   final int? cancellationNoticeDays;
 
@@ -35,7 +37,9 @@ class CustomerPlanData {
     this.cancellationNoticeDays,
   });
 
-  factory CustomerPlanData.fromJson(Map<String, dynamic> json) => _$CustomerPlanDataFromJson(json);
+  factory CustomerPlanData.fromJson(Map<String, dynamic> json) =>
+      _$CustomerPlanDataFromJson(json);
+
   Map<String, dynamic> toJson() => _$CustomerPlanDataToJson(this);
 
   String get activePlanName {
@@ -43,6 +47,9 @@ class CustomerPlanData {
     final p = plans!.first;
     return p.displayName;
   }
+
+  ContractPlanModel? get primaryContract =>
+      (plans != null && plans!.isNotEmpty) ? plans!.first : null;
 }
 
 @JsonSerializable(explicitToJson: true)
@@ -58,6 +65,7 @@ class ContractPlanModel {
   final String? status;
   final String? since;
   final String? nextVisitDate;
+  final PlanMonthlyModel? monthly;
 
   ContractPlanModel({
     this.contractId,
@@ -71,14 +79,17 @@ class ContractPlanModel {
     this.status,
     this.since,
     this.nextVisitDate,
+    this.monthly,
   });
 
-  factory ContractPlanModel.fromJson(Map<String, dynamic> json) => _$ContractPlanModelFromJson(json);
+  factory ContractPlanModel.fromJson(Map<String, dynamic> json) =>
+      _$ContractPlanModelFromJson(json);
+
   Map<String, dynamic> toJson() => _$ContractPlanModelToJson(this);
 
   String get displayName {
     if (plan?.name != null && plan!.name!.isNotEmpty) {
-      return '${plan!.name!} plan';
+      return plan!.name!;
     }
     if (serviceType != null && serviceType!.isNotEmpty) {
       final name = serviceType!
@@ -86,173 +97,153 @@ class ContractPlanModel {
           .split(' ')
           .map((w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '')
           .join(' ');
-      return '$name plan';
+      return name;
     }
-    return 'Standard plan';
+    return 'Standard';
+  }
+
+  String get formattedPrice {
+    final cents = monthly?.payInCents ?? plan?.monthlyPriceInCents ?? rateInCents ?? 0;
+    return '\$${(cents / 100.0).toStringAsFixed(0)} / month';
+  }
+
+  String get formattedNextVisit {
+    if (nextVisitDate == null || nextVisitDate!.isEmpty) return '';
+    try {
+      final dt = DateTime.parse(nextVisitDate!);
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return '${dt.day} ${months[dt.month - 1]}';
+    } catch (_) {
+      return nextVisitDate!;
+    }
+  }
+
+  String get formattedSummary {
+    final freq = frequency ?? 'weekly';
+    final next = formattedNextVisit;
+    final nextText = next.isNotEmpty ? ' · next visit $next' : '';
+    return '$formattedPrice · $freq visits$nextText';
+  }
+}
+
+@JsonSerializable()
+class PlanMonthlyModel {
+  final int? rateInCents;
+  final String? discount;
+  final int? amountOffInCents;
+  final int? payInCents;
+
+  PlanMonthlyModel({
+    this.rateInCents,
+    this.discount,
+    this.amountOffInCents,
+    this.payInCents,
+  });
+
+  factory PlanMonthlyModel.fromJson(Map<String, dynamic> json) =>
+      _$PlanMonthlyModelFromJson(json);
+
+  Map<String, dynamic> toJson() => _$PlanMonthlyModelToJson(this);
+}
+
+@JsonSerializable()
+class PlanDetailsModel {
+  final String? id;
+  final String? name;
+  final String? description;
+  final String? frequency;
+  final int? monthlyPriceInCents;
+  final bool? isActive;
+  final int? sortOrder;
+
+  PlanDetailsModel({
+    this.id,
+    this.name,
+    this.description,
+    this.frequency,
+    this.monthlyPriceInCents,
+    this.isActive,
+    this.sortOrder,
+  });
+
+  factory PlanDetailsModel.fromJson(Map<String, dynamic> json) =>
+      _$PlanDetailsModelFromJson(json);
+
+  Map<String, dynamic> toJson() => _$PlanDetailsModelToJson(this);
+}
+
+@JsonSerializable()
+class AvailablePlanModel {
+  final String? id;
+  final String? name;
+  final String? description;
+  final String? frequency;
+  final int? monthlyPriceInCents;
+  final bool? isActive;
+  final int? sortOrder;
+  final String? discount;
+  final int? discountedPriceInCents;
+
+  AvailablePlanModel({
+    this.id,
+    this.name,
+    this.description,
+    this.frequency,
+    this.monthlyPriceInCents,
+    this.isActive,
+    this.sortOrder,
+    this.discount,
+    this.discountedPriceInCents,
+  });
+
+  factory AvailablePlanModel.fromJson(Map<String, dynamic> json) =>
+      _$AvailablePlanModelFromJson(json);
+
+  Map<String, dynamic> toJson() => _$AvailablePlanModelToJson(this);
+
+  String get formattedPrice {
+    final cents = discountedPriceInCents ?? monthlyPriceInCents ?? 0;
+    return '\$${(cents / 100.0).toStringAsFixed(0)}/mo';
   }
 }
 
 @JsonSerializable(explicitToJson: true)
-class PlanDetailsModel {
-  final String? id;
-  final String? name;
-  final String? description;
-  final String? frequency;
-  final int? monthlyPriceInCents;
-  final bool? isActive;
-  final int? sortOrder;
-
-  PlanDetailsModel({
-    this.id,
-    this.name,
-    this.description,
-    this.frequency,
-    this.monthlyPriceInCents,
-    this.isActive,
-    this.sortOrder,
-  });
-
-  factory PlanDetailsModel.fromJson(Map<String, dynamic> json) => _$PlanDetailsModelFromJson(json);
-  Map<String, dynamic> toJson() => _$PlanDetailsModelToJson(this);
-}
-
-/*class CustomerPlanResModel {
+class PlanChangeRequestResModel {
   final bool? success;
   final String? message;
-  final CustomerPlanData? data;
+  final PlanChangeRequestData? data;
 
-  CustomerPlanResModel({this.success, this.message, this.data});
+  PlanChangeRequestResModel({this.success, this.message, this.data});
 
-  factory CustomerPlanResModel.fromJson(dynamic json) {
-    if (json is! Map<String, dynamic>) return CustomerPlanResModel();
-    return CustomerPlanResModel(
-      success: json['success'] as bool?,
-      message: json['message'] as String?,
-      data: json['data'] is Map<String, dynamic>
-          ? CustomerPlanData.fromJson(json['data'])
-          : null,
-    );
-  }
+  factory PlanChangeRequestResModel.fromJson(Map<String, dynamic> json) =>
+      _$PlanChangeRequestResModelFromJson(json);
+
+  Map<String, dynamic> toJson() => _$PlanChangeRequestResModelToJson(this);
 }
 
-class CustomerPlanData {
-  final List<ContractPlanModel>? plans;
-  final List<dynamic>? availablePlans;
-  final String? changePolicy;
-  final int? cancellationNoticeDays;
-
-  CustomerPlanData({
-    this.plans,
-    this.availablePlans,
-    this.changePolicy,
-    this.cancellationNoticeDays,
-  });
-
-  factory CustomerPlanData.fromJson(Map<String, dynamic> json) {
-    return CustomerPlanData(
-      plans: json['plans'] is List
-          ? (json['plans'] as List).map((i) => ContractPlanModel.fromJson(i)).toList()
-          : [],
-      availablePlans: json['availablePlans'] as List<dynamic>?,
-      changePolicy: json['changePolicy'] as String?,
-      cancellationNoticeDays: (json['cancellationNoticeDays'] as num?)?.toInt(),
-    );
-  }
-
-  String get activePlanName {
-    if (plans == null || plans!.isEmpty) return 'Standard plan';
-    final p = plans!.first;
-    return p.displayName;
-  }
-}
-
-class ContractPlanModel {
-  final String? contractId;
-  final String? poolId;
-  final String? poolName;
+@JsonSerializable()
+class PlanChangeRequestData {
+  final String? message;
+  final String? kind;
+  final bool? supportThreadOpened;
+  final String? workOrderId;
+  final String? workOrderNumber;
   final String? serviceType;
-  final PlanDetailsModel? plan;
-  final String? frequency;
-  final String? serviceDay;
-  final int? rateInCents;
   final String? status;
-  final String? since;
-  final String? nextVisitDate;
 
-  ContractPlanModel({
-    this.contractId,
-    this.poolId,
-    this.poolName,
+  PlanChangeRequestData({
+    this.message,
+    this.kind,
+    this.supportThreadOpened,
+    this.workOrderId,
+    this.workOrderNumber,
     this.serviceType,
-    this.plan,
-    this.frequency,
-    this.serviceDay,
-    this.rateInCents,
     this.status,
-    this.since,
-    this.nextVisitDate,
   });
 
-  factory ContractPlanModel.fromJson(Map<String, dynamic> json) {
-    return ContractPlanModel(
-      contractId: json['contractId']?.toString(),
-      poolId: json['poolId']?.toString(),
-      poolName: json['poolName'] as String?,
-      serviceType: json['serviceType'] as String?,
-      plan: json['plan'] is Map<String, dynamic>
-          ? PlanDetailsModel.fromJson(json['plan'])
-          : null,
-      frequency: json['frequency'] as String?,
-      serviceDay: json['serviceDay'] as String?,
-      rateInCents: (json['rateInCents'] as num?)?.toInt(),
-      status: json['status'] as String?,
-      since: json['since'] as String?,
-      nextVisitDate: json['nextVisitDate'] as String?,
-    );
-  }
+  factory PlanChangeRequestData.fromJson(Map<String, dynamic> json) =>
+      _$PlanChangeRequestDataFromJson(json);
 
-  String get displayName {
-    if (plan?.name != null && plan!.name!.isNotEmpty) {
-      return '${plan!.name!} plan';
-    }
-    if (serviceType != null && serviceType!.isNotEmpty) {
-      final name = serviceType!
-          .replaceAll('_', ' ')
-          .split(' ')
-          .map((w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '')
-          .join(' ');
-      return '$name plan';
-    }
-    return 'Standard plan';
-  }
+  Map<String, dynamic> toJson() => _$PlanChangeRequestDataToJson(this);
 }
 
-class PlanDetailsModel {
-  final String? id;
-  final String? name;
-  final String? description;
-  final String? frequency;
-  final int? monthlyPriceInCents;
-  final bool? isActive;
-  final int? sortOrder;
-
-  PlanDetailsModel({
-    this.id,
-    this.name,
-    this.description,
-    this.frequency,
-    this.monthlyPriceInCents,
-    this.isActive,
-    this.sortOrder,
-  });
-
-  factory PlanDetailsModel.fromJson(Map<String, dynamic> json) => PlanDetailsModel(
-    id: json['id']?.toString(),
-    name: json['name'] as String?,
-    description: json['description'] as String?,
-    frequency: json['frequency'] as String?,
-    monthlyPriceInCents: (json['monthlyPriceInCents'] as num?)?.toInt(),
-    isActive: json['isActive'] as bool?,
-    sortOrder: (json['sortOrder'] as num?)?.toInt(),
-  );
-}*/

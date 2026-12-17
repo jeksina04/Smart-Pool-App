@@ -7,7 +7,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get_it/get_it.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../../domain/interactor/interactor.dart';
 import '../../../../domain/model/customer_model/support_chat_model.dart';
 import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';
@@ -138,7 +137,7 @@ class _PoolCareSupportPageState extends State<PoolCareSupportPage> {
     if (text.isEmpty && _selectedImage == null) return;
 
     _bloc.add(SendSupportMessageEvent(
-      body: text.isNotEmpty ? text : 'Photo attachment',
+      body: text.isNotEmpty ? text : 'Photo',
       imageFile: _selectedImage,
     ));
 

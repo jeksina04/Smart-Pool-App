@@ -193,7 +193,14 @@ class CompanyInfoCard extends StatelessWidget {
       child: ElevatedButton.icon(
         onPressed: () {
           if (labelKey == 'message') {
-            Navigator.pushNamed(context, Routes.poolCareSupport,);
+            Navigator.pushNamed(
+              context,
+              Routes.dashboard,
+              arguments: {
+                'index': 3,
+                'showSupport': true,
+              },
+            );
           } else if (labelKey == 'call') {
             _makePhoneCall(company?.phone);
           }

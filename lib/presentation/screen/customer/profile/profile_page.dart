@@ -6,13 +6,11 @@ import 'package:flutter_skeleton/presentation/screen/customer/profile/bloc/profi
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get_it/get_it.dart';
 
-import '../../../../domain/interactor/interactor.dart';
 import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';
 import '../../../../util/app_typography.dart';
 import '../../../service/navigation.dart';
 import '../../../service/toast.dart';
-import '../../login/bloc/login_state.dart';
 import 'bloc/profile_bloc.dart';
 import 'bloc/profile_event.dart';
 import 'widgets/profile_header_card.dart';
@@ -103,7 +101,10 @@ class _ProfilePageState extends State<ProfilePage> {
                             address: address,
                             plan: planName,
                             avatarUrl: avatarUrl,
-                            onEditTap: () {},
+                            onEditTap: () async {
+                              await Navigator.pushNamed(context, Routes.settings);
+                              _bloc.add(const FetchProfileDataEvent());
+                            },
                           ),
                           16.verticalSpace,
                           ProfileListSection(items: [
@@ -127,12 +128,18 @@ class _ProfilePageState extends State<ProfilePage> {
                               badgeText: dueInvoicesCount > 0
                                   ? context.getString('items_due', {'count': '$dueInvoicesCount'})
                                   : null,
-                              onTap: () {},
+                              onTap: () async {
+                                await Navigator.pushNamed(context, Routes.invoices);
+                                _bloc.add(const FetchProfileDataEvent());
+                              },
                             ),
                             ProfileListItem(
                               icon: AppAssets.icCreditCard,
                               title: context.getString('payment_methods'),
-                              onTap: () {},
+                              onTap: () async {
+                                await Navigator.pushNamed(context, Routes.paymentMethods);
+                                _bloc.add(const FetchProfileDataEvent());
+                              },
                             ),
                             ProfileListItem(
                               icon: AppAssets.icWrench,
@@ -145,7 +152,10 @@ class _ProfilePageState extends State<ProfilePage> {
                               icon: AppAssets.icStar,
                               title: context.getString('membership_plan'),
                               statusText: planName.replaceAll(' plan', '').replaceAll(' Plan', ''),
-                              onTap: () {},
+                              onTap: () async {
+                                await Navigator.pushNamed(context, Routes.myPlan);
+                                _bloc.add(const FetchProfileDataEvent());
+                              },
                             ),
                           ]),
                           16.verticalSpace,
@@ -161,17 +171,30 @@ class _ProfilePageState extends State<ProfilePage> {
                             ProfileListItem(
                               icon: AppAssets.icLegalDocuments,
                               title: context.getString('legal_documents'),
-                              onTap: () {},
+                              onTap: () {
+                                Navigator.pushNamed(
+                                  context,
+                                  Routes.legalAndDocuments,
+                                );
+                              },
                             ),
                             ProfileListItem(
                               icon: AppAssets.icAlert,
                               title: context.getString('help_support'),
-                              onTap: () {},
+                              onTap: () {
+                                Navigator.pushNamed(
+                                  context,
+                                  Routes.helpAndSupport,
+                                );
+                              },
                             ),
                             ProfileListItem(
                               icon: AppAssets.icSettings,
                               title: context.getString('settings'),
-                              onTap: () {},
+                              onTap: () async {
+                                await Navigator.pushNamed(context, Routes.settings);
+                                _bloc.add(const FetchProfileDataEvent());
+                              },
                             ),
                           ]),
                           16.verticalSpace,

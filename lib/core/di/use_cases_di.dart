@@ -1,4 +1,8 @@
-import 'package:flutter_skeleton/domain/repo/customer_repo/customer_repo.dart';
+import 'package:get_it/get_it.dart';
+
+import '../../domain/repo/customer_billing_repo/customer_billing_repo.dart';
+import '../../domain/repo/customer_repo/customer_repo.dart';
+
 import 'package:flutter_skeleton/domain/use_case/customer/add_ons/cancel_add_on_order_use_case.dart';
 import 'package:flutter_skeleton/domain/use_case/customer/add_ons/get_add_on_detail_use_case.dart';
 import 'package:flutter_skeleton/domain/use_case/customer/add_ons/get_add_ons_use_case.dart';
@@ -44,11 +48,27 @@ import 'package:flutter_skeleton/domain/use_case/customer/visits/mark_visit_avai
 import 'package:flutter_skeleton/domain/use_case/customer/visits/mark_visit_unavailable_use_case.dart';
 import 'package:flutter_skeleton/domain/use_case/customer/visits/rate_visit_use_case.dart';
 import 'package:flutter_skeleton/domain/use_case/customer/visits/update_visit_note_use_case.dart';
-import 'package:get_it/get_it.dart';
+
+import '../../domain/use_case/customer_billing/invoice_detail/download_invoice_pdf_use_case.dart';
+import '../../domain/use_case/customer_billing/invoice_detail/get_invoice_detail_use_case.dart';
+import '../../domain/use_case/customer_billing/my_plan/request_plan_change_use_case.dart';
+import '../../domain/use_case/customer_billing/pay_invoice/get_invoice_fee_quote_use_case.dart';
+import '../../domain/use_case/customer_billing/pay_invoice/get_pay_all_quote_use_case.dart';
+import '../../domain/use_case/customer_billing/pay_invoice/pay_all_invoices_use_case.dart';
+import '../../domain/use_case/customer_billing/pay_invoice/pay_invoice_use_case.dart';
+import '../../domain/use_case/customer_billing/payment_method/add_payment_metod_use_case.dart';
+import '../../domain/use_case/customer_billing/payment_method/get_payment_method_use_case.dart';
+import '../../domain/use_case/customer_billing/payment_method/remove_payment_method_use_case.dart';
+import '../../domain/use_case/customer_billing/payment_method/update_payment_method_use_case.dart';
+import '../../domain/use_case/customer_settings_legal/delete_account/delete_account_use_case.dart';
+import '../../domain/use_case/customer_settings_legal/legal_documents/get_legal_document_use_case.dart';
+import '../../domain/use_case/customer_settings_legal/legal_documents/get_legal_documents_use_case.dart';
+import '../../domain/use_case/help_and_support/get_help_and_support_use_case.dart';
 
 extension UseCasesDi on GetIt {
   void registerUseCases() {
     final repo = get<CustomerRepo>();
+    final billingRepo = get<CustomerBillingRepo>();
 
     // Dashboard
     registerFactory(() => GetCustomerHomeUseCase(repo));
@@ -116,5 +136,32 @@ extension UseCasesDi on GetIt {
     registerFactory(() => GetServiceStatusUseCase(repo));
     registerFactory(() => GetCustomerLicenceUseCase(repo));
     registerFactory(() => GetTechnicianProfileUseCase(repo));
+
+    // Payment Methods
+    registerFactory(() => GetPaymentMethodsUseCase(billingRepo));
+    registerFactory(() => AddPaymentMethodUseCase(billingRepo));
+    registerFactory(() => UpdatePaymentMethodUseCase(billingRepo));
+    registerFactory(() => RemovePaymentMethodUseCase(billingRepo));
+
+    // Invoice Detail
+    registerFactory(() => GetInvoiceDetailUseCase(billingRepo));
+    registerFactory(() => DownloadInvoicePdfUseCase(billingRepo));
+
+    // Pay Invoice
+    registerFactory(() => GetInvoiceFeeQuoteUseCase(billingRepo));
+    registerFactory(() => PayInvoiceUseCase(billingRepo));
+    registerFactory(() => GetPayAllQuoteUseCase(billingRepo));
+    registerFactory(() => PayAllInvoicesUseCase(billingRepo));
+    registerFactory(() => RequestPlanChangeUseCase(billingRepo));
+
+    // Legal & Documents
+    registerFactory(() => GetLegalDocumentsUseCase(repo));
+    registerFactory(() => GetLegalDocumentUseCase(repo));
+
+    // Help & Support
+    registerFactory(() => GetHelpAndSupportUseCase(repo));
+
+    // Delete Account
+    registerFactory(() => DeleteAccountUseCase(repo));
   }
 }

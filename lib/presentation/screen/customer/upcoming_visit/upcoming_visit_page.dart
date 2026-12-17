@@ -7,7 +7,6 @@ import 'package:flutter_svg/svg.dart';
 import 'package:get_it/get_it.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
-import '../../../../domain/interactor/interactor.dart';
 import '../../../../domain/model/customer_model/upcoming_visit_model.dart';
 import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';
