@@ -6,7 +6,6 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../../domain/model/customer_model/service_request_model.dart';
-import '../../../../../util/app_colors.dart';
 import '../../../../../util/app_typography.dart';
 import '../../../../../util/uuid_util.dart';
 import '../../../../service/navigation.dart';
