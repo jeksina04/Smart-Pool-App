@@ -1,23 +1,24 @@
 import 'package:ez_localization/ez_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import '../../../../../domain/model/customer_model/customer_licence_model.dart';
+import '../../../../../util/app_assets.dart';
 import '../../../../../util/app_colors.dart';
 import '../../../../../util/app_typography.dart';
-import 'general_liability_row.dart';
-import 'workers_comp_row.dart';
 
 class InsuranceSectionCard extends StatelessWidget {
-  final String generalLiabilityInfo;
-  final String workersCompInfo;
+  final List<InsuranceDetailModel> insuranceList;
 
   const InsuranceSectionCard({
     super.key,
-    required this.generalLiabilityInfo,
-    required this.workersCompInfo,
+    required this.insuranceList,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (insuranceList.isEmpty) return const SizedBox.shrink();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -39,11 +40,38 @@ class InsuranceSectionCard extends StatelessWidget {
             ],
           ),
           child: Column(
-            children: [
-              GeneralLiabilityRow(generalLiabilityInfo: generalLiabilityInfo),
-              const Divider(height: 1, color: AppColors.dividerColor),
-              WorkersCompRow(workersCompInfo: workersCompInfo),
-            ],
+            children: List.generate(insuranceList.length, (index) {
+              final item = insuranceList[index];
+              final isLast = index == insuranceList.length - 1;
+
+              return Column(
+                children: [
+                  ListTile(
+                    contentPadding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 4.h),
+                    leading: Container(
+                      width: 40.w,
+                      height: 40.w,
+                      padding: EdgeInsets.all(10.w),
+                      decoration: BoxDecoration(
+                        color: AppColors.infoBannerBg,
+                        borderRadius: BorderRadius.circular(12.r),
+                      ),
+                      child: SvgPicture.asset(AppAssets.icLicense),
+                    ),
+                    title: Text(
+                      item.kind ?? '',
+                      style: AppTypography.sectionHeader,
+                    ),
+                    subtitle: Text(
+                      item.subtitleText,
+                      style: AppTypography.infoLabel,
+                    ),
+                  ),
+                  if (!isLast)
+                    const Divider(height: 1, color: AppColors.dividerColor),
+                ],
+              );
+            }),
           ),
         ),
       ],

@@ -1,34 +1,54 @@
+import 'package:ez_localization/ez_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../../../../../domain/model/customer_model/quote_model.dart';
 import '../../../../../util/app_colors.dart';
 import '../../../../../util/app_typography.dart';
 
 class ApproveQuoteTabSelector extends StatelessWidget {
+  final List<QuoteModel> quotes;
   final int selectedIndex;
   final Function(int) onTabChanged;
 
-  const ApproveQuoteTabSelector({super.key, required this.selectedIndex, required this.onTabChanged});
+  const ApproveQuoteTabSelector({
+    super.key,
+    required this.quotes,
+    required this.selectedIndex,
+    required this.onTabChanged
+  });
 
   @override
   Widget build(BuildContext context) {
+    if (quotes.length <= 1) {
+      return const SizedBox.shrink();
+    }
+
     return Container(
-        padding: EdgeInsets.all(4.w),
-        decoration: BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BorderRadius.circular(26.r),
-            boxShadow: [
-              BoxShadow(
-                  color: AppColors.cardShadow,
-                  blurRadius: 8,
-                  offset: const Offset(0, 2))
-            ]),
-        child: Row(
-          children: [
-            _buildTab(0, "Weekly service"),
-            _buildTab(1, "Green pool recovery"),
-          ],
-        ),
+      width: double.infinity,
+      padding: EdgeInsets.all(4.w),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(26.r),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.cardShadow,
+            blurRadius: 8,
+            offset: Offset(0, 2))]
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.max,
+        children: List.generate(quotes.length, (index) {
+          final item = quotes[index];
+          return _buildTab(
+            index,
+            item.title ??
+                context.getString('quote_number_format', {
+                  'number': '${index + 1}',
+                }),
+          );
+        }),
+      ),
     );
   }
 
@@ -44,8 +64,8 @@ class ApproveQuoteTabSelector extends StatelessWidget {
             color: isSelected ? AppColors.primaryBlue : Colors.transparent,
             borderRadius: BorderRadius.circular(22.r),
           ),
-          child: SizedBox(
-            width: double.infinity,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 8.w),
             child: Text(
               title,
               textAlign: TextAlign.center,

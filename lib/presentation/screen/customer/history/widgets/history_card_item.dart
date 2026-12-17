@@ -1,25 +1,33 @@
+import 'package:ez_localization/ez_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/svg.dart';
+
+import '../../../../../domain/model/customer_model/customer_history_model.dart';
 import '../../../../../util/app_assets.dart';
 import '../../../../../util/app_colors.dart';
 import '../../../../../util/app_typography.dart';
 import '../../../../service/navigation.dart';
 
 class HistoryCardItem extends StatelessWidget {
+  final CustomerHistoryItem item;
   final String date;
   final String description;
-  final bool isRepair;
+  final VoidCallback? onRefresh;
 
   const HistoryCardItem({
     super.key,
+    required this.item,
     required this.date,
     required this.description,
-    required this.isRepair,
+    this.onRefresh,
   });
 
   @override
   Widget build(BuildContext context) {
+    final bool isRepair = item.isRepair;
+    final bool canRate = item.canRate == true && item.rating == null;
+
     return ListTile(
       contentPadding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 4.h),
       leading: Container(
@@ -42,12 +50,61 @@ class HistoryCardItem extends StatelessWidget {
           description,
           style: AppTypography.infoLabel
       ),
-      trailing: SvgPicture.asset(AppAssets.icChevronRight),
-      onTap: () => Navigator.pushNamed(
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (canRate)
+            Padding(
+              padding: EdgeInsets.only(right: 8.w),
+              child: GestureDetector(
+                onTap: () {
+                  final actualVisitId = (item.visitId != null && item.visitId!.isNotEmpty)
+                      ? item.visitId!
+                      : (item.id ?? '');
+                  Navigator.pushNamed(
+                    context,
+                    Routes.rateTechnician,
+                    arguments: {
+                      'visitId': actualVisitId,
+                      'technicianName': item.technicianName,
+                      'date': date,
+                    },
+                  ).then((result) {
+                    if (result == true && onRefresh != null) {
+                      onRefresh!();
+                    }
+                  });
+                },
+                child: Text(
+                  context.getString('rate'),
+                  style: AppTypography.bottomTextHighlight
+                ),
+              ),
+            ),
+          SvgPicture.asset(AppAssets.icChevronRight),
+        ],
+      ),
+      onTap: () {
+        final actualVisitId = (item.visitId != null && item.visitId!.isNotEmpty)
+            ? item.visitId!
+            : (item.id ?? '');
+        Navigator.pushNamed(
           context,
           Routes.visitDetail,
-          arguments: {'date': date, 'desc': description, 'isRepair': isRepair}
-      ),
+          arguments: {
+            'visitId': actualVisitId,
+            'id': actualVisitId,
+            'date': date,
+            'desc': description,
+            'isRepair': isRepair,
+            'canRate': canRate,
+          },
+        ).then((result) {
+          if (result == true && onRefresh != null) {
+            onRefresh!();
+          }
+        });
+      },
     );
   }
 }

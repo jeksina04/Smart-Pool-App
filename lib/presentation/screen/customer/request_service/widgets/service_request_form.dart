@@ -1,36 +1,106 @@
+import 'dart:io';
 import 'package:ez_localization/ez_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_skeleton/presentation/screen/customer/request_service/widgets/photo_upload_section.dart';
-import 'package:flutter_skeleton/presentation/screen/customer/request_service/widgets/service_type_bottom_sheet.dart';
-import 'package:flutter_skeleton/util/app_assets.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:intl/intl.dart';
 
+import '../../../../../domain/model/customer_model/service_request_model.dart';
 import '../../../../../util/app_colors.dart';
 import '../../../../../util/app_typography.dart';
-import '../../dashboard/dashboard_page.dart';
+import '../../../../../util/uuid_util.dart';
+import '../../../../service/navigation.dart';
+import '../bloc/request_service_bloc.dart';
+import '../bloc/request_service_event.dart';
+import 'photo_upload_section.dart';
+import 'service_type_bottom_sheet.dart';
+
+// Extracted Sub-Widgets
+import 'service_type_dropdown_field.dart';
+import 'service_date_picker_field.dart';
+import 'service_notes_field.dart';
+import 'service_booking_notice_card.dart';
+import 'service_submit_button.dart';
 
 class ServiceRequestForm extends StatefulWidget {
-  const ServiceRequestForm({super.key});
+  final ServiceRequestOptionsData? optionsData;
+
+  const ServiceRequestForm({super.key, this.optionsData});
 
   @override
   State<ServiceRequestForm> createState() => _ServiceRequestFormState();
 }
 
 class _ServiceRequestFormState extends State<ServiceRequestForm> {
-  String _selectedServiceType = 'Routine clean';
+  late String _selectedServiceType;
+  DateTime? _selectedDate;
+  final TextEditingController _notesController = TextEditingController();
+
+  final List<File> _localPhotos = [];
+  bool _isUploadingPhoto = false;
+  bool _isInitialized = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_isInitialized) {
+      _selectedServiceType = _getDefaultLabel();
+      _isInitialized = true;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant ServiceRequestForm oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.optionsData != oldWidget.optionsData && widget.optionsData != null) {
+      _selectedServiceType = _getDefaultLabel();
+    }
+  }
+
+  String _getDefaultLabel() {
+    final defaultKey = widget.optionsData?.defaultServiceType;
+    if (defaultKey == null || widget.optionsData?.serviceTypes == null) {
+      return context.getString('routine_clean_default');
+    }
+
+    final match = widget.optionsData!.serviceTypes.firstWhere(
+          (opt) => opt.key == defaultKey || opt.serviceType == defaultKey,
+      orElse: () => ServiceTypeOption(
+        label: context.getString('routine_clean_default'),
+        serviceType: context.getString('routine_clean_default'),
+      ),
+    );
+
+    return match.label ?? match.serviceType ?? context.getString('routine_clean_default');
+  }
+
+  @override
+  void dispose() {
+    _notesController.dispose();
+    super.dispose();
+  }
 
   void _showServiceTypeSheet(BuildContext context) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) {
+      builder: (ctx) {
         return ServiceTypeBottomSheet(
+          options: widget.optionsData?.serviceTypes ?? [],
           selectedServiceType: _selectedServiceType,
-          onServiceTypeSelected: (serviceType) {
+          serviceTypeNote: widget.optionsData?.serviceTypeNote,
+          onServiceTypeSelected: (option) {
+            Navigator.pop(ctx);
+            if (option.quotedFirst) {
+              Navigator.pushNamed(context, Routes.greenPoolRecovery, arguments: {
+                'addOnId': option.addOnId,
+              });
+              return;
+            }
+
             setState(() {
-              _selectedServiceType = serviceType;
+              _selectedServiceType = option.label ?? option.serviceType ?? context.getString('routine_clean_default');
             });
           },
         );
@@ -38,28 +108,100 @@ class _ServiceRequestFormState extends State<ServiceRequestForm> {
     );
   }
 
+  Future<void> _pickDate(BuildContext context) async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate ?? now.add(const Duration(days: 1)),
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 90)),
+    );
+    if (picked != null) {
+      setState(() => _selectedDate = picked);
+    }
+  }
+
+  String _generateUuidV4() {
+    final random = DateTime.now().microsecondsSinceEpoch.toString();
+    return random;
+  }
+
+  Future<void> _handlePhotoPicked(File photoFile, RequestServiceBloc bloc) async {
+    setState(() => _isUploadingPhoto = true);
+    final bytes = await photoFile.readAsBytes();
+    final clientUuid = UuidUtil.generateV4(); // Use correct UUID v4 generator
+
+    bloc.add(UploadPhotoEvent(imageBytes: bytes, clientUuid: clientUuid));
+
+    setState(() {
+      _localPhotos.add(photoFile);
+      _isUploadingPhoto = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    final bloc = context.read<RequestServiceBloc>();
+    final formattedDateText = _selectedDate != null
+        ? DateFormat('EEE, d MMM yyyy').format(_selectedDate!)
+        : context.getString('select_date_hint');
+
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildLabel(context, 'service_type_label'),
-          _buildDropdownField(context),
+          ServiceTypeDropdownField(
+            selectedServiceType: _selectedServiceType,
+            onTap: () => _showServiceTypeSheet(context),
+          ),
           16.verticalSpace,
           _buildLabel(context, 'preferred_date_label'),
-          _buildDatePickerField(context),
+          ServiceDatePickerField(
+            displayText: formattedDateText,
+            isSelected: _selectedDate != null,
+            onTap: () => _pickDate(context),
+          ),
           16.verticalSpace,
           _buildLabel(context, 'notes_label'),
-          _buildNotesField(context),
+          ServiceNotesField(controller: _notesController),
           16.verticalSpace,
           _buildLabel(context, 'photos_optional_label'),
-          const PhotoUploadSection(),
+          PhotoUploadSection(
+            selectedPhotos: _localPhotos,
+            isUploading: _isUploadingPhoto,
+            onPhotoPicked: (file) => _handlePhotoPicked(file, bloc),
+            onRemovePhoto: (index) {
+              setState(() {
+                _localPhotos.removeAt(index);
+                bloc.removePhotoKeyAt(index);
+              });
+            },
+          ),
           16.verticalSpace,
-          _buildBookingNotice(context),
+          ServiceBookingNoticeCard(noticeText: widget.optionsData?.serviceTypeNote),
           16.verticalSpace,
-          _buildSubmitButton(context),
-          8.verticalSpace
+          ServiceSubmitButton(
+            onPressed: () {
+              if (_selectedDate == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(context.getString('select_preferred_date_error'))),
+                );
+                return;
+              }
+
+              final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate!);
+              bloc.add(
+                SubmitServiceRequestEvent(
+                  serviceType: _selectedServiceType,
+                  preferredDate: dateStr,
+                  notes: _notesController.text.trim(),
+                  photoKeys: bloc.uploadedPhotoKeys,
+                ),
+              );
+            },
+          ),
+          8.verticalSpace,
         ],
       ),
     );
@@ -69,127 +211,6 @@ class _ServiceRequestFormState extends State<ServiceRequestForm> {
     return Padding(
       padding: EdgeInsets.only(bottom: 8.h),
       child: Text(context.getString(key), style: AppTypography.inputLabel),
-    );
-  }
-
-  Widget _buildDropdownField(BuildContext context) {
-    return GestureDetector(
-      onTap: () => _showServiceTypeSheet(context),
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
-        decoration: _inputDecoration(),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              _selectedServiceType,
-              style: AppTypography.inputText.copyWith(
-                fontWeight: FontWeight.w600,
-                color: AppColors.darkNavy,
-              ),
-            ),
-            Icon(
-              Icons.chevron_right,
-              color: AppColors.textGrey,
-              size: 20.sp,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDatePickerField(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
-      decoration: _inputDecoration(),
-      child: Row(
-        children: [
-          Icon(Icons.calendar_today_outlined,
-              color: AppColors.textGrey, size: 18.sp),
-          12.horizontalSpace,
-          Text(context.getString('select_date_hint'), style: AppTypography.inputHint.copyWith(color: AppColors.darkNavy)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildNotesField(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.all(16.w),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(16.r),
-        boxShadow: [BoxShadow(color: AppColors.cardShadow, blurRadius: 8, offset: Offset(0, 2))],
-      ),
-      child: TextField(
-        maxLines: 4,
-        decoration: InputDecoration(
-          hintText: context.getString('notes_hint'),
-          hintStyle: AppTypography.notesHint,
-          border: InputBorder.none,
-          isDense: true,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBookingNotice(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.fromLTRB(16.w, 8.h, 8.w, 8.h),
-      decoration: BoxDecoration(
-        color: AppColors.infoBannerBg,
-        borderRadius: BorderRadius.circular(10.r),
-      ),
-      child: Row(
-        children: [
-          SvgPicture.asset(
-            AppAssets.icBell,
-            colorFilter: const ColorFilter.mode(
-                AppColors.infoBannerText, BlendMode.srcIn),
-          ),
-          8.horizontalSpace,
-          Expanded(
-            child: Text(
-              context.getString('booking_notice'),
-              style: AppTypography.stripText,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSubmitButton(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 56.h,
-      child: ElevatedButton(
-        onPressed: () {
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(
-              builder: (_) => const DashboardPage(
-                initialIndex: 1,
-              ),
-            ), (route) => false,
-          );
-        },
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primaryBlue,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28.r)),
-          elevation: 0,
-        ),
-        child: Text(context.getString('send_request_button'), style: AppTypography.signInButton),
-      ),
-    );
-  }
-
-  BoxDecoration _inputDecoration() {
-    return BoxDecoration(
-      color: AppColors.white,
-      borderRadius: BorderRadius.circular(28.r),
-      boxShadow: [BoxShadow(color: AppColors.cardShadow, blurRadius: 8, offset: Offset(0, 2))],
     );
   }
 }

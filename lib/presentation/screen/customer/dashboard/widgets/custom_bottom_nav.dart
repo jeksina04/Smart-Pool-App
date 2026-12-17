@@ -20,20 +20,24 @@ class CustomBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final navItems = [
+      _buildNavItem(context, AppAssets.icNavHome, 'nav_home'),
+      _buildNavItem(context, AppAssets.icNavServices, 'nav_services'),
+      _buildNavItem(context, AppAssets.icNavHistory, 'nav_history'),
+      _buildNavItem(context, AppAssets.icNavProfile, 'nav_profile'),
+    ];
+
+    final int safeIndex = (currentIndex >= 0 && currentIndex < navItems.length) ? currentIndex : 0;
+
     return BottomNavigationBar(
-      currentIndex: currentIndex,
+      currentIndex: safeIndex,
       onTap: onTap,
       type: BottomNavigationBarType.fixed,
       selectedItemColor: AppColors.primaryBlue,
       unselectedItemColor: AppColors.textGrey,
       selectedLabelStyle: AppTypography.badgeText,
       unselectedLabelStyle: AppTypography.badgeText.copyWith(fontWeight: FontWeight.w500),
-      items: [
-        _buildNavItem(context, AppAssets.icNavHome, 'nav_home'),
-        _buildNavItem(context, AppAssets.icNavServices, 'nav_services'),
-        _buildNavItem(context, AppAssets.icNavHistory, 'nav_history'),
-        _buildNavItem(context, AppAssets.icNavProfile, 'nav_profile'),
-      ],
+      items: navItems,
     );
   }
 
@@ -46,7 +50,7 @@ class CustomBottomNav extends StatelessWidget {
         child: SvgPicture.asset(
           icon,
           colorFilter:
-              const ColorFilter.mode(AppColors.textGrey, BlendMode.srcIn),
+          const ColorFilter.mode(AppColors.textGrey, BlendMode.srcIn),
         ),
       ),
       activeIcon: Padding(
@@ -54,7 +58,7 @@ class CustomBottomNav extends StatelessWidget {
         child: SvgPicture.asset(
           icon,
           colorFilter:
-              const ColorFilter.mode(AppColors.primaryBlue, BlendMode.srcIn),
+          const ColorFilter.mode(AppColors.primaryBlue, BlendMode.srcIn),
         ),
       ),
       label: context.getString(labelKey),

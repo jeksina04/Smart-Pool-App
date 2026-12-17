@@ -6,10 +6,17 @@ import '../../../../../util/app_typography.dart';
 
 class PoolScoreChart extends StatelessWidget {
   final int score;
-  const PoolScoreChart({super.key, required this.score});
+  final String? status;
+  const PoolScoreChart({super.key, required this.score, this.status});
 
   @override
   Widget build(BuildContext context) {
+
+    final bool isGood = status == null ||
+        status!.toLowerCase() == 'good' ||
+        status!.toLowerCase() == 'everything is in range';
+    final Color chartColor = isGood ? AppColors.statusGreen : AppColors.notificationRed;
+
     return SizedBox(
       height: 180.w,
       width: 180.w,
@@ -23,7 +30,7 @@ class PoolScoreChart extends StatelessWidget {
             child: CircularProgressIndicator(
               value: 1.0,
               strokeWidth: 14.w,
-              color: AppColors.statusGreen.withOpacity(0.2),
+              color: chartColor.withOpacity(0.2),
             ),
           ),
 
@@ -35,7 +42,7 @@ class PoolScoreChart extends StatelessWidget {
               value: score / 100,
               strokeWidth: 14.w,
               strokeCap: StrokeCap.round,
-              color: AppColors.statusGreen,
+              color: chartColor,
             ),
           ),
 

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_skeleton/presentation/screen/customer/filter_deep_clean/filter_deep_clean_page.dart';
 import 'package:flutter_skeleton/presentation/screen/customer_settings_legal/legal_and_documents/legal_and_documents.dart';
 import 'package:flutter_skeleton/presentation/screen/customer_settings_legal/terms_and_conditions/terms_and_conditions.dart';
 import 'package:flutter_skeleton/presentation/screen/help_and_change_password/change_password/change_password.dart';
-import 'package:flutter_skeleton/presentation/screen/customer/filter_deep_clean/filter_deep_clean_page.dart';
 import 'package:flutter_skeleton/presentation/screen/login/login_page.dart';
 import 'package:flutter_skeleton/presentation/screen/register/register_page.dart';
 import 'package:get_it/get_it.dart';
@@ -29,19 +29,31 @@ import '../screen/customer/scheduled_visits/scheduled_visits_page.dart';
 import '../screen/customer/service_company/service_company.dart';
 import '../screen/customer/service_paused/service_paused_page.dart';
 import '../screen/customer/services/services_page.dart';
-import '../screen/customer/switch_comapny/switch_company_page.dart';
+import '../screen/customer/switch_company/switch_company_page.dart';
 import '../screen/customer/technician_profile/technician_profile_page.dart';
 import '../screen/customer/upcoming_visit/upcoming_visit_page.dart';
 import '../screen/customer/visit_detail/visit_detail_page.dart';
 import '../screen/customer/water_test/water_test_page.dart';
 import '../screen/customer_billing/how_to_pay/how_to_pay_page.dart';
+import '../screen/customer_billing/invoice_detail/bloc/invoice_detail_bloc.dart';
+import '../screen/customer_billing/invoice_detail/bloc/invoice_detail_event.dart';
 import '../screen/customer_billing/invoice_detail/invoice_detail_page.dart';
 import '../screen/customer_billing/invoices/invoices_page.dart';
+import '../screen/customer_billing/my_plan/bloc/my_plan_bloc.dart';
+import '../screen/customer_billing/my_plan/bloc/my_plan_event.dart';
 import '../screen/customer_billing/my_plan/my_plan_page.dart';
+import '../screen/customer_billing/payment_methods/bloc/payment_methods_bloc.dart';
 import '../screen/customer_billing/payment_methods/payment_methods_page.dart';
 import '../screen/customer_billing/refer_a_friend/refer_a_friend.dart';
+import '../screen/customer_settings_legal/delete_account/bloc/delete_account_bloc.dart';
 import '../screen/customer_settings_legal/delete_account/delete_account.dart';
+import '../screen/customer_settings_legal/legal_and_documents/bloc/legal_documents_bloc.dart';
+import '../screen/customer_settings_legal/legal_and_documents/bloc/legal_documents_event.dart';
+import '../screen/customer_settings_legal/settings/bloc/settings_bloc.dart';
+import '../screen/customer_settings_legal/settings/bloc/settings_event.dart';
 import '../screen/customer_settings_legal/settings/settings_page.dart';
+import '../screen/help_and_change_password/help_and_support/bloc/help_and_support_bloc.dart';
+import '../screen/help_and_change_password/help_and_support/bloc/help_and_support_event.dart';
 import '../screen/help_and_change_password/help_and_support/help_and_support.dart';
 import '../screen/init_page.dart';
 import '../screen/onboarding/onboarding_page.dart';
@@ -79,18 +91,6 @@ class Routes {
   static const String switchCompany = 'switch_company';
   static const String rateTechnician = 'rate_technician';
   static const String poolEquipment = 'pool_equipment';
-  static const String invoices = 'invoices';
-  static const String invoiceDetail = 'invoice_detail';
-  static const String howToPay = 'how_to_pay';
-  static const String referAFriend = 'refer_a_friend';
-  static const String paymentMethods = 'payment_methods';
-  static const String myPlan = 'my_plan';
-  static const String settings = 'settings';
-  static const String termsAndConditions = 'terms_and_conditions';
-  static const String deleteAccount = 'delete_account';
-  static const String legalAndDocuments = 'legal_and_documents';
-  static const String helpAndSupport = 'help_and_support';
-  static const String changePassword = 'change_password';
   static const String addOnDetail = 'filter_deep_clean';
   static const String greenPoolRecovery = 'green_pool_recovery';
   static const String problemWithCompany = 'problem_with_company';
@@ -98,6 +98,18 @@ class Routes {
   static const String upcomingVisit = 'upcoming_visit';
   static const String technicianProfile = 'technician_profile';
   static const String licenceInsurance = 'licence_insurance';
+  static const String invoices = 'invoices';
+  static const String invoiceDetail = 'invoice_detail';
+  static const String howToPay = 'how_to_pay';
+  static const String referAFriend = 'refer_a_friend';
+  static const String paymentMethods = 'payment_methods';
+  static const String myPlan = 'my_plan';
+  static const String helpAndSupport = 'help_and_support';
+  static const String changePassword = 'change_password';
+  static const String settings = 'settings';
+  static const String termsAndConditions = 'terms_and_conditions';
+  static const String deleteAccount = 'delete_account';
+  static const String legalAndDocuments = 'legal_and_documents';
 }
 
 Route? onGenerateRoute(RouteSettings settings) {
@@ -214,10 +226,18 @@ Route? onGenerateRoute(RouteSettings settings) {
       page = const MyPoolEquipmentPage();
       break;
     case Routes.addOnDetail:
-      page = const FilterDeepCleanPage();
+      final args = settings.arguments;
+      final addOnId = args is Map<String, dynamic>
+          ? args['addOnId']?.toString() ?? args['id']?.toString()
+          : (args is String ? args : null);
+      page = FilterDeepCleanPage(addOnId: addOnId);
       break;
     case Routes.greenPoolRecovery:
-      page = const GreenPoolRecoveryPage();
+      final args = settings.arguments;
+      final addOnId = args is Map<String, dynamic>
+          ? args['addOnId']?.toString() ?? args['id']?.toString()
+          : (args is String ? args : null);
+      page = GreenPoolRecoveryPage(addOnId: addOnId);
       break;
     case Routes.problemWithCompany:
       final companyName = settings.arguments as String;
@@ -226,25 +246,22 @@ Route? onGenerateRoute(RouteSettings settings) {
       );
       break;
     case Routes.equipmentInspection:
-      page = const EquipmentInspectionPage();
+      final args = settings.arguments;
+      final addOnId = args is Map<String, dynamic>
+          ? args['addOnId']?.toString() ?? args['id']?.toString()
+          : (args is String ? args : null);
+      page = EquipmentInspectionPage(addOnId: addOnId);
       break;
     case Routes.upcomingVisit:
       final args = settings.arguments as Map<String, dynamic>?;
       page = UpcomingVisitPage(
-        dateTitle: args?['dateTitle'] as String?,
-        fullDateTime: args?['fullDateTime'] as String?,
-        plannedTitle: args?['plannedTitle'] as String?,
-        plannedFrequency: args?['plannedFrequency'] as String?,
-        plannedDescription: args?['plannedDescription'] as String?,
-        technicianName: args?['technicianName'] as String?,
-        technicianRole: args?['technicianRole'] as String?,
-        vehicleName: args?['vehicleName'] as String?,
-        vehicleInstruction: args?['vehicleInstruction'] as String?,
+        visitId: args?['visitId'] as String? ?? args?['id'] as String?,
       );
       break;
     case Routes.technicianProfile:
       final args = settings.arguments as Map<String, dynamic>?;
       page = TechnicianProfilePage(
+        membershipId: args?['membershipId'] as String? ?? args?['id'] as String?,
         name: args?['name'] as String?,
         role: args?['role'] as String?,
         experience: args?['experience'] as String?,
@@ -271,11 +288,20 @@ Route? onGenerateRoute(RouteSettings settings) {
       );
       break;
     case Routes.invoices:
-      page = const InvoicesPage();
+      final args = settings.arguments;
+      final initialTab = args is int
+          ? args
+          : (args is Map<String, dynamic> ? (args['initialTabIndex'] ?? 0) : 0);
+      page = InvoicesPage(initialTabIndex: initialTab);
       break;
     case Routes.invoiceDetail:
       final args = settings.arguments as Map<String, dynamic>;
-      page = InvoiceDetailPage(invoice: args);
+      final invoiceId = args['invoiceId']?.toString() ?? args['id']?.toString() ?? '';
+      page = BlocProvider(
+        create: (_) => GetIt.I<InvoiceDetailBloc>()
+          ..add(FetchInvoiceDetailEvent(invoiceId: invoiceId)),
+        child: InvoiceDetailPage(invoice: args),
+      );
       break;
     case Routes.howToPay:
       final args = settings.arguments as Map<String, dynamic>;
@@ -285,27 +311,47 @@ Route? onGenerateRoute(RouteSettings settings) {
       page = const ReferAFriendPage();
       break;
     case Routes.paymentMethods:
-      page = const PaymentMethodsPage();
+      page = BlocProvider(
+        create: (_) => GetIt.I<PaymentMethodBloc>(),
+        child: const PaymentMethodsPage(),
+      );
       break;
     case Routes.myPlan:
-      page = const MyPlanPage();
+      page = BlocProvider(
+        create: (_) => GetIt.I<MyPlanBloc>()..add(const FetchMyPlanEvent()),
+        child: const MyPlanPage(),
+      );
       break;
     case Routes.settings:
-      page = const SettingsPage();
+      page = BlocProvider(
+        create: (_) => GetIt.I<SettingsBloc>()..add(const FetchSettingsEvent()),
+        child: const SettingsPage(),
+      );
       break;
     case Routes.termsAndConditions:
       page = const TermsAndConditionsPage();
       break;
     case Routes.deleteAccount:
-      page =  const DeleteAccountPage();
+      page = BlocProvider(
+        create: (_) => GetIt.I<DeleteAccountBloc>(),
+        child: const DeleteAccountPage(),
+      );
       break;
     case Routes.legalAndDocuments:
-      page = const LegalAndDocumentsPage();
+      page = BlocProvider(
+        create: (_) => GetIt.I<LegalDocumentsBloc>()
+          ..add(const FetchLegalDocumentsEvent()),
+        child: const LegalAndDocumentsPage(),
+      );
       break;
     case Routes.helpAndSupport:
-      page = const HelpAndSupportPage();
+      page = BlocProvider(
+        create: (_) => GetIt.I.get<HelpAndSupportBloc>()
+          ..add(const FetchHelpAndSupportEvent()),
+        child: const HelpAndSupportPage(),
+      );
       break;
-    case Routes.changePassword:
+    case Routes.changePassword: // --> Navigation from Customer Settings
       page = const ChangePasswordPage();
       break;
   }

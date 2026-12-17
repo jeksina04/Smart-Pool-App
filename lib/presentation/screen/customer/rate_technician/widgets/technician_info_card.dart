@@ -53,8 +53,10 @@ class TechnicianRatingCard extends StatelessWidget {
           ),
           16.verticalSpace,
           Text(name, style: AppTypography.userNameText),
-          4.verticalSpace,
-          Text(dateText, style: AppTypography.cardTitle),
+          if (dateText.isNotEmpty) ...[
+            4.verticalSpace,
+            Text(dateText, style: AppTypography.cardTitle),
+          ],
           32.verticalSpace,
           ratingWidget,
           16.verticalSpace,

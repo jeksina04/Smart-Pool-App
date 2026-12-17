@@ -1,16 +1,20 @@
-// GENERATED CODE - DO NOT MODIFY BY HAND
-// *****************************************************
-//  FlutterGen
-// *****************************************************
+// dart format width=80
+/// GENERATED CODE - DO NOT MODIFY BY HAND
+/// *****************************************************
+///  FlutterGen
+/// *****************************************************
 
-// ignore_for_file: directives_ordering,unnecessary_import
+// coverage:ignore-file
+// ignore_for_file: type=lint
+// ignore_for_file: deprecated_member_use,directives_ordering,implicit_dynamic_list_literal,unnecessary_import
 
-class FontFamily {
-  FontFamily._();
-
+abstract final class FontFamily {
   /// Font family: Gotham
   static const String gotham = 'Gotham';
 
   /// Font family: Nunito
   static const String nunito = 'Nunito';
+
+  /// Font family: Poppins
+  static const String poppins = 'Poppins';
 }

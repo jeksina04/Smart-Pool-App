@@ -9,11 +9,15 @@ import '../../../../service/navigation.dart';
 class ApproveQuoteActionButtons extends StatelessWidget {
   final String total;
   final bool isRecurring;
+  final VoidCallback onApprovePressed;
+  final VoidCallback onDeclinePressed;
 
   const ApproveQuoteActionButtons({
     super.key,
     required this.total,
     required this.isRecurring,
+    required this.onApprovePressed,
+    required this.onDeclinePressed,
   });
 
   @override
@@ -28,8 +32,7 @@ class ApproveQuoteActionButtons extends StatelessWidget {
           width: double.infinity,
           height: 54.h,
           child: ElevatedButton(
-            onPressed: () =>
-                Navigator.pushNamed(context, Routes.scheduledVisits),
+            onPressed: onApprovePressed,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primaryBlue,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28.r)),
@@ -56,7 +59,7 @@ class ApproveQuoteActionButtons extends StatelessWidget {
             width: double.infinity,
             height: 54.h,
             child: ElevatedButton(
-              onPressed: () {}, // --> Handle decline button press
+              onPressed: onDeclinePressed,
               style: ElevatedButton.styleFrom(
                 elevation: 0,
                 backgroundColor: AppColors.white,

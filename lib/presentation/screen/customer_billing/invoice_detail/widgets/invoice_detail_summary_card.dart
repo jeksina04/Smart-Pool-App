@@ -1,25 +1,32 @@
 import 'package:ez_localization/ez_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+
+import '../../../../../domain/model/customer_model/invoice_detail_model.dart';
 import '../../../../../util/app_assets.dart';
 import '../../../../../util/app_colors.dart';
 import '../../../../../util/app_typography.dart';
 
 class InvoiceDetailSummaryCard extends StatelessWidget {
-  const InvoiceDetailSummaryCard({super.key});
+  final InvoiceDetailInfo? info;
+
+  const InvoiceDetailSummaryCard({super.key, this.info});
 
   @override
   Widget build(BuildContext context) {
+    final statusText = (info?.isPaid ?? false) ? 'PAID' : (info?.status?.toUpperCase() ?? 'DUE');
+    final isPaid = info?.isPaid ?? false;
+
     return Container(
-      padding: EdgeInsets.fromLTRB(16.w, 8.h, 8.w, 8.h),
+      padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 12.h),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(16.r),
-        boxShadow: [
+        boxShadow: const [
           BoxShadow(
             color: AppColors.cardShadow,
-            blurRadius: 8.r,
-            offset: const Offset(0, 2),
+            blurRadius: 8,
+            offset: Offset(0, 2),
           )
         ],
       ),
@@ -38,12 +45,12 @@ class InvoiceDetailSummaryCard extends StatelessWidget {
               Container(
                 padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 2.h),
                 decoration: BoxDecoration(
-                  color: AppColors.dueBadgeBg,
+                  color: isPaid ? AppColors.phStatusBg : AppColors.dueBadgeBg,
                   borderRadius: BorderRadius.circular(12.r),
                 ),
                 child: Text(
-                  context.getString('due'),
-                  style: AppTypography.notificationAlert,
+                  statusText,
+                  style: isPaid ? AppTypography.badgeText : AppTypography.notificationAlert,
                 ),
               ),
             ],
@@ -51,13 +58,11 @@ class InvoiceDetailSummaryCard extends StatelessWidget {
           8.verticalSpace,
           Divider(color: AppColors.dividerColor, height: 1, indent: 1, endIndent: 1,),
           8.verticalSpace,
-
-          // --> Replace with Actual data
-          _buildRow(context.getString('billed_to'), "Renee Alvarez"),
+          _buildRow(context.getString('billed_to'), info?.billedTo ?? 'Customer'),
           8.verticalSpace,
-          _buildRow(context.getString('issued'), "19 Aug 2026"),
+          _buildRow(context.getString('issued'), info?.formattedIssueDate ?? ''),
           8.verticalSpace,
-          _buildRow(context.getString('due'), "3 Sep 2026 · Net 15"),
+          _buildRow(context.getString('due'), info?.formattedDueDate ?? ''),
         ],
       ),
     );

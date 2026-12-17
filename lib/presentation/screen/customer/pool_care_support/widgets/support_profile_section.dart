@@ -8,10 +8,16 @@ import '../../../../../util/app_colors.dart';
 import '../../../../../util/app_typography.dart';
 
 class SupportProfileSection extends StatelessWidget {
-  const SupportProfileSection({super.key});
+  final String? status;
+
+  const SupportProfileSection({super.key, this.status});
 
   @override
   Widget build(BuildContext context) {
+    final statusSubtitle = (status == 'waiting_office')
+        ? context.getString('support_subtitle')
+        : context.getString('support_subtitle');
+
     return Column(
       children: [
         Stack(
@@ -22,7 +28,7 @@ class SupportProfileSection extends StatelessWidget {
               child: SvgPicture.asset(
                 AppAssets.icNavProfile,
                 height: 30.w,
-                width: 30,
+                width: 30.w,
               ),
             ),
             Positioned(
@@ -37,7 +43,7 @@ class SupportProfileSection extends StatelessWidget {
                   border: Border.all(color: AppColors.white, width: 2),
                 ),
               ),
-            )
+            ),
           ],
         ),
         8.verticalSpace,
@@ -50,13 +56,18 @@ class SupportProfileSection extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-                width: 8.w,
-                height: 8.w,
-                decoration: const BoxDecoration(
-                    color: AppColors.profileActive, shape: BoxShape.circle)),
+              width: 8.w,
+              height: 8.w,
+              decoration: const BoxDecoration(
+                color: AppColors.profileActive,
+                shape: BoxShape.circle,
+              ),
+            ),
             8.horizontalSpace,
-            Text(context.getString('support_subtitle'),
-                style: AppTypography.infoLabel),
+            Text(
+              statusSubtitle,
+              style: AppTypography.infoLabel,
+            ),
           ],
         ),
       ],

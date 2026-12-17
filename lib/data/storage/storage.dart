@@ -55,6 +55,12 @@ class StorageService {
     }
   }
 
+  String get customerPoolId => _box.get(customerPoolIdKey) ?? "";
+  set customerPoolId(String id) => _box.put(customerPoolIdKey, id);
+
+  String get customerCompanyId => _box.get(customerCompanyIdKey) ?? "";
+  set customerCompanyId(String id) => _box.put(customerCompanyIdKey, id);
+
   clear() async => await _box.clear();
 
   remove(String key) async => await _box.delete(key);
@@ -62,4 +68,18 @@ class StorageService {
 /*****listeners*****
     _box.watch(key: "").forEach((element) {});
  *******************/
+
+  Map<String, String> get unavailableVisits {
+    final raw = _box.get(unavailableVisitsKey);
+    if (raw == null) return {};
+    try {
+      return Map<String, String>.from(json.decode(raw));
+    } catch (_) {
+      return {};
+    }
+  }
+
+  set unavailableVisits(Map<String, String> map) {
+    _box.put(unavailableVisitsKey, json.encode(map));
+  }
 }

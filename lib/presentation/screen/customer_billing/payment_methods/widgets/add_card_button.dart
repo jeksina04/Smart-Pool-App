@@ -30,7 +30,7 @@ class AddCardButton extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(28.r),
-          onTap: () {}, // --> Handle tap
+          onTap: onPressed,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [

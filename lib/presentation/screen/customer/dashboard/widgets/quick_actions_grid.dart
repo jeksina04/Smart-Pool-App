@@ -6,11 +6,14 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../../../../util/app_assets.dart';
 import '../../../../../util/app_colors.dart';
 import '../../../../../util/app_typography.dart';
+import '../../../../service/navigation.dart';
 
 /// A grid widget that displays a set of quick action buttons for the customer.
 class QuickActionsGrid extends StatelessWidget {
   final VoidCallback? onHistoryTap;
-  const QuickActionsGrid({super.key, this.onHistoryTap});
+  final bool hideRequestService;
+
+  const QuickActionsGrid({super.key, this.onHistoryTap, this.hideRequestService = false});
 
   @override
   Widget build(BuildContext context) {
@@ -23,18 +26,23 @@ class QuickActionsGrid extends StatelessWidget {
       crossAxisSpacing: 12.w,
       childAspectRatio: 0.7,
       children: [
+        if (!hideRequestService)
+          GestureDetector(
+            onTap: () => Navigator.pushNamed(context, Routes.requestService),
+            child: _buildActionItem(context, AppAssets.icPlus, 'add_service'),
+          ),
         GestureDetector(
-            onTap: () => Navigator.pushNamed(context, 'request_service'),
-            child: _buildActionItem(context, AppAssets.icPlus, 'add_service')),
+          onTap: () => Navigator.pushNamed(context, Routes.waterTest),
+          child: _buildActionItem(context, AppAssets.icFlask, 'water_test'),
+        ),
         GestureDetector(
-            onTap: () => Navigator.pushNamed(context, 'water_test'),
-            child: _buildActionItem(context, AppAssets.icFlask, 'water_test')),
+          onTap: onHistoryTap,
+          child: _buildActionItem(context, AppAssets.icDocument, 'history'),
+        ),
         GestureDetector(
-            onTap: onHistoryTap,
-            child: _buildActionItem(context, AppAssets.icDocument, 'history')),
-        GestureDetector(
-            onTap: () => Navigator.pushNamed(context, 'report_issue'),
-            child: _buildActionItem(context, AppAssets.icAlert, 'report_issue')),
+          onTap: () => Navigator.pushNamed(context, Routes.reportIssue),
+          child: _buildActionItem(context, AppAssets.icAlert, 'report_issue'),
+        ),
       ],
     );
   }

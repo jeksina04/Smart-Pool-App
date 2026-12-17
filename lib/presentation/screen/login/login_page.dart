@@ -88,6 +88,9 @@ class _LoginPageState extends State<LoginPage> {
             if (msg != null && msg.isNotEmpty) {
               _toast.successToast(context, msg);
             }
+            if (state.role == UserRole.customer) {
+              _navigation.pushReplacement(Routes.dashboard);
+            }
           }
         },
         builder: (context, state) {

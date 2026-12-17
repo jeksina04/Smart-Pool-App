@@ -8,16 +8,23 @@ import '../../../../../util/app_typography.dart';
 
 class LicenceInfoBanner extends StatelessWidget {
   final String companyName;
+  final String? disclaimer;
 
   const LicenceInfoBanner({
     super.key,
     required this.companyName,
+    this.disclaimer,
   });
 
   @override
   Widget build(BuildContext context) {
+    final bannerText = (disclaimer != null && disclaimer!.isNotEmpty)
+        ? disclaimer!
+        : context.getString('licence_disclaimer_notice', {'company': companyName},
+    );
+
     return Container(
-      padding: EdgeInsets.fromLTRB(16.w, 8.h, 8.w, 8.h),
+      padding: EdgeInsets.fromLTRB(16.w, 10.h, 12.w, 10.h),
       decoration: BoxDecoration(
         color: AppColors.infoBannerBg,
         borderRadius: BorderRadius.circular(10.r),
@@ -26,10 +33,10 @@ class LicenceInfoBanner extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: EdgeInsets.only(top: 4.h),
+            padding: EdgeInsets.only(top: 3.h),
             child: SvgPicture.asset(
               AppAssets.icBell,
-              height: 10.w,
+              height: 12.w,
               colorFilter: const ColorFilter.mode(
                 AppColors.infoBannerText,
                 BlendMode.srcIn,
@@ -39,10 +46,7 @@ class LicenceInfoBanner extends StatelessWidget {
           8.horizontalSpace,
           Expanded(
             child: Text(
-              context.getString(
-                'licence_disclaimer_notice',
-                {'company': companyName},
-              ),
+              bannerText,
               style: AppTypography.stripText,
             ),
           ),

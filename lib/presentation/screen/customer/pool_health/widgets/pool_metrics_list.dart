@@ -6,7 +6,16 @@ import '../../../../../util/app_colors.dart';
 import '../../../../../util/app_typography.dart';
 
 class PoolMetricsList extends StatelessWidget {
-  const PoolMetricsList({super.key});
+  final String equipmentScore;
+  final String chemistryScore;
+  final String cleanlinessScore;
+
+  const PoolMetricsList({
+    super.key,
+    required this.equipmentScore,
+    required this.chemistryScore,
+    required this.cleanlinessScore,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -20,12 +29,12 @@ class PoolMetricsList extends StatelessWidget {
         children: [
           // --> Replace with actual pool metrics
           _buildRow(context,
-              title: context.getString('equipment'), value: "96"),
+              title: context.getString('equipment'), value: equipmentScore),
           _buildRow(context,
-              title: context.getString('chemistry'), value: "100"),
+              title: context.getString('chemistry'), value: chemistryScore),
           _buildRow(context,
               title: context.getString('cleanliness'),
-              value: "88",
+              value: cleanlinessScore,
               isLast: true),
         ],
       ),

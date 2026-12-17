@@ -29,11 +29,9 @@ class StuckFooter extends StatelessWidget {
                   offset: Offset(0, 2))
             ],
           ),
-          child: Expanded(
-              child: Text(
-                context.getString('support_reply_notice'),
-                style: AppTypography.infoLabel,
-              ),
+          child: Text(
+            context.getString('support_reply_notice'),
+            style: AppTypography.infoLabel,
           ),
         )
       ],

@@ -3,22 +3,37 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../../../../domain/model/customer_model/add_ons_model.dart';
 import '../../../../../util/app_assets.dart';
 import '../../../../../util/app_colors.dart';
 import '../../../../../util/app_typography.dart';
 import '../../../../service/navigation.dart';
 
 class AddOnsSection extends StatelessWidget {
-  const AddOnsSection({super.key});
+  final AddOnsData? addOnsData;
+
+  const AddOnsSection({
+    super.key,
+    this.addOnsData,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final addOns = addOnsData?.addOns ?? [];
+
+    // Hide the section completely if add-ons list is empty
+    if (addOns.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final companyName = addOnsData?.companyName ?? '';
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           context.getString(
-              'add_ons_title', {'company': 'NSP Pool & Spa Services'}), // --> Replace with actual company name
+              'add_ons_title', {'company': companyName}),
           style: AppTypography.quickActionsHeading,
         ),
         16.verticalSpace,
@@ -34,27 +49,14 @@ class AddOnsSection extends StatelessWidget {
             ],
           ),
           child: Column(
-            children: [
-              _buildAddOnItem(
+            children: List.generate(addOns.length, (index) {
+              final item = addOns[index];
+              return _buildAddOnItem(
                 context,
-                icon: AppAssets.icWrench,
-                title: context.getString('filter_deep_clean'),
-                subtitle: "60–90 min · ${context.getString('buy_in_app')}", // --> Replace with actual time duration
-                price: "\$120", // --> Replace with actual price
-              ),
-              _buildAddOnItem(
-                context,
-                icon: AppAssets.icWaterDrop,
-                title: context.getString('green_pool_recovery'),
-                subtitle: context.getString('quoted_after_photos'),
-                price: context.getString('from_price', {'price': '\$250'}), // --> Replace with actual price
-              ),
-              _buildAddOnItem(context,
-                  icon: AppAssets.icWrench,
-                  title: context.getString('equipment_inspection'),
-                  price: "\$85", // --> Replace with actual price
-                  isLast: true),
-            ],
+                item: item,
+                isLast: index == addOns.length - 1,
+              );
+            }),
           ),
         ),
       ],
@@ -62,56 +64,79 @@ class AddOnsSection extends StatelessWidget {
   }
 
   Widget _buildAddOnItem(
-    BuildContext context, {
-    required String icon,
-    required String title,
-    String? subtitle,
-    required String price,
-    bool isLast = false,
-  }) {
-    return Column(children: [
-      ListTile(
-        contentPadding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 4.h),
-        leading: Container(
-          width: 40.w,
-          height: 40.w,
-          padding: EdgeInsets.all(10.w),
-          decoration: BoxDecoration(
+      BuildContext context, {
+        required AddOnItemModel item,
+        bool isLast = false,
+      }) {
+    // Select dynamic icon based on name
+    String icon = AppAssets.icWrench;
+    final lowerName = (item.name ?? '').toLowerCase();
+    if (lowerName.contains('water') || lowerName.contains('green')) {
+      icon = AppAssets.icWaterDrop;
+    }
+
+    // Build subtitle based on durationLabel and buyable flag
+    String? subtitle;
+    if (item.durationLabel != null && item.durationLabel!.isNotEmpty) {
+      if (item.buyable) {
+        subtitle = "${item.durationLabel} · ${context.getString('buy_in_app')}";
+      } else {
+        subtitle = "${item.durationLabel} · ${context.getString('quoted_after_photos')}";
+      }
+    } else if (!item.buyable || item.pricing == 'quote') {
+      subtitle = context.getString('quoted_after_photos');
+    }
+
+    return Column(
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 4.h),
+          leading: Container(
+            width: 40.w,
+            height: 40.w,
+            padding: EdgeInsets.all(10.w),
+            decoration: BoxDecoration(
               color: AppColors.infoBannerBg,
-              borderRadius: BorderRadius.circular(12.r)),
-          child: SvgPicture.asset(icon,
+              borderRadius: BorderRadius.circular(12.r),
+            ),
+            child: SvgPicture.asset(
+              icon,
               colorFilter: const ColorFilter.mode(
-                  AppColors.primaryBlue, BlendMode.srcIn)),
-        ),
-          title: Text(title, style: AppTypography.sectionHeader),
+                AppColors.primaryBlue,
+                BlendMode.srcIn,
+              ),
+            ),
+          ),
+          title: Text(item.name ?? '', style: AppTypography.sectionHeader),
           subtitle: subtitle != null
               ? Text(subtitle, style: AppTypography.infoLabel)
               : null,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(price, style: AppTypography.priceText,),
+              Text(item.formattedPrice, style: AppTypography.priceText,),
               8.horizontalSpace,
               SvgPicture.asset(AppAssets.icChevronRight,),
             ],
           ),
           onTap: () {
-            if (title == context.getString('filter_deep_clean')) {
-              Navigator.pushNamed(context, Routes.addOnDetail);
+            if (item.buyable) {
+              if (lowerName.contains('equipment')) {
+                Navigator.pushNamed(context, Routes.equipmentInspection, arguments: {'addOnId': item.id});
+              } else {
+                Navigator.pushNamed(context, Routes.addOnDetail, arguments: {'addOnId': item.id});
+              }
+            } else {
+              Navigator.pushNamed(context, Routes.greenPoolRecovery, arguments: {'addOnId': item.id});
             }
-            else if (title == context.getString('green_pool_recovery')) {
-              Navigator.pushNamed(context, Routes.greenPoolRecovery);
-            }
-            else if (title == context.getString('equipment_inspection')) {
-              Navigator.pushNamed(context, Routes.equipmentInspection);
-            }
-          }
-      ),
-      if (!isLast)
-        const Divider(
-          height: 1,
-          color: AppColors.dividerColor,
+          },
         ),
-    ]);
+        if (!isLast)
+          const Divider(
+            height: 1,
+            color: AppColors.dividerColor,
+          ),
+      ]
+    );
   }
 }

@@ -1,18 +1,38 @@
 import 'package:ez_localization/ez_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_skeleton/util/app_assets.dart';
 import 'package:flutter_svg/svg.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../../data/api/api_constants.dart';
+import '../../../../../domain/model/customer_model/customer_company_model.dart';
+import '../../../../../util/app_assets.dart';
 import '../../../../../util/app_colors.dart';
 import '../../../../../util/app_typography.dart';
 import '../../../../service/navigation.dart';
 
 class CompanyInfoCard extends StatelessWidget {
-  const CompanyInfoCard({super.key});
+  final CompanyDetailModel? company;
+
+  const CompanyInfoCard({super.key, this.company,});
 
   @override
   Widget build(BuildContext context) {
+    final companyName = company?.name ?? '';
+
+    final sinceDate = _formatDate(company?.customerSince) ?? '';
+
+    final visits = company?.visitsCount ?? 0;
+
+    final status = company?.status;
+
+    final statusText = status != null && status.isNotEmpty
+        ? '${status[0].toUpperCase()}${status.substring(1)}'
+        : context.getString('active');
+
+    // Construct complete company logo URL
+    final String logoUrl = _getFullLogoUrl(company?.logoUrl);
+
     return Container(
       padding: EdgeInsets.all(20.w),
       decoration: BoxDecoration(
@@ -24,34 +44,54 @@ class CompanyInfoCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              // --> Replace with actual company icon
+              // Company Logo
               Container(
-                padding: EdgeInsets.all(10.w),
+                width: 44.w,
+                height: 44.w,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0E5FC4),
+                  color: AppColors.primaryBlue,
                   borderRadius: BorderRadius.circular(14.r),
                 ),
-                child: Text(
-                  'CP',
-                  style: TextStyle(
-                    color: AppColors.white,
-                    fontSize: 17.sp,
-                    fontWeight: FontWeight.w700,
+                child: logoUrl.isNotEmpty
+                    ? ClipRRect(
+                  borderRadius:
+                  BorderRadius.circular(14.r),
+                  child: Image.network(
+                    logoUrl,
+                    width: 44.w,
+                    height: 44.w,
+                    fit: BoxFit.contain,
+                    loadingBuilder:
+                        (context, child, progress) {
+                      if (progress == null) {
+                        return child;
+                      }
+
+                      return _buildInitials();
+                    },
+                    errorBuilder:
+                        (context, error, stackTrace) {
+                      debugPrint(
+                        'Company logo error: $error',
+                      );
+                      return _buildInitials();
+                    },
                   ),
-                ),
+                )
+                    : _buildInitials(),
               ),
+
               16.horizontalSpace,
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // --> Replace with actual company name
-                    Text("NSP Pool & Spa Services",
-                        style: AppTypography.userNameText),
-                    // --> Replace with actual date and count
+                    Text(companyName, style: AppTypography.userNameText,),
                     Text(
-                      context.getString('provider_since',
-                          {'date': '12 Feb 2026', 'count': '24'}),
+                      context.getString('provider_since', {
+                        'date': sinceDate,
+                        'count': '$visits',
+                      }),
                       style: AppTypography.infoLabel,
                     ),
                   ],
@@ -60,10 +100,11 @@ class CompanyInfoCard extends StatelessWidget {
               Container(
                 padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
                 decoration: BoxDecoration(
-                    color: AppColors.statusGreenBg,
-                    borderRadius: BorderRadius.circular(12.r)),
-                child: Text(context.getString('active'),
-                    style: AppTypography.badgeText),
+                  color: AppColors.statusGreenBg,
+                  borderRadius:
+                  BorderRadius.circular(12.r),
+                ),
+                child: Text(statusText, style: AppTypography.badgeText,),
               ),
             ],
           ),
@@ -74,14 +115,26 @@ class CompanyInfoCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
+                child: _buildActionButton(
+                  context,
+                  AppAssets.icDocument,
+                  'message',
+                  isPrimary: true,
+                ),
+              ),
+
+              if (company?.phone != null &&
+                  company!.phone!.isNotEmpty) ...[
+                12.horizontalSpace,
+                Expanded(
                   child: _buildActionButton(
-                      context, AppAssets.icDocument, 'message',
-                      isPrimary: true)),
-              12.horizontalSpace,
-              Expanded(
-                  child: _buildActionButton(
-                      context, AppAssets.icPhone, 'call',
-                      isPrimary: false)),
+                    context,
+                    AppAssets.icPhone,
+                    'call',
+                    isPrimary: false,
+                  ),
+                ),
+              ],
             ],
           ),
         ],
@@ -89,9 +142,41 @@ class CompanyInfoCard extends StatelessWidget {
     );
   }
 
+  // Convert relative logo path into complete URL
+  String _getFullLogoUrl(String? logo) {
+    if (logo == null || logo.isEmpty) {
+      return '';
+    }
+
+    if (logo.startsWith('http://') ||
+        logo.startsWith('https://')) {
+      return logo;
+    }
+
+    return '$baseUrl${logo.startsWith('/') ? '' : '/'}$logo';
+  }
+
+  // Company initials fallback
+  Widget _buildInitials() {
+    return Center(
+      child: Text(
+        company?.companyInitials ?? '',
+        style: TextStyle(
+          color: AppColors.white,
+          fontSize: 17.sp,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
+  // Message and Call Buttons
   Widget _buildActionButton(
-      BuildContext context, String iconAsset, String labelKey,
-      {required bool isPrimary}) {
+      BuildContext context,
+      String iconAsset,
+      String labelKey, {
+        required bool isPrimary
+      }) {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24.r),
@@ -108,17 +193,16 @@ class CompanyInfoCard extends StatelessWidget {
       child: ElevatedButton.icon(
         onPressed: () {
           if (labelKey == 'message') {
-            Navigator.pushNamedAndRemoveUntil(
+            Navigator.pushNamed(
               context,
               Routes.dashboard,
-                  (route) => false,
               arguments: {
                 'index': 3,
                 'showSupport': true,
               },
             );
           } else if (labelKey == 'call') {
-            // --> Handle call action here (e.g., using url_launcher)
+            _makePhoneCall(company?.phone);
           }
         },
         icon: SvgPicture.asset(
@@ -144,5 +228,40 @@ class CompanyInfoCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  // Phone Call
+  Future<void> _makePhoneCall(String? phone) async {
+    if (phone == null || phone.isEmpty) return;
+
+    final cleanPhone =
+    phone.replaceAll(RegExp(r'[^\d+]'), '');
+
+    final uri = Uri.parse('tel:$cleanPhone');
+
+    try {
+      await launchUrl(uri);
+    } catch (e) {
+      debugPrint('Phone call error: $e');
+    }
+  }
+
+  // Format Customer Since Date
+  String? _formatDate(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+
+    try {
+      final dt = DateTime.parse(raw).toLocal();
+
+      final months = [
+        'Jan', 'Feb', 'Mar', 'Apr',
+        'May', 'Jun', 'Jul', 'Aug',
+        'Sep', 'Oct', 'Nov', 'Dec',
+      ];
+
+      return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
+    } catch (_) {
+      return raw;
+    }
   }
 }

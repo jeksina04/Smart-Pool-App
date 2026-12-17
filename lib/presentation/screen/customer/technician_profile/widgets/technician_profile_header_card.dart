@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:get_it/get_it.dart';
+
+import '../../../../../data/api/api_constants.dart';
+import '../../../../../data/storage/storage.dart';
 import '../../../../../util/app_colors.dart';
 import '../../../../../util/app_typography.dart';
 
@@ -7,25 +11,50 @@ class TechnicianProfileHeaderCard extends StatelessWidget {
   final String name;
   final String role;
   final String experience;
+  final String? avatarUrl;
+  final String? initials;
 
   const TechnicianProfileHeaderCard({
     super.key,
     required this.name,
     required this.role,
     required this.experience,
+    this.avatarUrl,
+    this.initials,
   });
 
   String _getInitials(String fullName) {
+    if (initials != null && initials!.isNotEmpty) {
+      return initials!;
+    }
+
     if (fullName.trim().isEmpty) return 'T';
-    final parts = fullName.trim().split(' ');
+
+    final parts = fullName.trim().split(RegExp(r'\s+'));
+
     if (parts.length >= 2) {
       return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
     }
+
     return parts[0][0].toUpperCase();
+  }
+
+  String _getFullAvatarUrl(String? url) {
+    if (url == null || url.isEmpty) return '';
+
+    if (url.startsWith('http://') ||
+        url.startsWith('https://')) {
+      return url;
+    }
+
+    return '$baseUrl${url.startsWith('/') ? '' : '/'}$url';
   }
 
   @override
   Widget build(BuildContext context) {
+    final token = GetIt.I.get<StorageService>().authToken;
+    final fullAvatarUrl = _getFullAvatarUrl(avatarUrl);
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
@@ -58,31 +87,64 @@ class TechnicianProfileHeaderCard extends StatelessWidget {
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
-            child: Text(
-              _getInitials(name),
-              style: AppTypography.technicianInitials,
-            ),
+            child: fullAvatarUrl.isNotEmpty
+                ? ClipOval(
+              child: Image.network(
+                fullAvatarUrl,
+                width: 88.w,
+                height: 88.w,
+                fit: BoxFit.cover,
+                headers: token.isNotEmpty
+                    ? {'Authorization': 'Bearer $token',}
+                    : null,
+                errorBuilder: (
+                    context,
+                    error,
+                    stackTrace,
+                    ) {debugPrint('Technician avatar error: $error',);
+                  return _buildInitials();
+                },
+              ),
+            )
+                : _buildInitials(),
           ),
 
           8.verticalSpace,
 
           /// Technician Name
-          Text(name, style: AppTypography.technicianName,),
-
-          4.verticalSpace,
+          Text(
+            name,
+            style: AppTypography.technicianName,
+          ),
 
           /// Role & Experience Lines
-          Text(
-            role,
-            textAlign: TextAlign.center,
-            style: AppTypography.infoLabel
-          ),
-          Text(
-            experience,
-            textAlign: TextAlign.center,
-            style: AppTypography.infoLabel
-          ),
+          if (role.isNotEmpty) ...[
+            4.verticalSpace,
+            Text(
+              role,
+              textAlign: TextAlign.center,
+              style: AppTypography.infoLabel,
+            ),
+          ],
+
+          if (experience.isNotEmpty) ...[
+            2.verticalSpace,
+            Text(
+              experience,
+              textAlign: TextAlign.center,
+              style: AppTypography.infoLabel,
+            ),
+          ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildInitials() {
+    return Center(
+      child: Text(
+        _getInitials(name),
+        style: AppTypography.technicianInitials,
       ),
     );
   }

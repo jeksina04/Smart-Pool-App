@@ -1,7 +1,8 @@
 enum OtpPurpose {
   register,
-  // ignore: constant_identifier_names
-  forgot_password;
+  forgot_password,
+  change_phone,
+  change_email;
 
   String get value {
     switch (this) {
@@ -9,11 +10,17 @@ enum OtpPurpose {
         return 'register';
       case OtpPurpose.forgot_password:
         return 'forgot_password';
+      case OtpPurpose.change_phone:
+        return 'change_phone';
+      case OtpPurpose.change_email:
+        return 'change_email';
     }
   }
 
   static OtpPurpose fromString(String? val) {
     if (val == 'forgot_password') return OtpPurpose.forgot_password;
+    if (val == 'change_phone') return OtpPurpose.change_phone;
+    if (val == 'change_email') return OtpPurpose.change_email;
     return OtpPurpose.register;
   }
 }
@@ -61,6 +68,7 @@ class SendOtpData {
   final int? resendInSeconds;
   final int? expiresInSeconds;
   final String? nextStep;
+  final String? devOtp;
 
   SendOtpData({
     this.message,
@@ -70,6 +78,7 @@ class SendOtpData {
     this.resendInSeconds,
     this.expiresInSeconds,
     this.nextStep,
+    this.devOtp,
   });
 
   factory SendOtpData.fromJson(dynamic json) {
@@ -92,6 +101,7 @@ class SendOtpData {
           ? json['expiresInSeconds'] as int
           : int.tryParse(json['expiresInSeconds']?.toString() ?? ''),
       nextStep: json['nextStep'] as String?,
+      devOtp: json['devOtp'] as String?,
     );
   }
 
@@ -104,6 +114,7 @@ class SendOtpData {
     if (resendInSeconds != null) map['resendInSeconds'] = resendInSeconds;
     if (expiresInSeconds != null) map['expiresInSeconds'] = expiresInSeconds;
     if (nextStep != null) map['nextStep'] = nextStep;
+    if (devOtp != null) map['devOtp'] = devOtp;
     return map;
   }
 }

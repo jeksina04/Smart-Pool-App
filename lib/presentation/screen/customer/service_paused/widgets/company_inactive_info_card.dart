@@ -7,13 +7,20 @@ import '../../../../../util/app_typography.dart';
 
 /// A card widget that displays company inactive information..
 class CompanyInactiveInfoCard extends StatelessWidget {
-  const CompanyInactiveInfoCard({super.key});
+  final String? heading;
+  final String? body;
+
+  const CompanyInactiveInfoCard({
+    super.key,
+    this.heading,
+    this.body,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 16.h),
+      padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(16.r),
@@ -22,10 +29,13 @@ class CompanyInactiveInfoCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(context.getString('what_this_means_for_you'), style: AppTypography.companyNameText),
+          Text(
+            heading ?? context.getString('what_this_means_for_you'),
+            style: AppTypography.companyNameText,
+          ),
           8.verticalSpace,
           Text(
-            context.getString('company_inactive_message'),
+            body ?? context.getString('company_inactive_message'),
             style: AppTypography.infoLabel,
           ),
         ],

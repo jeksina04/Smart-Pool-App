@@ -2,14 +2,47 @@ import 'package:ez_localization/ez_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../../../../../../domain/model/customer_model/add_on_checkout_model.dart';
 import '../../../../../../util/app_colors.dart';
 import '../../../../../../util/app_typography.dart';
 
 class CheckoutPriceBreakdown extends StatelessWidget {
-  const CheckoutPriceBreakdown({super.key});
+  final AddOnQuoteData? quoteData;
+  final String fallbackTitle;
+  final double fallbackBasePrice;
+
+  const CheckoutPriceBreakdown({
+    super.key,
+    this.quoteData,
+    this.fallbackTitle = 'Filter deep clean',
+    this.fallbackBasePrice = 120.00,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final title = quoteData?.addOn?.name ?? fallbackTitle;
+    final subtotal = quoteData != null
+        ? quoteData!.subtotalAmount
+        : fallbackBasePrice;
+    final taxRate = quoteData?.taxRate ?? 8.25;
+    final taxAmount = quoteData != null
+        ? quoteData!.taxAmount
+        : (subtotal * (taxRate / 100.0));
+    final totalAmount = quoteData != null
+        ? quoteData!.totalAmount
+        : (subtotal + taxAmount);
+
+    final feeAmount = quoteData != null ? quoteData!.feeAmount : (totalAmount * 0.0299);
+    final feeRateStr = quoteData != null && quoteData!.feeRateBps > 0
+        ? '${(quoteData!.feeRateBps / 100.0).toStringAsFixed(2)}%'
+        : '2.99%';
+
+    final chargedAmount = quoteData != null
+        ? quoteData!.chargedAmount
+        : (totalAmount + feeAmount);
+
+    final discountInCents = quoteData?.discountInCents ?? 0;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -29,9 +62,19 @@ class CheckoutPriceBreakdown extends StatelessWidget {
           child: Column(
             children: [
               _buildRow(
-                context.getString('filter_deep_clean'),
-                '\$120.00',
+                title,
+                '\$${subtotal.toStringAsFixed(2)}',
               ),
+              if (discountInCents > 0) ...[
+                const Divider(
+                  height: 1,
+                  color: AppColors.dividerColor,
+                ),
+                _buildRow(
+                  'Discount',
+                  '-\$${(discountInCents / 100.0).toStringAsFixed(2)}',
+                ),
+              ],
               const Divider(
                 height: 1,
                 color: AppColors.dividerColor,
@@ -39,9 +82,9 @@ class CheckoutPriceBreakdown extends StatelessWidget {
               _buildRow(
                 context.getString(
                   'sales_tax',
-                  {'tax': '8.25%'},
+                  {'tax': '${taxRate.toStringAsFixed(2)}%'},
                 ),
-                '\$9.90',
+                '\$${taxAmount.toStringAsFixed(2)}',
               ),
             ],
           ),
@@ -51,17 +94,18 @@ class CheckoutPriceBreakdown extends StatelessWidget {
 
         _buildSummaryRow(
           context.getString('total_label'),
-          '\$129.90',
+          '\$${totalAmount.toStringAsFixed(2)}',
           isBold: true,
         ),
 
-        16.verticalSpace,
-
-        _buildSummaryRow(
-          context.getString('card_fee', {'fee': '2.99%'}),
-          '\$3.88',
-          isGrey: true,
-        ),
+        if (feeAmount > 0) ...[
+          16.verticalSpace,
+          _buildSummaryRow(
+            context.getString('card_fee', {'fee': feeRateStr}),
+            '\$${feeAmount.toStringAsFixed(2)}',
+            isGrey: true,
+          ),
+        ],
 
         Padding(
           padding: EdgeInsets.symmetric(vertical: 8.h),
@@ -79,7 +123,7 @@ class CheckoutPriceBreakdown extends StatelessWidget {
               style: AppTypography.tabTextUnselected,
             ),
             Text(
-              '\$133.78',
+              '\$${chargedAmount.toStringAsFixed(2)}',
               style: AppTypography.quickActionsHeading,
             ),
           ],
@@ -103,19 +147,18 @@ class CheckoutPriceBreakdown extends StatelessWidget {
   }
 
   Widget _buildSummaryRow(
-    String label,
-    String value, {
-    bool isBold = false,
-    bool isGrey = false,
-  }) {
+      String label,
+      String value, {
+        bool isBold = false,
+        bool isGrey = false,
+      }) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
           child: Text(
             label,
-            style:
-                isGrey ? AppTypography.infoLabel : AppTypography.sectionHeader,
+            style: isGrey ? AppTypography.infoLabel : AppTypography.sectionHeader,
           ),
         ),
         8.verticalSpace,

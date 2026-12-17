@@ -6,7 +6,8 @@ import '../../../../../util/app_typography.dart';
 /// Displays app branding, notifications, user greeting, and weather
 class GreetingAndWeatherSection extends StatelessWidget {
   final bool isNewUser;
-  const GreetingAndWeatherSection({super.key, required this.isNewUser});
+  final String firstName;
+  const GreetingAndWeatherSection({super.key, required this.isNewUser, required this.firstName});
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +23,7 @@ class GreetingAndWeatherSection extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    context.getString('dashboard_hello', {'name': 'Renee'}), // --> Replace with user name
+                    context.getString('dashboard_hello', {'name': firstName}),
                     style: AppTypography.dashboardHeading,
                   ),
                   4.verticalSpace,

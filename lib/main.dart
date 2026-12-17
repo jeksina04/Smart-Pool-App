@@ -12,6 +12,9 @@ import 'package:flutter_skeleton/presentation/service/toast.dart';
 import 'package:get_it/get_it.dart';
 import 'package:hive_flutter/adapters.dart';
 
+import 'core/di/blocs_di.dart';
+import 'core/di/repositories_di.dart';
+import 'core/di/use_cases_di.dart';
 import 'data/storage/storage_constants.dart';
 import 'domain/interactor/login_interactor.dart';
 import 'domain/interactor/otp_interactor.dart';
@@ -57,7 +60,6 @@ void main() async {
 void registerDi() {
   final getIt = GetIt.instance;
 
-  //services
   getIt.registerLazySingleton<NavigationService>(() => NavigationService());
   getIt.registerLazySingleton<StorageService>(() => StorageService());
   getIt.registerLazySingleton<ToastService>(() => ToastService());
@@ -66,7 +68,10 @@ void registerDi() {
   getIt.registerLazySingleton<LocationService>(() => LocationService());
   getIt.registerLazySingleton<MiscService>(() => MiscService());
 
-  //interactors
+  getIt.registerRepositories();
+  getIt.registerUseCases();
+  getIt.registerBlocs();
+
   final login = Login(LoginRepo(LoginDataSourceImpl()));
   final otpRepo = OtpRepo(OtpDataSourceImpl());
   final sendOtp = SendOtp(otpRepo);
@@ -84,6 +89,6 @@ void registerDi() {
       sendOtp: sendOtp,
       verifyOtp: verifyOtp,
       register: registerUser,
-      resetPassword: resetPassword)
-  );
+      resetPassword: resetPassword,
+  ));
 }

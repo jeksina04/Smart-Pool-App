@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:ez_localization/ez_localization.dart';
+import '../../../../../domain/model/customer_model/pool_health_model.dart';
 import '../../../../../util/app_colors.dart';
 import '../../../../../util/app_typography.dart';
 
 class LatestReadingsCard extends StatelessWidget {
-  const LatestReadingsCard({super.key});
+  final List<PoolHealthReadingModel> readings;
+  final VoidCallback? onReadingTap;
+
+  const LatestReadingsCard({super.key, required this.readings, this.onReadingTap});
 
   @override
   Widget build(BuildContext context) {
@@ -25,28 +29,31 @@ class LatestReadingsCard extends StatelessWidget {
           Wrap(
             spacing: 8.w,
             runSpacing: 8.h,
-            children: [
-              // --> Replace with actual latest readings
-              _buildReadingChip("FC 3.0"),
-              _buildReadingChip("pH 7.2"),
-              _buildReadingChip("TA 90"),
-              _buildReadingChip("Salt 3200"),
-            ],
+            children: readings.map((r) {
+              final bool isOut = r.isOutOfRange ?? false;
+              return GestureDetector(
+                onTap: onReadingTap,
+                child: Container(
+                  padding:
+                      EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
+                  decoration: BoxDecoration(
+                    color: isOut
+                        ? AppColors.notificationRed.withOpacity(0.1)
+                        : AppColors.newUserMetricPlaceholder,
+                    borderRadius: BorderRadius.circular(12.r),
+                  ),
+                  child: Text(
+                    "${r.label ?? r.parameterCode} ${r.value}${r.unit ?? ''}",
+                    style: AppTypography.latestReadings.copyWith(
+                      color: isOut ? AppColors.notificationAlertText : null,
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
           )
         ],
       ),
-    );
-  }
-
-  Widget _buildReadingChip(String label) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
-      height: 24.h,
-      decoration: BoxDecoration(
-        color: AppColors.newUserMetricPlaceholder,
-        borderRadius: BorderRadius.circular(12.r),
-      ),
-      child: Text(label, style: AppTypography.latestReadings),
     );
   }
 }
