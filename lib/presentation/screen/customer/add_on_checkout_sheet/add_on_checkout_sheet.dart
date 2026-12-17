@@ -96,14 +96,14 @@ class _AddOnCheckoutSheetState extends State<AddOnCheckoutSheet> {
 
           return Container(
             decoration: BoxDecoration(
-              color: AppColors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.cardShadow,
-                  blurRadius: 40,
-                  offset: Offset(0, 16))
-              ]),
+                color: AppColors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+                boxShadow: [
+                  BoxShadow(
+                      color: AppColors.cardShadow,
+                      blurRadius: 40,
+                      offset: Offset(0, 16))
+                ]),
             padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 0),
             child: SafeArea(
               top: false,
@@ -112,37 +112,37 @@ class _AddOnCheckoutSheetState extends State<AddOnCheckoutSheet> {
                 children: [
                   8.verticalSpace,
                   Container(
-                    width: 36.w,
-                    height: 4.h,
-                    decoration: BoxDecoration(
-                      color: AppColors.dividerColor,
-                      borderRadius: BorderRadius.circular(2.r))),
+                      width: 36.w,
+                      height: 4.h,
+                      decoration: BoxDecoration(
+                          color: AppColors.dividerColor,
+                          borderRadius: BorderRadius.circular(2.r))),
                   16.verticalSpace,
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(context.getString('confirm_and_pay'),
-                        style: AppTypography.poolCareSupport),
-                      GestureDetector(
-                        onTap: () => Navigator.pop(context),
-                        child: Container(
-                          width: 36.w,
-                          height: 36.w,
-                          padding: EdgeInsets.all(12.w),
-                          decoration: const BoxDecoration(
-                            color: AppColors.white,
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.cardShadow,
-                                blurRadius: 8,
-                                offset: Offset(0, 2),
-                              ),
-                            ],
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(context.getString('confirm_and_pay'),
+                            style: AppTypography.poolCareSupport),
+                        GestureDetector(
+                          onTap: () => Navigator.pop(context),
+                          child: Container(
+                            width: 36.w,
+                            height: 36.w,
+                            padding: EdgeInsets.all(12.w),
+                            decoration: const BoxDecoration(
+                              color: AppColors.white,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppColors.cardShadow,
+                                  blurRadius: 8,
+                                  offset: Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: SvgPicture.asset(AppAssets.icClose),
                           ),
-                          child: SvgPicture.asset(AppAssets.icClose),
-                        ),
-                      ),]
+                        ),]
                   ),
                   8.verticalSpace,
                   Expanded(
@@ -219,9 +219,9 @@ class _AddOnCheckoutSheetState extends State<AddOnCheckoutSheet> {
                         }
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primaryBlue,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(28.r))),
+                          backgroundColor: AppColors.primaryBlue,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(28.r))),
                       child: isSubmitting
                           ? const CircularProgressIndicator(color: AppColors.white)
                           : Text(context.getString('pay', {'price': totalChargedStr}), style: AppTypography.signInButton,),

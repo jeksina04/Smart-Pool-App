@@ -66,7 +66,11 @@ class SendOtpData {
   final String? phone;
   final String? maskedPhone;
   final int? resendInSeconds;
+  final String? countdownLabel;
   final int? expiresInSeconds;
+  final String? codeSectionTitle;
+  final String? instructions;
+  final String? autoFillNote;
   final String? nextStep;
   final String? devOtp;
 
@@ -76,7 +80,11 @@ class SendOtpData {
     this.phone,
     this.maskedPhone,
     this.resendInSeconds,
+    this.countdownLabel,
     this.expiresInSeconds,
+    this.codeSectionTitle,
+    this.instructions,
+    this.autoFillNote,
     this.nextStep,
     this.devOtp,
   });
@@ -97,11 +105,15 @@ class SendOtpData {
       resendInSeconds: json['resendInSeconds'] is int
           ? json['resendInSeconds'] as int
           : int.tryParse(json['resendInSeconds']?.toString() ?? ''),
+      countdownLabel: json['countdownLabel']?.toString(),
       expiresInSeconds: json['expiresInSeconds'] is int
           ? json['expiresInSeconds'] as int
           : int.tryParse(json['expiresInSeconds']?.toString() ?? ''),
+      codeSectionTitle: json['codeSectionTitle']?.toString(),
+      instructions: json['instructions']?.toString(),
+      autoFillNote: json['autoFillNote']?.toString(),
       nextStep: json['nextStep'] as String?,
-      devOtp: json['devOtp'] as String?,
+      devOtp: json['devOtp']?.toString(),
     );
   }
 
@@ -112,7 +124,11 @@ class SendOtpData {
     if (phone != null) map['phone'] = phone;
     if (maskedPhone != null) map['maskedPhone'] = maskedPhone;
     if (resendInSeconds != null) map['resendInSeconds'] = resendInSeconds;
+    if (countdownLabel != null) map['countdownLabel'] = countdownLabel;
     if (expiresInSeconds != null) map['expiresInSeconds'] = expiresInSeconds;
+    if (codeSectionTitle != null) map['codeSectionTitle'] = codeSectionTitle;
+    if (instructions != null) map['instructions'] = instructions;
+    if (autoFillNote != null) map['autoFillNote'] = autoFillNote;
     if (nextStep != null) map['nextStep'] = nextStep;
     if (devOtp != null) map['devOtp'] = devOtp;
     return map;

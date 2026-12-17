@@ -7,6 +7,7 @@ abstract class OtpDataSource {
     required String email,
     required OtpPurpose purpose,
     String countryCode = "US",
+    String? idempotencyKey,
   });
 
   Future<VerifyOtpResModel> verifyOtp({
@@ -14,7 +15,11 @@ abstract class OtpDataSource {
     required String code,
     required OtpPurpose purpose,
     String countryCode = "US",
+    String? idempotencyKey,
   });
 
-  Future<ResetPasswordResModel> resetPassword(ResetPasswordReqModel request);
+  Future<ResetPasswordResModel> resetPassword(
+    ResetPasswordReqModel request, {
+    String? idempotencyKey,
+  });
 }

@@ -12,12 +12,14 @@ class OtpRepo {
     required String email,
     required OtpPurpose purpose,
     String countryCode = "US",
+    String? idempotencyKey,
   }) {
     return otpDataSource.sendOtp(
       phone: phone,
       email: email,
       purpose: purpose,
       countryCode: countryCode,
+      idempotencyKey: idempotencyKey,
     );
   }
 
@@ -26,16 +28,24 @@ class OtpRepo {
     required String code,
     required OtpPurpose purpose,
     String countryCode = "US",
+    String? idempotencyKey,
   }) {
     return otpDataSource.verifyOtp(
       phone: phone,
       code: code,
       purpose: purpose,
       countryCode: countryCode,
+      idempotencyKey: idempotencyKey,
     );
   }
 
-  Future<ResetPasswordResModel> resetPassword(ResetPasswordReqModel request) {
-    return otpDataSource.resetPassword(request);
+  Future<ResetPasswordResModel> resetPassword(
+    ResetPasswordReqModel request, {
+    String? idempotencyKey,
+  }) {
+    return otpDataSource.resetPassword(
+      request,
+      idempotencyKey: idempotencyKey,
+    );
   }
 }

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_skeleton/presentation/screen/customer/filter_deep_clean/filter_deep_clean_page.dart';
+import 'package:flutter_skeleton/presentation/screen/auth/login/login_page.dart';
+import 'package:flutter_skeleton/presentation/screen/auth/register/register_page.dart';
 import 'package:flutter_skeleton/presentation/screen/customer_settings_legal/legal_and_documents/legal_and_documents.dart';
 import 'package:flutter_skeleton/presentation/screen/customer_settings_legal/terms_and_conditions/terms_and_conditions.dart';
 import 'package:flutter_skeleton/presentation/screen/help_and_change_password/change_password/change_password.dart';
-import 'package:flutter_skeleton/presentation/screen/login/login_page.dart';
-import 'package:flutter_skeleton/presentation/screen/register/register_page.dart';
 import 'package:get_it/get_it.dart';
 
 import '../../domain/interactor/interactor.dart';
@@ -56,13 +56,52 @@ import '../screen/help_and_change_password/help_and_support/bloc/help_and_suppor
 import '../screen/help_and_change_password/help_and_support/bloc/help_and_support_event.dart';
 import '../screen/help_and_change_password/help_and_support/help_and_support.dart';
 import '../screen/init_page.dart';
-import '../screen/onboarding/onboarding_page.dart';
-import '../screen/register/register_args.dart';
-import '../screen/reset_password/bloc/forgot_password_bloc.dart';
-import '../screen/reset_password/new_password_page.dart';
-import '../screen/reset_password/reset_password_page.dart';
-import '../screen/verify/verify_number_args.dart';
-import '../screen/verify/verify_number_page.dart';
+import '../screen/auth/onboarding/onboarding_page.dart';
+import '../screen/auth/register/register_args.dart';
+import '../screen/auth/reset_password/bloc/forgot_password_bloc.dart';
+import '../screen/auth/reset_password/new_password_page.dart';
+import '../screen/auth/reset_password/reset_password_page.dart';
+import '../screen/auth/verify/verify_number_args.dart';
+import '../screen/auth/verify/verify_number_page.dart';
+import '../screen/technician/add_customer/add_customer_screen.dart';
+import '../screen/technician/change_password/change_password_screen.dart';
+import '../screen/technician/customer_detail/customer_detail_screen.dart';
+import '../screen/technician/dashboard/technician_dashboard_screen.dart';
+import '../screen/technician/help_support/technician_help_support_screen.dart';
+import '../screen/technician/menu/technician_menu_screen.dart';
+import '../screen/technician/my_day/end_of_day_screen.dart';
+import '../screen/technician/my_day/flagged_for_office_screen.dart';
+import '../screen/technician/my_day/items_used_today_screen.dart';
+import '../screen/technician/my_day/my_day_break_screen.dart';
+import '../screen/technician/my_day/my_day_screen.dart';
+import '../screen/technician/new_work_order/new_work_order_screen.dart';
+import '../screen/technician/notifications/technician_notifications_screen.dart';
+import '../../domain/model/technician_profile_model.dart';
+import '../../domain/model/technician_visit_detail_model.dart';
+import '../screen/technician/profile/technician_edit_profile_screen.dart';
+import '../screen/technician/profile/technician_profile_screen.dart';
+import '../screen/technician/service_history/service_history_screen.dart';
+import '../screen/technician/settings/roles_permissions_screen.dart';
+import '../screen/technician/settings/technician_settings_screen.dart';
+import '../screen/technician/shopping_list/shopping_list_screen.dart';
+import '../screen/technician/sync_status/sync_status_screen.dart';
+import '../screen/technician/today_route/stop_detail_info_screen.dart';
+import '../screen/technician/today_route/tech_add_equipment_screen.dart';
+import '../screen/technician/today_route/tech_ai_photo_check_screen.dart';
+import '../screen/technician/today_route/tech_ai_recommendation_screen.dart';
+import '../screen/technician/today_route/tech_checklist_screen.dart';
+import '../screen/technician/today_route/tech_complete_job_screen.dart';
+import '../screen/technician/today_route/tech_customer_sign_off_screen.dart';
+import '../screen/technician/today_route/tech_equipment_detail_screen.dart';
+import '../screen/technician/today_route/tech_on_your_truck_screen.dart';
+import '../screen/technician/today_route/tech_photos_video_screen.dart';
+import '../screen/technician/today_route/tech_pool_health_screen.dart';
+import '../screen/technician/today_route/tech_stop_briefing_screen.dart';
+import '../screen/technician/today_route/tech_water_readings_screen.dart';
+import '../screen/technician/today_route/tech_work_order_detail_screen.dart';
+import '../screen/technician/today_route/today_route_screen.dart';
+import '../screen/technician/visit_detail/tech_visit_detail_screen.dart';
+import '../screen/technician/work_orders/work_orders_screen.dart';
 
 class Routes {
   static const String init = 'init';
@@ -110,6 +149,44 @@ class Routes {
   static const String termsAndConditions = 'terms_and_conditions';
   static const String deleteAccount = 'delete_account';
   static const String legalAndDocuments = 'legal_and_documents';
+  static const String technicianMenu = 'technician_menu';
+  static const String technicianDashboard = 'technician_dashboard';
+  static const String todayRoute = 'today_route';
+  static const String workOrders = 'work_orders';
+  static const String newWorkOrder = 'new_work_order';
+  static const String shoppingList = 'shopping_list';
+  static const String technicianServiceHistory = 'technician_service_history';
+  static const String syncStatus = 'sync_status';
+  static const String technicianNotifications = 'technician_notifications';
+  static const String techVisitDetail = 'tech_visit_detail';
+  static const String technicianSettings = 'technician_settings';
+  static const String technicianMyProfile = 'technician_my_profile';
+  static const String technicianEditProfile = 'technician_edit_profile';
+  static const String technicianRolesPermissions =
+      'technician_roles_permissions';
+  static const String technicianChangePassword = 'technician_change_password';
+  static const String technicianHelpSupport = 'technician_help_support';
+  static const String techCustomerDetail = 'tech_customer_detail';
+  static const String addCustomer = 'add_customer';
+  static const String myDay = 'my_day';
+  static const String myDayBreak = 'my_day_break';
+  static const String endOfDay = 'end_of_day';
+  static const String flaggedForOffice = 'flagged_for_office';
+  static const String itemsUsedToday = 'items_used_today';
+  static const String stopDetail = 'stop_detail';
+  static const String techPoolHealth = 'tech_pool_health';
+  static const String techEquipmentDetail = 'tech_equipment_detail';
+  static const String techAddEquipment = 'tech_add_equipment';
+  static const String techStopBriefing = 'tech_stop_briefing';
+  static const String techWorkOrderDetail = 'tech_work_order_detail';
+  static const String techChecklist = 'tech_checklist';
+  static const String techWaterReadings = 'tech_water_readings';
+  static const String techAiRecommendation = 'tech_ai_recommendation';
+  static const String techPhotosVideo = 'tech_photos_video';
+  static const String techAiPhotoCheck = 'tech_ai_photo_check';
+  static const String techCustomerSignOff = 'tech_customer_sign_off';
+  static const String techCompleteJob = 'tech_complete_job';
+  static const String techOnYourTruck = 'tech_on_your_truck';
 }
 
 Route? onGenerateRoute(RouteSettings settings) {
@@ -354,6 +431,378 @@ Route? onGenerateRoute(RouteSettings settings) {
     case Routes.changePassword: // --> Navigation from Customer Settings
       page = const ChangePasswordPage();
       break;
+    case Routes.technicianMenu:
+      page = const TechnicianMenuScreen(isStandalone: true);
+      break;
+    case Routes.technicianDashboard:
+      final initialIndex = settings.arguments as int?;
+      page = TechnicianDashboardScreen(initialIndex: initialIndex ?? 0);
+      break;
+    case Routes.todayRoute:
+      final initialIndex = settings.arguments as int?;
+      page = TechnicianDashboardScreen(initialIndex: initialIndex ?? 0);
+      break;
+    case Routes.workOrders:
+      String? customerName;
+      if (settings.arguments is String) {
+        customerName = settings.arguments as String;
+      } else if (settings.arguments is Map) {
+        customerName =
+            (settings.arguments as Map<String, dynamic>)['customerName']
+                ?.toString();
+      }
+      page = WorkOrdersScreen(customerName: customerName);
+      break;
+    case Routes.newWorkOrder:
+      final args = settings.arguments as Map<String, dynamic>?;
+      final rawTypes = args?['workTypes'];
+      final workTypes = rawTypes is List
+          ? rawTypes.map((e) => e.toString()).toList()
+          : const <String>[];
+      page = NewWorkOrderScreen(workTypes: workTypes);
+      break;
+    case Routes.shoppingList:
+      final args = settings.arguments is Map<String, dynamic>
+          ? settings.arguments as Map<String, dynamic>
+          : (settings.arguments is Map
+              ? Map<String, dynamic>.from(settings.arguments as Map)
+              : null);
+      page = ShoppingListScreen(
+        stopId: args?['stopId']?.toString(),
+        visitId: args?['visitId']?.toString(),
+        customerName: args?['customerName']?.toString(),
+      );
+      break;
+    case Routes.technicianServiceHistory:
+      String? customerId;
+      String? customerName;
+      String? poolId;
+      String? contractId;
+      int initialTab = 0;
+      if (settings.arguments is String) {
+        customerName = settings.arguments as String;
+      } else if (settings.arguments is Map) {
+        final args = settings.arguments as Map<String, dynamic>;
+        customerId = args['customerId']?.toString();
+        customerName = args['customerName']?.toString();
+        poolId = args['poolId']?.toString();
+        contractId = args['contractId']?.toString();
+        initialTab = (args['initialTab'] as int?) ?? 0;
+      }
+      page = ServiceHistoryScreen(
+        customerId: customerId,
+        customerName: customerName ?? 'A. Keys',
+        poolId: poolId,
+        contractId: contractId,
+        initialTab: initialTab,
+      );
+      break;
+    case Routes.syncStatus:
+      page = const SyncStatusScreen();
+      break;
+    case Routes.technicianNotifications:
+      page = const TechnicianNotificationsScreen();
+      break;
+    case Routes.techVisitDetail:
+      final args = settings.arguments as Map<String, dynamic>?;
+      page = TechVisitDetailScreen(
+        visitId: args?['visitId']?.toString(),
+        customerId: args?['customerId']?.toString(),
+        customerName: args?['customerName']?.toString(),
+        isTodayDoneView: args?['isTodayDoneView'] == true,
+        visitDate: args?['visitDate'] ?? '28 Jul',
+        technicianName: args?['technicianName'] ?? 'Ray Delgado',
+      );
+      break;
+    case Routes.technicianSettings:
+      page = const TechnicianSettingsScreen();
+      break;
+    case Routes.technicianMyProfile:
+      final profileArg = settings.arguments is TechnicianProfileData
+          ? settings.arguments as TechnicianProfileData
+          : null;
+      page = TechnicianProfileScreen(profile: profileArg);
+      break;
+    case Routes.technicianEditProfile:
+      final args = settings.arguments as Map<String, dynamic>?;
+      page = TechnicianEditProfileScreen(
+        initialName: args?['name'] ?? 'Ray Delgado',
+        initialMobile: args?['mobile'] ?? '(555) 014-8823',
+        initialEmail: args?['email'] ?? 'ray@nsppoolspa.com',
+      );
+      break;
+    case Routes.technicianRolesPermissions:
+      final args = settings.arguments as Map<String, dynamic>?;
+      page = RolesPermissionsScreen(
+        initialName: args?['name'] as String?,
+        initialRoleLabel: args?['roleLabel'] as String?,
+      );
+      break;
+    case Routes.technicianChangePassword:
+      page = const ChangePasswordScreen();
+      break;
+    case Routes.technicianHelpSupport:
+      page = const TechnicianHelpSupportScreen();
+      break;
+    case Routes.techCustomerDetail:
+      final args = settings.arguments as Map<String, dynamic>?;
+      page = CustomerDetailScreen(
+        customerId: args?['customerId']?.toString(),
+        name: args?['name'] ?? 'Alicia Keys',
+        address: args?['address'] ?? '26 Marina Way',
+        frequency: args?['frequency'] ?? 'weekly',
+        healthScore: args != null && args.containsKey('healthScore')
+            ? args['healthScore'] as int?
+            : 92,
+        nextVisit: args?['nextVisit'] ?? 'Mon',
+        workOrdersCount: args?['workOrdersCount'] ?? 1,
+        shoppingItemsCount: args?['shoppingItemsCount'] ?? 2,
+        visitId: args?['visitId']?.toString(),
+        poolId: args?['poolId']?.toString(),
+        contractId: args?['contractId']?.toString(),
+      );
+      break;
+    case Routes.addCustomer:
+      page = const AddCustomerScreen();
+      break;
+    case Routes.myDay:
+      page = const MyDayScreen();
+      break;
+    case Routes.myDayBreak:
+      page = const MyDayBreakScreen();
+      break;
+    case Routes.endOfDay:
+      page = const EndOfDayScreen();
+      break;
+    case Routes.flaggedForOffice:
+      final args = settings.arguments as Map<String, dynamic>?;
+      page = FlaggedForOfficeScreen(
+        dateLabel: args?['dateLabel']?.toString(),
+        items: args?['items'],
+      );
+      break;
+    case Routes.itemsUsedToday:
+      final args = settings.arguments as Map<String, dynamic>?;
+      page = ItemsUsedTodayScreen(
+        dateLabel: args?['dateLabel']?.toString(),
+        stopsCount: args?['stopsCount'] as int?,
+        itemsByCustomer: args?['itemsByCustomer'],
+        itemsUsedToday: args?['itemsUsedToday'],
+      );
+      break;
+    case Routes.stopDetail:
+      final args = settings.arguments as Map<String, dynamic>?;
+      page = StopDetailInfoScreen(
+        visitId: args?['visitId']?.toString(),
+        poolId: args?['poolId']?.toString(),
+        customerName: args?['customerName'] ?? 'Alicia Keys',
+        address: args?['address'] ?? '26 Marina Way',
+        cityStateZip: args?['cityStateZip'] ?? '',
+        gateCode: args?['gateCode'] ?? '',
+        dogStatus: args?['dogStatus'] ?? '',
+        accessNote: args?['accessNote'] ?? '',
+        healthScore: args?['healthScore'] as int?,
+        itemsNeededCount: (args?['itemsNeededCount'] as int?) ?? 0,
+        workOrdersCount: (args?['workOrdersCount'] as int?) ?? 0,
+        initialTab: (args?['initialTab'] as int?) ?? 0,
+      );
+      break;
+    case Routes.techPoolHealth:
+      final args = settings.arguments as Map<String, dynamic>?;
+      final hpPoolId = args?['poolId']?.toString();
+      final hpVisitId = args?['visitId']?.toString();
+      final hasApiContext =
+          (hpPoolId != null && hpPoolId.trim().isNotEmpty) ||
+              (hpVisitId != null && hpVisitId.trim().isNotEmpty);
+      page = TechPoolHealthScreen(
+        poolId: hpPoolId,
+        visitId: hpVisitId,
+        customerName: args?['customerName']?.toString(),
+        overallScore: hasApiContext
+            ? (args?['overallScore'] as int?)
+            : (args?['overallScore'] as int? ?? 92),
+        equipmentScore: hasApiContext
+            ? (args?['equipmentScore'] as int?)
+            : (args?['equipmentScore'] as int? ?? 96),
+        chemistryScore: hasApiContext
+            ? (args?['chemistryScore'] as int?)
+            : (args?['chemistryScore'] as int? ?? 100),
+        cleanlinessScore: hasApiContext
+            ? (args?['cleanlinessScore'] as int?)
+            : (args?['cleanlinessScore'] as int? ?? 88),
+        riskLevel: hasApiContext
+            ? (args?['riskLevel'] as String?)
+            : (args?['riskLevel'] as String? ?? 'Low'),
+        whyThisScore: hasApiContext
+            ? (args?['whyThisScore'] as String?)
+            : (args?['whyThisScore'] as String? ??
+                'Chemistry has been in range for 6 straight visits. Cleanliness dropped after heavy leaf fall on 21 Jul. Salt cell is 14 months old — watch for output drop.'),
+      );
+      break;
+    case Routes.techEquipmentDetail:
+      final args = settings.arguments as Map<String, dynamic>?;
+      final eqId = args?['equipmentId']?.toString();
+      final hasEquipmentId = eqId != null && eqId.trim().isNotEmpty;
+      page = TechEquipmentDetailScreen(
+        equipmentId: eqId,
+        equipmentTypes: args?['equipmentTypes'],
+        title: args?['title'] ?? 'Salt cell',
+        makeModel: args?['makeModel'] ?? (hasEquipmentId ? '—' : 'Hayward T-Cell-15'),
+        serial: args?['serial'] ?? (hasEquipmentId ? '—' : 'TC15-88213'),
+        fittedDate: args?['fittedDate'] ?? (hasEquipmentId ? '—' : '14 Mar 2025'),
+        warranty: args?['warranty'] ?? (hasEquipmentId ? '—' : 'Until Mar 2028'),
+        condition: args?['condition'] ?? (hasEquipmentId ? '' : 'Watch'),
+        conditionBgColor: args?['conditionBgColor'] ?? const Color(0xFFFEF3E2),
+        conditionTextColor:
+            args?['conditionTextColor'] ?? const Color(0xFFB57008),
+        history: args?['history'] ??
+            (hasEquipmentId
+                ? const []
+                : const [
+                    EquipmentHistoryItem(
+                      iconType: EquipmentHistoryIconType.check,
+                      title: 'Output checked',
+                      subtitle: '28 Jul · reading 2.9 ppm',
+                      author: 'Ray',
+                    ),
+                    EquipmentHistoryItem(
+                      iconType: EquipmentHistoryIconType.wrench,
+                      title: 'Cleaned',
+                      subtitle: '14 Jun · scale build-up removed',
+                      author: 'Dan',
+                    ),
+                    EquipmentHistoryItem(
+                      iconType: EquipmentHistoryIconType.plus,
+                      title: 'Fitted',
+                      subtitle: '14 Mar 2025',
+                      author: 'Ray',
+                    ),
+                  ]),
+        adviceNotice: hasEquipmentId
+            ? (args?['adviceNotice'] as String?)
+            : (args?['adviceNotice'] ??
+                '14 months old. Cell output drops noticeably after about 3 years — worth quoting a replacement before next season.'),
+      );
+      break;
+    case Routes.techAddEquipment:
+      final args = settings.arguments as Map<String, dynamic>?;
+      page = TechAddEquipmentScreen(
+        poolId: args?['poolId']?.toString(),
+        equipmentTypes: args?['equipmentTypes'],
+      );
+      break;
+    case Routes.techStopBriefing:
+      final args = settings.arguments as Map<String, dynamic>?;
+      final briefVisitId = args?['visitId']?.toString();
+      final hasBriefVisit =
+          briefVisitId != null && briefVisitId.trim().isNotEmpty;
+      page = TechStopBriefingScreen(
+        visitId: briefVisitId,
+        etag: args?['etag']?.toString(),
+        visitData: args?['visitData'] as TechnicianVisitDetailData?,
+        address: args?['address']?.toString() ?? '',
+        customerName: args?['customerName'] ?? 'Alicia Keys',
+        gateCode: args?['gateCode'] ?? (hasBriefVisit ? '' : '#1324'),
+        dogStatus:
+            args?['dogStatus'] ?? (hasBriefVisit ? '' : 'dog in the garden'),
+      );
+      break;
+    case Routes.techWorkOrderDetail:
+      final args = settings.arguments as Map<String, dynamic>?;
+      page = TechWorkOrderDetailScreen(
+        orderNumber: args?['orderNumber'] ?? 'WO #1042',
+        customer: args?['customer'],
+        type: args?['type'] ?? 'Repair',
+        priority: args?['priority'],
+        priorityBgColor: args?['priorityBgColor'] as Color?,
+        priorityTextColor: args?['priorityTextColor'] as Color?,
+        status: args?['status'] ?? 'Approved',
+        statusBgColor: args?['statusBgColor'] as Color?,
+        statusTextColor: args?['statusTextColor'] as Color?,
+        dueDate: args?['dueDate'] ?? 'Fri 8 Aug',
+        scopeOfWork: args?['scopeOfWork'] ??
+            'Strip and deep-clean the cartridge filter, replace both O-rings, pressure test, and log the pressure reading before and after.',
+        customerNote: args?['customerNote'] ??
+            '"Pressure gauge has been reading high since the storm."',
+        partsCount: args?['partsCount'] ?? 2,
+      );
+      break;
+    case Routes.techChecklist:
+      final args = settings.arguments as Map<String, dynamic>?;
+      page = TechChecklistScreen(
+        title: args?['title'] ?? 'Checklist',
+        visitId: args?['visitId']?.toString(),
+        etag: args?['etag']?.toString(),
+        customerName: args?['customerName']?.toString(),
+        visitData: args?['visitData'] as TechnicianVisitDetailData?,
+      );
+      break;
+    case Routes.techWaterReadings:
+      final args = settings.arguments as Map<String, dynamic>?;
+      page = TechWaterReadingsScreen(
+        visitId: args?['visitId']?.toString(),
+        etag: args?['etag']?.toString(),
+        customerName: args?['customerName']?.toString(),
+        visitData: args?['visitData'] as TechnicianVisitDetailData?,
+      );
+      break;
+    case Routes.techAiRecommendation:
+      final args = settings.arguments as Map<String, dynamic>?;
+      final rawReadings = args?['readings'];
+      page = TechAiRecommendationScreen(
+        visitId: args?['visitId']?.toString(),
+        etag: args?['etag']?.toString(),
+        customerName: args?['customerName']?.toString(),
+        visitData: args?['visitData'] as TechnicianVisitDetailData?,
+        readings: rawReadings is List
+            ? rawReadings
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList()
+            : null,
+        waterTempF: args?['waterTempF'] as num?,
+      );
+      break;
+    case Routes.techPhotosVideo:
+      final args = settings.arguments as Map<String, dynamic>?;
+      page = TechPhotosVideoScreen(
+        visitId: args?['visitId']?.toString(),
+        etag: args?['etag']?.toString(),
+        customerName: args?['customerName']?.toString(),
+        visitData: args?['visitData'] as TechnicianVisitDetailData?,
+      );
+      break;
+    case Routes.techAiPhotoCheck:
+      page = const TechAiPhotoCheckScreen();
+      break;
+    case Routes.techCustomerSignOff:
+      final args = settings.arguments as Map<String, dynamic>?;
+      page = TechCustomerSignOffScreen(
+        visitId: args?['visitId']?.toString(),
+        etag: args?['etag']?.toString(),
+        customerName: args?['customerName']?.toString(),
+        visitData: args?['visitData'] as TechnicianVisitDetailData?,
+      );
+      break;
+    case Routes.techCompleteJob:
+      final args = settings.arguments as Map<String, dynamic>?;
+      page = TechCompleteJobScreen(
+        customerName: args?['customerName']?.toString() ?? 'Alicia',
+        visitId: args?['visitId']?.toString(),
+        etag: args?['etag']?.toString(),
+        visitData: args?['visitData'] as TechnicianVisitDetailData?,
+        signatureStorageKey: args?['signatureStorageKey']?.toString(),
+        signatureName: args?['signatureName']?.toString(),
+        signatureSkipped: args?['signatureSkipped'] as bool?,
+      );
+      break;
+    case Routes.techOnYourTruck:
+      final args = settings.arguments as Map<String, dynamic>?;
+      page = TechOnYourTruckScreen(
+        customerName: args?['customerName'] ?? 'Alicia Keys',
+        address: args?['address'] ?? '26 Marina Way',
+      );
+      break;
   }
 
   if (page != null) {
@@ -375,6 +824,12 @@ class NavigationService {
   Future<dynamic> pushReplacement(String routeName, {Object? arguments}) =>
       navigatorKey.currentState!
           .pushReplacementNamed(routeName, arguments: arguments);
+
+  Future<dynamic> pushNamedAndRemoveUntil(String routeName,
+          {Object? arguments}) =>
+      navigatorKey.currentState!.pushNamedAndRemoveUntil(
+          routeName, (Route<dynamic> route) => false,
+          arguments: arguments);
 
   void pop([Object? result]) => navigatorKey.currentState!.pop(result);
 }
