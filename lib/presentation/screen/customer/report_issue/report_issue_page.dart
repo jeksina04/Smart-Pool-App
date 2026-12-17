@@ -13,7 +13,7 @@ import '../../../../util/app_typography.dart';
 import '../../../custom/custom_bloc_consumer.dart';
 import '../../../service/navigation.dart';
 import '../../../service/toast.dart';
-import '../../login/bloc/login_state.dart';
+import '../../auth/login/bloc/login_state.dart';
 import '../request_service/bloc/request_service_bloc.dart';
 import '../request_service/bloc/request_service_event.dart';
 import '../request_service/bloc/request_service_state.dart';

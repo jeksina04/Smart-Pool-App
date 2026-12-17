@@ -44,13 +44,16 @@ class OtpDataSourceImpl extends OtpDataSource with ApiCaller {
     String? idempotencyKey,
   }) async {
     final Map<String, dynamic> body = {
-      "phone": _formatPhoneForPurpose(phone, purpose, countryCode: countryCode),
-      "countryCode": countryCode,
       "purpose": purpose.value,
     };
-    if (email.isNotEmpty) {
-      body["email"] = email;
+    if (phone.trim().isNotEmpty) {
+      body["phone"] = _formatPhoneForPurpose(phone, purpose, countryCode: countryCode);
+      body["countryCode"] = countryCode;
     }
+    if (email.trim().isNotEmpty) {
+      body["email"] = email.trim();
+    }
+
     var data = await execute(
       apiCaller.post(
         url: api_constants.sendOtp,
@@ -70,11 +73,14 @@ class OtpDataSourceImpl extends OtpDataSource with ApiCaller {
     String? idempotencyKey,
   }) async {
     final Map<String, dynamic> body = {
-      "phone": _formatPhoneForPurpose(phone, purpose, countryCode: countryCode),
-      "countryCode": countryCode,
       "purpose": purpose.value,
       "code": code,
     };
+    if (phone.trim().isNotEmpty) {
+      body["phone"] = _formatPhoneForPurpose(phone, purpose, countryCode: countryCode);
+      body["countryCode"] = countryCode;
+    }
+
     var data = await execute(
       apiCaller.post(
         url: api_constants.verifyOtp,

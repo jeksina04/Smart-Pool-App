@@ -19,10 +19,9 @@ class OtpDataSourceImpl extends OtpDataSource with ApiCaller {
     required String email,
     required OtpPurpose purpose,
     String countryCode = "US",
+    String? idempotencyKey,
   }) async {
     final Map<String, dynamic> body = {
-      //"phone": _cleanPhone(phone),
-      //"countryCode": countryCode,
       "purpose": purpose.value,
     };
 
@@ -47,10 +46,9 @@ class OtpDataSourceImpl extends OtpDataSource with ApiCaller {
     required String code,
     required OtpPurpose purpose,
     String countryCode = "US",
+    String? idempotencyKey,
   }) async {
     final Map<String, dynamic> body = {
-      //"phone": _cleanPhone(phone),
-      //"countryCode": countryCode,
       "purpose": purpose.value,
       "code": code,
     };
@@ -67,7 +65,10 @@ class OtpDataSourceImpl extends OtpDataSource with ApiCaller {
   }
 
   @override
-  Future<ResetPasswordResModel> resetPassword(ResetPasswordReqModel request) async {
+  Future<ResetPasswordResModel> resetPassword(
+      ResetPasswordReqModel request, {
+        String? idempotencyKey,
+      }) async {
     var data = await execute(
       apiCaller.post(url: api_constants.resetPassword, data: request.toJson()),
     );

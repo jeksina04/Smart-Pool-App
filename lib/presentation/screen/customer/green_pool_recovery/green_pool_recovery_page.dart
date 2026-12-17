@@ -13,7 +13,7 @@ import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';
 import '../../../../util/app_typography.dart';
 import '../../../service/toast.dart';
-import '../../login/bloc/login_state.dart';
+import '../../auth/login/bloc/login_state.dart';
 import 'bloc/green_pool_recovery_bloc.dart';
 import 'bloc/green_pool_recovery_event.dart';
 import 'bloc/green_pool_recovery_state.dart';

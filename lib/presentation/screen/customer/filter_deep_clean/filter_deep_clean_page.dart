@@ -10,7 +10,7 @@ import '../../../../domain/model/customer_model/add_ons_model.dart';
 import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';
 import '../../../../util/app_typography.dart';
-import '../../login/bloc/login_state.dart';
+import '../../auth/login/bloc/login_state.dart';
 import '../add_on_checkout_sheet/add_on_checkout_sheet.dart';
 import 'bloc/add_on_detail_bloc.dart';
 import 'bloc/add_on_detail_event.dart';

@@ -30,16 +30,14 @@ class SettingsLogoutButton extends StatelessWidget {
         ],
       ),
       child: InkWell(
-        onTap: () {
-          final storage = GetIt.I.get<StorageService>();
-          storage.authToken = '';
-          storage.refreshToken = '';
-
-          Navigator.pushNamedAndRemoveUntil(
-            context,
-            Routes.login,
-                (route) => false,
-          );
+        onTap: () async {
+          await GetIt.I<StorageService>().clear();
+          if (context.mounted) {
+            Navigator.of(context).pushNamedAndRemoveUntil(
+              Routes.login,
+                  (route) => false,
+            );
+          }
         },
         borderRadius: BorderRadius.circular(28.r),
         child: Row(

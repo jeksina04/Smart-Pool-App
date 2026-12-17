@@ -9,7 +9,7 @@ import '../../../../domain/model/customer_model/customer_pools_model.dart';
 import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';
 import '../../../../util/app_typography.dart';
-import '../../login/bloc/login_state.dart';
+import '../../auth/login/bloc/login_state.dart';
 import 'bloc/pool_equipment_bloc.dart';
 import 'bloc/pool_equipment_event.dart';
 import 'bloc/pool_equipment_state.dart';

@@ -10,7 +10,7 @@ import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';
 import '../../../../util/app_typography.dart';
 import '../../../service/toast.dart';
-import '../../login/bloc/login_state.dart';
+import '../../auth/login/bloc/login_state.dart';
 import 'bloc/rate_visit_bloc.dart';
 import 'bloc/rate_visit_event.dart';
 import 'widgets/rate_visit_info_banner.dart';

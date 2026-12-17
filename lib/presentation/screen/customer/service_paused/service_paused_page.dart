@@ -13,7 +13,7 @@ import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';
 import '../../../../util/app_typography.dart';
 import '../../../service/navigation.dart';
-import '../../login/bloc/login_state.dart';
+import '../../auth/login/bloc/login_state.dart';
 import 'bloc/service_status_bloc.dart';
 import 'bloc/service_status_event.dart';
 import 'widgets/company_inactive_info_card.dart';

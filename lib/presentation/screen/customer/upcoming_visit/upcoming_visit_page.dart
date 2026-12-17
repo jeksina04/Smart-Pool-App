@@ -13,7 +13,7 @@ import '../../../../util/app_colors.dart';
 import '../../../../util/app_typography.dart';
 import '../../../custom/custom_bloc_consumer.dart';
 import '../../../service/navigation.dart';
-import '../../login/bloc/login_state.dart';
+import '../../auth/login/bloc/login_state.dart';
 import 'bloc/upcoming_visit_bloc.dart';
 import 'bloc/upcoming_visit_event.dart';
 import 'bloc/upcoming_visit_state.dart';

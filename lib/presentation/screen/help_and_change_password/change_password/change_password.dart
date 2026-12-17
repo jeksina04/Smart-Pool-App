@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:ez_localization/ez_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -7,9 +8,12 @@ import 'package:flutter_skeleton/presentation/screen/help_and_change_password/ch
 import 'package:flutter_svg/svg.dart';
 import 'package:get_it/get_it.dart';
 
+import '../../../../domain/interactor/otp_interactor.dart';
+import '../../../../domain/model/reset_password_model.dart';
 import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';
 import '../../../../util/app_typography.dart';
+import '../../../../util/uuid_util.dart';
 import '../../../service/navigation.dart';
 import '../../../service/toast.dart';
 
@@ -31,6 +35,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
   bool _isCurrentPasswordObscured = true;
   bool _isNewPasswordObscured = true;
   bool _isConfirmPasswordObscured = true;
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -40,7 +45,9 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
     super.dispose();
   }
 
-  void _onUpdatePasswordPressed() {
+  Future<void> _onUpdatePasswordPressed() async {
+    if (_isLoading) return;
+
     final currentPassword = _currentPasswordController.text.trim();
     final newPassword = _newPasswordController.text.trim();
     final confirmPassword = _confirmPasswordController.text.trim();
@@ -58,8 +65,38 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
       return;
     }
 
-    _toast.successToast(context, 'Password updated successfully');
-    _navigation.pop();
+    setState(() => _isLoading = true);
+
+    try {
+      final key = UuidUtil.generateV4();
+      final request = ResetPasswordReqModel(
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+        confirmPassword: confirmPassword,
+      );
+
+      final res = await GetIt.I.get<ResetPassword>().invoke(
+        request,
+        idempotencyKey: key,
+      );
+
+      if (!mounted) return;
+
+      if (res.success == false) {
+        final msg = res.message ?? 'Unable to update password.';
+        _toast.errorToast(context, msg);
+        setState(() => _isLoading = false);
+        return;
+      }
+
+      _toast.successToast(context, res.data?.message ?? 'Password updated successfully');
+      _navigation.pop();
+    } catch (e) {
+      if (!mounted) return;
+      final errorMsg = e is HttpException ? e.message : 'Failed to update password.';
+      _toast.errorToast(context, errorMsg);
+      setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -153,7 +190,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                     16.verticalSpace,
 
                     UpdatePasswordButton(
-                      onPressed: _onUpdatePasswordPressed,
+                      onPressed: _isLoading ? () {} : _onUpdatePasswordPressed,
                     ),
                     16.verticalSpace,
                   ],

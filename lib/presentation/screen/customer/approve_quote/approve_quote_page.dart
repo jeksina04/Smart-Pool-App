@@ -12,7 +12,7 @@ import '../../../../util/app_colors.dart';
 import '../../../../util/app_typography.dart';
 import '../../../service/navigation.dart';
 import '../../../service/toast.dart';
-import '../../login/bloc/login_state.dart';
+import '../../auth/login/bloc/login_state.dart';
 import 'bloc/quotes_bloc.dart';
 import 'bloc/quotes_event.dart';
 import 'widgets/approve_quote_action_buttons.dart';

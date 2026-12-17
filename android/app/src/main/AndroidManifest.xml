@@ -2,7 +2,9 @@
     package="com.smokelaboratory.flutter_skeleton">
    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-   <application
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <application
         android:label="flutter_skeleton"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"

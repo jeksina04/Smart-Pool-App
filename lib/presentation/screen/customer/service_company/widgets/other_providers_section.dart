@@ -75,8 +75,13 @@ class OtherProvidersSection extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: EdgeInsets.only(top: 3.h),
-                child: SvgPicture.asset(AppAssets.icLock),
+                padding: EdgeInsets.only(top: 4.h),
+                child: SvgPicture.asset(
+                  AppAssets.icLock,
+                  height: 8.w,
+                  colorFilter: ColorFilter.mode(
+                      AppColors.statusHighText, BlendMode.srcIn),
+                ),
               ),
               8.horizontalSpace,
               Expanded(

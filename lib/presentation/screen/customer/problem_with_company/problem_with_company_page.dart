@@ -9,7 +9,7 @@ import '../../../../domain/model/customer_model/support_report_model.dart';
 import '../../../../util/app_colors.dart';
 import '../../../../util/uuid_util.dart';
 import '../../../service/toast.dart';
-import '../../login/bloc/login_state.dart';
+import '../../auth/login/bloc/login_state.dart';
 import 'bloc/problem_with_company_bloc.dart';
 import 'bloc/problem_with_company_event.dart';
 import 'bloc/problem_with_company_state.dart';

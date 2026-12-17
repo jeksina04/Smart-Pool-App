@@ -1,49 +1,47 @@
-import 'dart:io';
 import 'dart:math';
 
 import 'package:dio/dio.dart' as dio;
-import 'package:dio/dio.dart';
 import 'package:get_it/get_it.dart';
 
-import 'api_constants.dart';
+import '../../util/uuid_util 2.dart';
 import '../storage/storage.dart';
 import '../../presentation/service/navigation.dart';
 import '../../presentation/service/technician_location_tracker.dart';
+import 'api_constants.dart';
 
 class ApiService {
   late dio.Dio _dio;
 
   ApiService() {
-    _dio = dio.Dio(dio.BaseOptions(
+    _dio = dio.Dio(
+      dio.BaseOptions(
         baseUrl: baseUrl,
-        connectTimeout: const Duration(milliseconds: 120000),
-        receiveTimeout: const Duration(milliseconds: 120000)));
-
-    /**
-     * set auth token if it exists in local
-     */
-    setAuthToken(GetIt.I.get<StorageService>().authToken);
+        connectTimeout: const Duration(seconds: 30),
+        receiveTimeout: const Duration(seconds: 30),
+      ),
+    );
 
     _dio.interceptors.add(
       dio.InterceptorsWrapper(
-        onRequest: (dio.RequestOptions options, dio.RequestInterceptorHandler handler) {
-          final method = options.method.toUpperCase();
-          if (method == 'POST' ||
-              method == 'PUT' ||
-              method == 'PATCH' ||
-              method == 'DELETE') {
-            options.headers.putIfAbsent('Idempotency-Key', generateUuidV4);
+        onRequest: (options, handler) async {
+          final storage = GetIt.I.get<StorageService>();
+          final token = storage.authToken;
+          final role = storage.userRole;
+          final techDeviceId = storage.techDeviceId;
+          if (token.isNotEmpty) {
+            options.headers['Authorization'] = 'Bearer $token';
           }
-          options.headers.putIfAbsent('Accept', () => 'application/json');
-          options.headers.putIfAbsent(
-            'X-Client-Platform',
-            () => Platform.isIOS ? 'ios' : 'android',
-          );
+          if (role.isNotEmpty) {
+            options.headers['X-User-Role'] = role;
+          }
+          if (techDeviceId.isNotEmpty) {
+            options.headers['X-Tech-Device-ID'] = techDeviceId;
+          }
           return handler.next(options);
         },
-        onError: (dio.DioException error, dio.ErrorInterceptorHandler handler) {
+        onError: (dio.DioException error, handler) async {
           final isLogoutRequest =
-              error.requestOptions.path.contains(logout);
+          error.requestOptions.path.contains(logout);
           final statusCode = error.response?.statusCode;
           final dynamic data = error.response?.data;
           String errorMsg = '';
@@ -72,67 +70,95 @@ class ApiService {
     );
 
     _dio.interceptors
-        .add(LogInterceptor(requestBody: true, responseBody: true));
+        .add(dio.LogInterceptor(requestBody: true, responseBody: true));
   }
 
-  static String generateUuidV4() {
-    final rnd = Random.secure();
-    final bytes = List<int>.generate(16, (_) => rnd.nextInt(256));
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20, 32)}';
+  static String generateUuidV4() => UuidUtil.generateV4();
+
+  dio.Options _resolveOptions({
+    data,
+    dio.Options? options,
+    Map<String, dynamic>? headers,
+  }) {
+    final opts = options?.copyWith() ?? dio.Options();
+    if (data is dio.FormData && opts.contentType == null) {
+      opts.contentType = dio.Headers.formUrlEncodedContentType;
+    }
+    if (headers != null && headers.isNotEmpty) {
+      opts.headers = {...?opts.headers, ...headers};
+    }
+    return opts;
   }
 
-  Future<dio.Response<T>> get<T>(
-      {required String url,
-        Map<String, dynamic>? queryParams,
-        bool isCompleteUrl = false,
-        dio.Options? options,}) =>
-      isCompleteUrl
-          ? _dio.getUri(Uri(path: url, queryParameters: queryParams), options: options)
-          : _dio.get(url, queryParameters: queryParams, options: options);
+  Future<dio.Response<T>> get<T>({
+    required String url,
+    Map<String, dynamic>? queryParams,
+    bool isCompleteUrl = false,
+    dio.Options? options,
+    Map<String, dynamic>? headers,
+  }) {
+    final opts = _resolveOptions(options: options, headers: headers);
+    return isCompleteUrl
+        ? _dio.getUri(Uri(path: url, queryParameters: queryParams), options: opts)
+        : _dio.get(url, queryParameters: queryParams, options: opts);
+  }
 
   /// pass FormData.fromMap() as data in case of form data type
-  Future<dio.Response<T>> post<T>(
-          {required String url,
-          data,
-          Map<String, dynamic>? queryParams,
-          bool isCompleteUrl = false}) =>
-      isCompleteUrl
-          ? _dio.postUri(Uri(path: url, queryParameters: queryParams),
-              data: data,
-              options: data is FormData
-                  ? dio.Options(
-                      contentType: dio.Headers.formUrlEncodedContentType)
-                  : null)
-          : _dio.post(url,
-              queryParameters: queryParams,
-              data: data,
-              options: data is FormData
-                  ? dio.Options(
-                      contentType: dio.Headers.formUrlEncodedContentType)
-                  : null);
+  Future<dio.Response<T>> post<T>({
+    required String url,
+    data,
+    Map<String, dynamic>? queryParams,
+    bool isCompleteUrl = false,
+    dio.Options? options,
+    Map<String, dynamic>? headers,
+  }) {
+    final opts = _resolveOptions(data: data, options: options, headers: headers);
+    return isCompleteUrl
+        ? _dio.postUri(Uri(path: url, queryParameters: queryParams), data: data, options: opts)
+        : _dio.post(url, queryParameters: queryParams, data: data, options: opts);
+  }
 
-  Future<dio.Response<T>> delete<T>(
-          {required String url,
-          data,
-          Map<String, dynamic>? queryParams,
-          bool isCompleteUrl = false}) =>
-      isCompleteUrl
-          ? _dio.deleteUri(Uri(path: url, queryParameters: queryParams),
-              data: data)
-          : _dio.delete(url, queryParameters: queryParams, data: data);
+  Future<dio.Response<T>> delete<T>({
+    required String url,
+    data,
+    Map<String, dynamic>? queryParams,
+    bool isCompleteUrl = false,
+    dio.Options? options,
+    Map<String, dynamic>? headers,
+  }) {
+    final opts = _resolveOptions(data: data, options: options, headers: headers);
+    return isCompleteUrl
+        ? _dio.deleteUri(Uri(path: url, queryParameters: queryParams), data: data, options: opts)
+        : _dio.delete(url, queryParameters: queryParams, data: data, options: opts);
+  }
 
-  Future<dio.Response<T>> patch<T>(
-          {required String url,
-          data,
-          Map<String, dynamic>? queryParams,
-          bool isCompleteUrl = false}) =>
-      isCompleteUrl
-          ? _dio.patchUri(Uri(path: url, queryParameters: queryParams),
-              data: data)
-          : _dio.patch(url, queryParameters: queryParams, data: data);
+  Future<dio.Response<T>> patch<T>({
+    required String url,
+    data,
+    Map<String, dynamic>? queryParams,
+    bool isCompleteUrl = false,
+    dio.Options? options,
+    Map<String, dynamic>? headers,
+  }) {
+    final opts = _resolveOptions(data: data, options: options, headers: headers);
+    return isCompleteUrl
+        ? _dio.patchUri(Uri(path: url, queryParameters: queryParams), data: data, options: opts)
+        : _dio.patch(url, queryParameters: queryParams, data: data, options: opts);
+  }
+
+  Future<dio.Response<T>> put<T>({
+    required String url,
+    data,
+    Map<String, dynamic>? queryParams,
+    bool isCompleteUrl = false,
+    dio.Options? options,
+    Map<String, dynamic>? headers,
+  }) {
+    final opts = _resolveOptions(data: data, options: options, headers: headers);
+    return isCompleteUrl
+        ? _dio.putUri(Uri(path: url, queryParameters: queryParams), data: data, options: opts)
+        : _dio.put(url, queryParameters: queryParams, data: data, options: opts);
+  }
 
   setAuthToken(String token) {
     if (token.isNotEmpty) {

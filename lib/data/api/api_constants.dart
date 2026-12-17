@@ -62,7 +62,6 @@ const String customerHistory = "/api/mob/customer/history";
 const String customerProfile = "/api/mob/customer/profile";
 const String customerPlan = "/api/mob/customer/plan";
 const String customerInvoices = "/api/mob/customer/invoices";
-const String logout = "/api/mob/logout";
 const String customerServiceStatus = "/api/mob/customer/service-status";
 const String customerLicence = "/api/mob/customer/companies/licence";
 const String customerTechnician = "/api/mob/customer/technicians";

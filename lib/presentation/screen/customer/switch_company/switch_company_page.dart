@@ -12,7 +12,7 @@ import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';
 import '../../../../util/app_typography.dart';
 import '../../../service/navigation.dart';
-import '../../login/bloc/login_state.dart';
+import '../../auth/login/bloc/login_state.dart';
 import 'bloc/switch_company_bloc.dart';
 import 'bloc/switch_company_event.dart';
 import 'widgets/company_card_container.dart';

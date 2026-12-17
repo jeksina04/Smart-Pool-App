@@ -11,7 +11,7 @@ import '../../../../domain/model/customer_model/support_chat_model.dart';
 import '../../../../util/app_assets.dart';
 import '../../../../util/app_colors.dart';
 import '../../../../util/app_typography.dart';
-import '../../login/bloc/login_state.dart';
+import '../../auth/login/bloc/login_state.dart';
 import 'bloc/support_chat_bloc.dart';
 import 'bloc/support_chat_event.dart';
 import 'bloc/support_chat_state.dart';
