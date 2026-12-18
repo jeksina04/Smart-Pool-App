@@ -20,6 +20,7 @@ enum SyncItemIconType {
 
 class SyncItemModel {
   final String title;
+  final String? subtitle;
   final SyncItemIconType iconType;
   final SyncItemBadgeType? badgeType;
   final String? badgeText;
@@ -27,6 +28,7 @@ class SyncItemModel {
 
   const SyncItemModel({
     required this.title,
+    this.subtitle,
     required this.iconType,
     this.badgeType,
     this.badgeText,
@@ -47,6 +49,7 @@ class SyncItemRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasSubtitle = item.subtitle?.trim().isNotEmpty ?? false;
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -58,16 +61,34 @@ class SyncItemRow extends StatelessWidget {
             _buildIcon(),
             14.horizontalSpace,
 
-            /// Title
+            /// Title & optional subtitle
             Expanded(
-              child: Text(
-                item.title,
-                style: TextStyle(
-                  fontFamily: AppTypography.poppinsFont,
-                  fontSize: 15.sp,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.darkNavy,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    item.title,
+                    style: TextStyle(
+                      fontFamily: AppTypography.poppinsFont,
+                      fontSize: 15.sp,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.darkNavy,
+                    ),
+                  ),
+                  if (hasSubtitle) ...[
+                    2.verticalSpace,
+                    Text(
+                      item.subtitle!.trim(),
+                      style: TextStyle(
+                        fontFamily: AppTypography.poppinsFont,
+                        fontSize: 11.5.sp,
+                        fontWeight: FontWeight.w400,
+                        color: const Color(0xFFD32F2F),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
 

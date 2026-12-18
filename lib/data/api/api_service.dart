@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:dio/dio.dart' as dio;
 import 'package:get_it/get_it.dart';
 
-import '../../util/uuid_util 2.dart';
+import '../../util/uuid_util.dart';
 import '../storage/storage.dart';
 import '../../presentation/service/navigation.dart';
 import '../../presentation/service/technician_location_tracker.dart';

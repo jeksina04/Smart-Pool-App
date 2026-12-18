@@ -1,4 +1,4 @@
-import '../../../../../domain/model/customer_model/legal_documents_model.dart';
+import '../../../../../domain/model/customer_model/customer_legal_documents_model.dart';
 
 sealed class LegalDocumentsState {
   const LegalDocumentsState();
@@ -13,13 +13,13 @@ class LegalDocumentsLoadingState extends LegalDocumentsState {
 }
 
 class LegalDocumentsLoadedState extends LegalDocumentsState {
-  final List<LegalDocumentModel> documents;
+  final List<CustomerLegalDocumentModel> documents;
 
   const LegalDocumentsLoadedState(this.documents);
 }
 
 class LegalDocumentDetailLoadedState extends LegalDocumentsState {
-  final LegalDocumentModel document;
+  final CustomerLegalDocumentModel document;
 
   const LegalDocumentDetailLoadedState(this.document);
 }

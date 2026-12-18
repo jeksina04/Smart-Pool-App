@@ -9,6 +9,7 @@ import 'package:flutter_skeleton/presentation/screen/help_and_change_password/ch
 import 'package:get_it/get_it.dart';
 
 import '../../domain/interactor/interactor.dart';
+import '../../domain/model/technician_shopping_list_model.dart';
 import '../screen/customer/approve_quote/approve_quote_page.dart';
 import '../screen/customer/dashboard/dashboard_page.dart';
 import '../screen/customer/equipment_inspection/equipment_inspection_page.dart';
@@ -406,7 +407,21 @@ Route? onGenerateRoute(RouteSettings settings) {
       );
       break;
     case Routes.termsAndConditions:
-      page = const TermsAndConditionsPage();
+      final rawArgs = settings.arguments;
+      String? docId;
+      if (rawArgs is String && rawArgs.trim().isNotEmpty) {
+        docId = rawArgs.trim();
+      } else if (rawArgs is Map<String, dynamic>) {
+        final idOrType = rawArgs['documentId']?.toString() ??
+            rawArgs['documentIdOrType']?.toString() ??
+            rawArgs['id']?.toString();
+        if (idOrType != null && idOrType.trim().isNotEmpty) {
+          docId = idOrType.trim();
+        }
+      }
+      page = TermsAndConditionsPage(
+        documentId: docId ?? 'terms_of_service',
+      );
       break;
     case Routes.deleteAccount:
       page = BlocProvider(
@@ -467,10 +482,15 @@ Route? onGenerateRoute(RouteSettings settings) {
           : (settings.arguments is Map
               ? Map<String, dynamic>.from(settings.arguments as Map)
               : null);
+      final rawInitial = args?['initialSelectedItems'];
       page = ShoppingListScreen(
         stopId: args?['stopId']?.toString(),
         visitId: args?['visitId']?.toString(),
+        workOrderId: args?['workOrderId']?.toString(),
         customerName: args?['customerName']?.toString(),
+        initialSelectedItems: rawInitial is List<ShoppingListItemDto>
+            ? rawInitial
+            : const [],
       );
       break;
     case Routes.technicianServiceHistory:
@@ -710,6 +730,7 @@ Route? onGenerateRoute(RouteSettings settings) {
     case Routes.techWorkOrderDetail:
       final args = settings.arguments as Map<String, dynamic>?;
       page = TechWorkOrderDetailScreen(
+        workOrderId: args?['workOrderId']?.toString(),
         orderNumber: args?['orderNumber'] ?? 'WO #1042',
         customer: args?['customer'],
         type: args?['type'] ?? 'Repair',

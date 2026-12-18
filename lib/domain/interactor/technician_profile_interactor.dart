@@ -25,3 +25,18 @@ class PatchTechnicianProfile {
         idempotencyKey: idempotencyKey,
       );
 }
+
+class SaveTechnicianProfilePhoto {
+  final TechnicianRoutesRepo _repo;
+
+  SaveTechnicianProfilePhoto(this._repo);
+
+  Future<TechnicianProfilePhotoResModel> call({
+    required String storageKey,
+    String? idempotencyKey,
+  }) =>
+      _repo.saveProfilePhoto(
+        storageKey: storageKey,
+        idempotencyKey: idempotencyKey,
+      );
+}

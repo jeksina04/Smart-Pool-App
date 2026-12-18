@@ -7,7 +7,7 @@ import '../../../domain/model/customer_model/customer_plan_model.dart';
 import '../../../domain/model/customer_model/customer_profile_model.dart';
 import '../../../domain/model/customer_model/delete_account_model.dart';
 import '../../../domain/model/customer_model/invoice_detail_model.dart';
-import '../../../domain/model/customer_model/legal_documents_model.dart';
+import '../../../domain/model/customer_model/customer_legal_documents_model.dart';
 import '../../../domain/model/customer_model/logout_model.dart';
 import '../../../domain/model/customer_model/service_status_model.dart';
 import '../../../domain/model/customer_model/switch_company_model.dart';
@@ -24,8 +24,8 @@ abstract class ProfileRemoteDataSource {
   Future<SwitchCompanyResModel> switchCompany({required String companyId, String? idempotencyKey});
   Future<InvoiceDetailResModel> getInvoiceDetail({required String id});
   Future<List<int>> downloadInvoicePdf({required String id});
-  Future<LegalDocumentsResModel> getLegalDocuments();
-  Future<LegalDocumentResModel> getLegalDocument({required String id,});
+  Future<CustomerLegalDocumentsResModel> getLegalDocuments();
+  Future<CustomerLegalDocumentResModel> getLegalDocument({required String id,});
   Future<DeleteAccountResModel> deleteAccount({required String idempotencyKey});
 }
 
@@ -112,7 +112,7 @@ class ProfileRemoteDataSourceImpl with ApiCaller implements ProfileRemoteDataSou
   }
 
   @override
-  Future<LegalDocumentsResModel> getLegalDocuments() async {
+  Future<CustomerLegalDocumentsResModel> getLegalDocuments() async {
     final data = await execute(
       apiCaller.get(
         url: api_constants.customerLegalDocuments,
@@ -120,13 +120,13 @@ class ProfileRemoteDataSourceImpl with ApiCaller implements ProfileRemoteDataSou
       ),
     );
 
-    return LegalDocumentsResModel.fromJson(
+    return CustomerLegalDocumentsResModel.fromJson(
       Map<String, dynamic>.from(data as Map),
     );
   }
 
   @override
-  Future<LegalDocumentResModel> getLegalDocument({
+  Future<CustomerLegalDocumentResModel> getLegalDocument({
     required String id,
   }) async {
     final data = await execute(
@@ -137,7 +137,7 @@ class ProfileRemoteDataSourceImpl with ApiCaller implements ProfileRemoteDataSou
       ),
     );
 
-    return LegalDocumentResModel.fromJson(
+    return CustomerLegalDocumentResModel.fromJson(
       Map<String, dynamic>.from(data as Map),
     );
   }

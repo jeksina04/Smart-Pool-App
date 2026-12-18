@@ -1,5 +1,6 @@
 import 'app_config_interactor.dart';
 import 'countries_interactor.dart';
+import 'legal_documents_interactor.dart';
 import 'location_lookup_interactor.dart';
 import 'login_interactor.dart';
 import 'logout_interactor.dart';
@@ -17,6 +18,7 @@ import 'technician_customers_interactor.dart';
 import 'technician_end_of_day_interactor.dart';
 import 'technician_equipment_detail_interactor.dart';
 import 'technician_equipment_event_interactor.dart';
+import 'technician_help_interactor.dart';
 import 'technician_notifications_interactor.dart';
 import 'technician_notifications_read_interactor.dart';
 import 'technician_on_my_way_interactor.dart';
@@ -28,6 +30,7 @@ import 'technician_roles_interactor.dart';
 import 'technician_shopping_list_interactor.dart';
 import 'technician_send_location_interactor.dart';
 import 'technician_sync_flush_interactor.dart';
+import 'technician_sync_status_interactor.dart';
 import 'technician_today_routes_interactor.dart';
 import 'technician_update_route_order_interactor.dart';
 import 'technician_visit_brief_interactor.dart';
@@ -56,6 +59,7 @@ class Interactor {
   final GetTechnicianBadges getTechnicianBadges;
   final GetTechnicianProfile getTechnicianProfile;
   final PatchTechnicianProfile patchTechnicianProfile;
+  final SaveTechnicianProfilePhoto saveTechnicianProfilePhoto;
   final GetTechnicianRoles getTechnicianRoles;
   final GetTechnicianShoppingList getTechnicianShoppingList;
   final UpdateShoppingListItemStatus updateShoppingListItemStatus;
@@ -65,6 +69,10 @@ class Interactor {
   final MarkAllTechnicianNotificationsRead markAllTechnicianNotificationsRead;
   final GetTechnicianWorkOrders getTechnicianWorkOrders;
   final CreateTechnicianWorkOrder createTechnicianWorkOrder;
+  final GetTechnicianWorkOrderDetail getTechnicianWorkOrderDetail;
+  final AddTechnicianWorkOrderPhoto addTechnicianWorkOrderPhoto;
+  final ToggleTechnicianWorkOrderChecklist toggleTechnicianWorkOrderChecklist;
+  final CompleteTechnicianWorkOrder completeTechnicianWorkOrder;
   final GetTechnicianCustomers getTechnicianCustomers;
   final CreateTechnicianCustomer createTechnicianCustomer;
   final GetTechnicianCustomerDetail getTechnicianCustomerDetail;
@@ -79,6 +87,9 @@ class Interactor {
   final GetTechnicianEndOfDay getTechnicianEndOfDay;
   final ClockOutTechnicianShift clockOutTechnicianShift;
   final FlushTechnicianSyncQueue flushTechnicianSyncQueue;
+  final GetTechnicianSyncStatus getTechnicianSyncStatus;
+  final GetTechnicianDevices getTechnicianDevices;
+  final RegisterTechnicianDevice registerTechnicianDevice;
   final GetTechnicianVisitDetail getTechnicianVisitDetail;
   final PatchTechnicianVisit patchTechnicianVisit;
   final CalculateWaterLsi calculateWaterLsi;
@@ -105,6 +116,10 @@ class Interactor {
   final AbortTechnicianMultipartMediaUpload abortTechnicianMultipartMediaUpload;
   final CompleteTechnicianVisit completeTechnicianVisit;
   final EmailTechnicianVisitReport emailTechnicianVisitReport;
+  final GetTechnicianHelp getTechnicianHelp;
+  final ReportTechnicianProblem reportTechnicianProblem;
+  final GetLegalDocuments getLegalDocuments;
+  final GetLegalDocumentDetail getLegalDocumentDetail;
 
   Interactor(
     this.login, {
@@ -122,6 +137,7 @@ class Interactor {
     required this.getTechnicianBadges,
     required this.getTechnicianProfile,
     required this.patchTechnicianProfile,
+    required this.saveTechnicianProfilePhoto,
     required this.getTechnicianRoles,
     required this.getTechnicianShoppingList,
     required this.updateShoppingListItemStatus,
@@ -131,6 +147,10 @@ class Interactor {
     required this.markAllTechnicianNotificationsRead,
     required this.getTechnicianWorkOrders,
     required this.createTechnicianWorkOrder,
+    required this.getTechnicianWorkOrderDetail,
+    required this.addTechnicianWorkOrderPhoto,
+    required this.toggleTechnicianWorkOrderChecklist,
+    required this.completeTechnicianWorkOrder,
     required this.getTechnicianCustomers,
     required this.createTechnicianCustomer,
     required this.getTechnicianCustomerDetail,
@@ -145,6 +165,9 @@ class Interactor {
     required this.getTechnicianEndOfDay,
     required this.clockOutTechnicianShift,
     required this.flushTechnicianSyncQueue,
+    required this.getTechnicianSyncStatus,
+    required this.getTechnicianDevices,
+    required this.registerTechnicianDevice,
     required this.getTechnicianVisitDetail,
     required this.patchTechnicianVisit,
     required this.calculateWaterLsi,
@@ -169,6 +192,10 @@ class Interactor {
     required this.abortTechnicianMultipartMediaUpload,
     required this.completeTechnicianVisit,
     required this.emailTechnicianVisitReport,
+    required this.getTechnicianHelp,
+    required this.reportTechnicianProblem,
+    required this.getLegalDocuments,
+    required this.getLegalDocumentDetail,
   });
 }
 

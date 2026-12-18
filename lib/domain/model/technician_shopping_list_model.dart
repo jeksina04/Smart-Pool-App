@@ -67,12 +67,22 @@ class ShoppingListData {
       );
     }
 
-    // Truck-wide shopping list payload: needed[] / purchased[] / loaded[]
+    // Truck-wide shopping list payload: needed[] / purchased[] / loaded[] / used[]
     final combined = <ShoppingListItemDto>[];
-    for (final key in const ['needed', 'purchased', 'loaded']) {
+    final seenIds = <String>{};
+    for (final key in const ['needed', 'purchased', 'loaded', 'used', 'installed']) {
       final rawList = map[key];
       if (rawList is List) {
-        combined.addAll(rawList.map(ShoppingListItemDto.fromJson));
+        for (final raw in rawList) {
+          final dto = ShoppingListItemDto.fromJson(raw);
+          final resolvedDto = (key == 'used' || key == 'installed') && !dto.installed
+              ? dto.copyWith(installed: true, status: 'used')
+              : dto;
+          final id = resolvedDto.id?.trim() ?? '';
+          if (id.isEmpty || seenIds.add(id)) {
+            combined.add(resolvedDto);
+          }
+        }
       }
     }
 
@@ -141,7 +151,7 @@ class ShoppingListItemDto {
     if (map == null) return const ShoppingListItemDto();
 
     final rawStatus = map['status']?.toString().trim();
-    final isInstalled = _parseBool(map['installed']) ??
+    final isInstalled = (_parseBool(map['installed']) ?? false) ||
         (rawStatus?.toLowerCase() == 'used');
 
     return ShoppingListItemDto(
@@ -200,6 +210,26 @@ class ShoppingListItemDto {
       addedByOffice: addedByOffice ?? this.addedByOffice,
       installedAt: installedAt ?? this.installedAt,
     );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      if (id != null) 'id': id,
+      'name': name,
+      if (productId != null) 'productId': productId,
+      'quantity': quantity,
+      if (unitPriceInCents != null) 'unitPriceInCents': unitPriceInCents,
+      if (amountInCents != null) 'amountInCents': amountInCents,
+      'isBilled': isBilled,
+      'status': status,
+      'installed': installed,
+      if (stopId != null) 'stopId': stopId,
+      if (visitId != null) 'visitId': visitId,
+      if (customerName != null) 'customerName': customerName,
+      if (workOrderId != null) 'workOrderId': workOrderId,
+      'addedByOffice': addedByOffice,
+      if (installedAt != null) 'installedAt': installedAt,
+    };
   }
 
   bool get isNoteOnly =>

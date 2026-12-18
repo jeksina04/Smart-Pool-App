@@ -48,6 +48,7 @@ class TechnicianProfileCard extends StatelessWidget {
           ClipOval(
             child: Image.network(
               trimmed,
+              key: ValueKey<String>(trimmed),
               width: 48.w,
               height: 48.w,
               fit: BoxFit.cover,

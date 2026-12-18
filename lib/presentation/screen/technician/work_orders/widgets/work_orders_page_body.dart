@@ -177,10 +177,7 @@ class _WorkOrdersPageBodyState extends State<WorkOrdersPageBody> {
   }
 
   Future<void> _navigateToWorkOrderDetail(WorkOrderItemModel item) async {
-    if (_selectedTab == 1 || item.status == WorkOrderStatus.done) {
-      _showCompletedReadOnlySnackBar();
-      return;
-    }
+    final isDone = _selectedTab == 1 || item.status == WorkOrderStatus.done;
 
     await Navigator.of(context).pushNamed(
       Routes.techWorkOrderDetail,
@@ -193,6 +190,10 @@ class _WorkOrdersPageBodyState extends State<WorkOrdersPageBody> {
           'priority': item.statusLabel ?? 'Urgent',
           'priorityBgColor': const Color(0xFFFFECEB),
           'priorityTextColor': const Color(0xFFD63B30),
+        } else if (isDone) ...{
+          'status': item.statusLabel ?? 'Done',
+          'statusBgColor': const Color(0xFFEAF8F0),
+          'statusTextColor': const Color(0xFF0F7645),
         } else ...{
           'status': item.statusLabel ?? 'Open',
         },
@@ -203,32 +204,6 @@ class _WorkOrdersPageBodyState extends State<WorkOrdersPageBody> {
     if (!mounted) return;
     _fetchWorkOrders(tab: _activeTabKey, showFullScreenLoader: false);
     widget.onWorkOrderUpdated?.call();
-  }
-
-  void _showCompletedReadOnlySnackBar() {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: const Color(0xFF1E2837),
-        elevation: 4,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20.r),
-        ),
-        margin: EdgeInsets.only(left: 16.w, right: 16.w, bottom: 16.h),
-        padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 14.h),
-        content: Text(
-          'Completed work orders are read-only.',
-          style: TextStyle(
-            fontFamily: AppTypography.poppinsFont,
-            fontSize: 14.sp,
-            fontWeight: FontWeight.w500,
-            color: AppColors.white,
-          ),
-        ),
-        duration: const Duration(seconds: 2),
-      ),
-    );
   }
 
   Widget _buildNewWorkOrderButton() {

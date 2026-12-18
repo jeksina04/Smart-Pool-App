@@ -500,27 +500,63 @@ class _TechnicianSettingsScreenState extends State<TechnicianSettingsScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 /// 1. Profile Summary Card
-                                TechnicianProfileCard(
-                                  initials: displayInitials,
-                                  name: displayName,
-                                  subtitle: _profileSubtitle,
-                                  avatarUrl: p?.resolvedAvatarUrl,
-                                  onTap: () async {
-                                    await Navigator.of(context).pushNamed(
-                                      Routes.technicianMyProfile,
-                                      arguments: _profile,
-                                    );
-                                    if (mounted) {
-                                      setState(() {
-                                        _profile = GetIt.I
-                                                .isRegistered<StorageService>()
-                                            ? GetIt.I
-                                                .get<StorageService>()
-                                                .technicianProfile
-                                                ?.data
-                                            : _profile;
-                                      });
+                                Builder(
+                                  builder: (context) {
+                                    Widget buildSummaryCard(
+                                      TechnicianProfileData? currentProfile,
+                                    ) {
+                                      final latestName =
+                                          (currentProfile?.displayName
+                                                      .isNotEmpty ??
+                                                  false)
+                                              ? currentProfile!.displayName
+                                              : displayName;
+                                      final latestInitials =
+                                          (currentProfile?.resolvedInitials
+                                                      .isNotEmpty ??
+                                                  false)
+                                              ? currentProfile!.resolvedInitials
+                                              : displayInitials;
+                                      return TechnicianProfileCard(
+                                        initials: latestInitials,
+                                        name: latestName,
+                                        subtitle: _profileSubtitle,
+                                        avatarUrl:
+                                            currentProfile?.resolvedAvatarUrl,
+                                        onTap: () async {
+                                          await Navigator.of(context).pushNamed(
+                                            Routes.technicianMyProfile,
+                                            arguments:
+                                                currentProfile ?? _profile,
+                                          );
+                                          if (mounted) {
+                                            setState(() {
+                                              _profile = GetIt.I.isRegistered<
+                                                      StorageService>()
+                                                  ? GetIt.I
+                                                      .get<StorageService>()
+                                                      .technicianProfile
+                                                      ?.data
+                                                  : _profile;
+                                            });
+                                          }
+                                        },
+                                      );
                                     }
+
+                                    if (!GetIt.I
+                                        .isRegistered<StorageService>()) {
+                                      return buildSummaryCard(p);
+                                    }
+                                    final storage =
+                                        GetIt.I.get<StorageService>();
+                                    return ValueListenableBuilder<int>(
+                                      valueListenable:
+                                          storage.technicianProfileVersion,
+                                      builder: (_, __, ___) => buildSummaryCard(
+                                        storage.technicianProfile?.data ?? p,
+                                      ),
+                                    );
                                   },
                                 ),
                                 16.verticalSpace,
@@ -842,7 +878,11 @@ class _TechnicianSettingsScreenState extends State<TechnicianSettingsScreen> {
                                           size: 20.w,
                                           color: const Color(0xFF9AA5B5),
                                         ),
-                                        onTap: () {},
+                                        onTap: () {
+                                          Navigator.of(context).pushNamed(
+                                            Routes.technicianHelpSupport,
+                                          );
+                                        },
                                       ),
                                     ],
                                   ),
@@ -876,7 +916,11 @@ class _TechnicianSettingsScreenState extends State<TechnicianSettingsScreen> {
                                   },
                                   onPrivacyPolicyTap: () {
                                     Navigator.of(context).pushNamed(
-                                      Routes.legalAndDocuments,
+                                      Routes.termsAndConditions,
+                                      arguments: const {
+                                        'documentIdOrType': 'privacy_policy',
+                                        'title': 'Privacy Policy',
+                                      },
                                     );
                                   },
                                 ),

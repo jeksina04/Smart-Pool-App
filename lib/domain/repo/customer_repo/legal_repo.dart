@@ -1,10 +1,10 @@
 import '../../../core/error/result.dart';
-import '../../model/customer_model/legal_documents_model.dart';
+import '../../model/customer_model/customer_legal_documents_model.dart';
 
 abstract class LegalRepo {
-  Future<Result<LegalDocumentsResModel>> getLegalDocuments();
+  Future<Result<CustomerLegalDocumentsResModel>> getLegalDocuments();
 
-  Future<Result<LegalDocumentResModel>> getLegalDocument({
+  Future<Result<CustomerLegalDocumentResModel>> getLegalDocument({
     required String id,
   });
 }

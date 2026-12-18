@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/error/result.dart';
-import '../../../domain/model/customer_model/legal_documents_model.dart';
+import '../../domain/model/customer_model/customer_legal_documents_model.dart';
 import '../../../domain/repo/customer_repo/legal_repo.dart';
 import '../data_source/remote/profile_remote_data_source.dart';
 
@@ -11,10 +11,10 @@ class LegalRepositoryImpl implements LegalRepo {
   LegalRepositoryImpl(this.remoteDataSource);
 
   @override
-  Future<Result<LegalDocumentsResModel>> getLegalDocuments() => _safeCall(remoteDataSource.getLegalDocuments);
+  Future<Result<CustomerLegalDocumentsResModel>> getLegalDocuments() => _safeCall(remoteDataSource.getLegalDocuments);
 
   @override
-  Future<Result<LegalDocumentResModel>> getLegalDocument({required String id}) =>
+  Future<Result<CustomerLegalDocumentResModel>> getLegalDocument({required String id}) =>
       _safeCall(() => remoteDataSource.getLegalDocument(id: id));
 
   Future<Result<T>> _safeCall<T>(Future<T> Function() call) async {

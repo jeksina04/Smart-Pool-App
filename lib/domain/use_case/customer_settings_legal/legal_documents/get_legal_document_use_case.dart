@@ -1,5 +1,5 @@
 import '../../../../core/error/result.dart';
-import '../../../model/customer_model/legal_documents_model.dart';
+import '../../../model/customer_model/customer_legal_documents_model.dart';
 import '../../../repo/customer_repo/customer_repo.dart';
 
 class GetLegalDocumentUseCase {
@@ -7,7 +7,7 @@ class GetLegalDocumentUseCase {
 
   GetLegalDocumentUseCase(this._repository);
 
-  Future<Result<LegalDocumentResModel>> call({
+  Future<Result<CustomerLegalDocumentResModel>> call({
     required String id,
   }) {
     return _repository.getLegalDocument(id: id);

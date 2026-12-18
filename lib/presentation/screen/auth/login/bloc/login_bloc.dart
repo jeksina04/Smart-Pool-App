@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -5,6 +6,8 @@ import 'package:get_it/get_it.dart';
 import '../../../../../data/storage/storage.dart';
 import '../../../../../domain/interactor/interactor.dart';
 import '../../../../../domain/model/login_model.dart';
+import '../../../../../domain/model/technician_sync_status_model.dart';
+import '../../../../service/technician_sync_service.dart';
 import 'login_event.dart';
 import 'login_state.dart';
 
@@ -59,6 +62,13 @@ class LoginBloc extends Bloc<LoginEvent, UiState> {
         storage.userInfo = data;
         storage.userRole = data.data?.role ?? event.role.name;
 
+        if (event.role == UserRole.technician) {
+          unawaited(
+            TechnicianSyncService.instance
+                .registerCurrentDevice(isPrimaryForRoute: true)
+                .catchError((_) => TechnicianRegisterDeviceResModel()),
+          );
+        }
 
         emit(SuccessState<LoginResModel>(
           data,

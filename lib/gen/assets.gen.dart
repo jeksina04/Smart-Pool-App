@@ -24,6 +24,10 @@ class $AssetsDrawablesGen {
   /// File path: assets/drawables/ic_add.svg
   SvgGenImage get icAdd => const SvgGenImage('assets/drawables/ic_add.svg');
 
+  /// File path: assets/drawables/ic_ai_recommendation.svg
+  SvgGenImage get icAiRecommendation =>
+      const SvgGenImage('assets/drawables/ic_ai_recommendation.svg');
+
   /// File path: assets/drawables/ic_alert.svg
   SvgGenImage get icAlert => const SvgGenImage('assets/drawables/ic_alert.svg');
 
@@ -56,6 +60,9 @@ class $AssetsDrawablesGen {
   SvgGenImage get icChevronRight =>
       const SvgGenImage('assets/drawables/ic_chevron_right.svg');
 
+  /// File path: assets/drawables/ic_clock.svg
+  SvgGenImage get icClock => const SvgGenImage('assets/drawables/ic_clock.svg');
+
   /// File path: assets/drawables/ic_close.svg
   SvgGenImage get icClose => const SvgGenImage('assets/drawables/ic_close.svg');
 
@@ -75,6 +82,9 @@ class $AssetsDrawablesGen {
   SvgGenImage get icDocument =>
       const SvgGenImage('assets/drawables/ic_document.svg');
 
+  /// File path: assets/drawables/ic_drop.svg
+  SvgGenImage get icDrop => const SvgGenImage('assets/drawables/ic_drop.svg');
+
   /// File path: assets/drawables/ic_edit.svg
   SvgGenImage get icEdit => const SvgGenImage('assets/drawables/ic_edit.svg');
 
@@ -90,6 +100,10 @@ class $AssetsDrawablesGen {
 
   /// File path: assets/drawables/ic_heart.svg
   SvgGenImage get icHeart => const SvgGenImage('assets/drawables/ic_heart.svg');
+
+  /// File path: assets/drawables/ic_install.svg
+  SvgGenImage get icInstall =>
+      const SvgGenImage('assets/drawables/ic_install.svg');
 
   /// File path: assets/drawables/ic_legal_documents.svg
   SvgGenImage get icLegalDocuments =>
@@ -126,6 +140,10 @@ class $AssetsDrawablesGen {
   SvgGenImage get icNavServices =>
       const SvgGenImage('assets/drawables/ic_nav_services.svg');
 
+  /// File path: assets/drawables/ic_offline.svg
+  SvgGenImage get icOffline =>
+      const SvgGenImage('assets/drawables/ic_offline.svg');
+
   /// File path: assets/drawables/ic_password.svg
   SvgGenImage get icPassword =>
       const SvgGenImage('assets/drawables/ic_password.svg');
@@ -144,6 +162,14 @@ class $AssetsDrawablesGen {
   SvgGenImage get icPrivacyPolicy =>
       const SvgGenImage('assets/drawables/ic_privacy_policy.svg');
 
+  /// File path: assets/drawables/ic_profile.svg
+  SvgGenImage get icProfile =>
+      const SvgGenImage('assets/drawables/ic_profile.svg');
+
+  /// File path: assets/drawables/ic_repair.svg
+  SvgGenImage get icRepair =>
+      const SvgGenImage('assets/drawables/ic_repair.svg');
+
   /// File path: assets/drawables/ic_route.svg
   SvgGenImage get icRoute => const SvgGenImage('assets/drawables/ic_route.svg');
 
@@ -158,6 +184,14 @@ class $AssetsDrawablesGen {
   SvgGenImage get icShoppingBag =>
       const SvgGenImage('assets/drawables/ic_shopping_bag.svg');
 
+  /// File path: assets/drawables/ic_shopping_list.svg
+  SvgGenImage get icShoppingList =>
+      const SvgGenImage('assets/drawables/ic_shopping_list.svg');
+
+  /// File path: assets/drawables/ic_sp_logo.svg
+  SvgGenImage get icSpLogo =>
+      const SvgGenImage('assets/drawables/ic_sp_logo.svg');
+
   /// File path: assets/drawables/ic_sp_logo_onboarding.png
   AssetGenImage get icSpLogoOnboarding =>
       const AssetGenImage('assets/drawables/ic_sp_logo_onboarding.png');
@@ -171,6 +205,9 @@ class $AssetsDrawablesGen {
   /// File path: assets/drawables/ic_switch.svg
   SvgGenImage get icSwitch =>
       const SvgGenImage('assets/drawables/ic_switch.svg');
+
+  /// File path: assets/drawables/ic_sync.svg
+  SvgGenImage get icSync => const SvgGenImage('assets/drawables/ic_sync.svg');
 
   /// File path: assets/drawables/ic_technician.svg
   SvgGenImage get icTechnician =>
@@ -212,6 +249,7 @@ class $AssetsDrawablesGen {
   List<dynamic> get values => [
         bottomWave,
         icAdd,
+        icAiRecommendation,
         icAlert,
         icBack,
         icBell,
@@ -221,16 +259,19 @@ class $AssetsDrawablesGen {
         icCheck,
         icChevronLeft,
         icChevronRight,
+        icClock,
         icClose,
         icCreditCard,
         icCustomer,
         icDelete,
         icDocument,
+        icDrop,
         icEdit,
         icEmail,
         icFlask,
         icGoogle,
         icHeart,
+        icInstall,
         icLegalDocuments,
         icLicense,
         icLocation,
@@ -240,19 +281,25 @@ class $AssetsDrawablesGen {
         icNavHome,
         icNavProfile,
         icNavServices,
+        icOffline,
         icPassword,
         icPhone,
         icPhotos,
         icPlus,
         icPrivacyPolicy,
+        icProfile,
+        icRepair,
         icRoute,
         icSend,
         icSettings,
         icShoppingBag,
+        icShoppingList,
+        icSpLogo,
         icSpLogoOnboarding,
         icStar,
         icSunny,
         icSwitch,
+        icSync,
         icTechnician,
         icTransfer,
         icUserId,

@@ -53,51 +53,56 @@ class TechnicianMenuScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final storage =
         GetIt.I.isRegistered<StorageService>() ? GetIt.I.get<StorageService>() : null;
-    final resolvedProfile = profile ?? storage?.technicianProfile?.data;
-    final loginPerson = storage?.userInfo?.data?.person;
 
-    final fallbackLoginName = [
-      loginPerson?.firstName?.trim() ?? '',
-      loginPerson?.lastName?.trim() ?? '',
-    ].where((s) => s.isNotEmpty).join(' ');
+    Widget buildMenuForLatest() {
+      final resolvedProfile = storage?.technicianProfile?.data ?? profile;
+      final loginPerson = storage?.userInfo?.data?.person;
 
-    final effectiveName = (technicianName?.trim().isNotEmpty ?? false)
-        ? technicianName!.trim()
-        : ((resolvedProfile?.displayName.isNotEmpty ?? false)
-            ? resolvedProfile!.displayName
-            : (fallbackLoginName.isNotEmpty ? fallbackLoginName : 'Technician'));
+      final fallbackLoginName = [
+        loginPerson?.firstName?.trim() ?? '',
+        loginPerson?.lastName?.trim() ?? '',
+      ].where((s) => s.isNotEmpty).join(' ');
 
-    final effectiveRole = (technicianRole?.trim().isNotEmpty ?? false)
-        ? technicianRole!.trim()
-        : (resolvedProfile?.formattedRoleWithBadge() ?? '');
+      final effectiveName = (technicianName?.trim().isNotEmpty ?? false)
+          ? technicianName!.trim()
+          : ((resolvedProfile?.displayName.isNotEmpty ?? false)
+              ? resolvedProfile!.displayName
+              : (fallbackLoginName.isNotEmpty
+                  ? fallbackLoginName
+                  : 'Technician'));
 
-    final effectiveAvatarUrl = (avatarUrl?.trim().isNotEmpty ?? false)
-        ? avatarUrl!.trim()
-        : (resolvedProfile?.resolvedAvatarUrl ?? loginPerson?.avatarUrl);
+      final effectiveRole = (technicianRole?.trim().isNotEmpty ?? false)
+          ? technicianRole!.trim()
+          : (resolvedProfile?.formattedRoleWithBadge() ?? '');
 
-    final effectiveInitials = (initials?.trim().isNotEmpty ?? false)
-        ? initials!.trim()
-        : ((resolvedProfile?.resolvedInitials.isNotEmpty ?? false)
-            ? resolvedProfile!.resolvedInitials
-            : TechnicianProfileData.initialsFromName(effectiveName));
+      final effectiveAvatarUrl =
+          resolvedProfile?.resolvedAvatarUrl ??
+              TechnicianProfileData.resolveAvatarUrl(avatarUrl) ??
+              TechnicianProfileData.resolveAvatarUrl(loginPerson?.avatarUrl);
 
-    final menuBody = Container(
-      width: 290.w,
-      height: double.infinity,
-      color: AppColors.white,
-      child: SafeArea(
-        top: false,
-        bottom: true,
-        child: Column(
-          children: [
-            /// Top Blue Header with User Info & Close Button
-            TechnicianMenuHeader(
-              name: effectiveName,
-              roleWithId: effectiveRole,
-              avatarUrl: effectiveAvatarUrl,
-              initials: effectiveInitials,
-              onClose: onClose,
-            ),
+      final effectiveInitials = (initials?.trim().isNotEmpty ?? false)
+          ? initials!.trim()
+          : ((resolvedProfile?.resolvedInitials.isNotEmpty ?? false)
+              ? resolvedProfile!.resolvedInitials
+              : TechnicianProfileData.initialsFromName(effectiveName));
+
+      final menuBody = Container(
+        width: 290.w,
+        height: double.infinity,
+        color: AppColors.white,
+        child: SafeArea(
+          top: false,
+          bottom: true,
+          child: Column(
+            children: [
+              /// Top Blue Header with User Info & Close Button
+              TechnicianMenuHeader(
+                name: effectiveName,
+                roleWithId: effectiveRole,
+                avatarUrl: effectiveAvatarUrl,
+                initials: effectiveInitials,
+                onClose: onClose,
+              ),
 
             /// Scrollable List of Navigation Menu Items
             Expanded(
@@ -313,7 +318,16 @@ class TechnicianMenuScreen extends StatelessWidget {
                         ),
                       ),
                       title: 'Legal & Terms',
-                      onTap: () {},
+                      onTap: () {
+                        onClose?.call();
+                        Navigator.of(context).pushNamed(
+                          Routes.termsAndConditions,
+                          arguments: const {
+                            'documentIdOrType': 'terms_of_service',
+                            'title': 'Terms & Conditions',
+                          },
+                        );
+                      },
                     ),
                     16.verticalSpace,
                   ],
@@ -331,26 +345,35 @@ class TechnicianMenuScreen extends StatelessWidget {
       ),
     );
 
-    if (!isStandalone) {
-      return menuBody;
-    }
+      if (!isStandalone) {
+        return menuBody;
+      }
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Row(
-        children: [
-          menuBody,
-          Expanded(
-            child: GestureDetector(
-              onTap: onClose ?? () => Navigator.of(context).maybePop(),
-              behavior: HitTestBehavior.opaque,
-              child: Container(
-                color: Colors.black.withValues(alpha: 0.35),
+      return Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Row(
+          children: [
+            menuBody,
+            Expanded(
+              child: GestureDetector(
+                onTap: onClose ?? () => Navigator.of(context).maybePop(),
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  color: Colors.black.withValues(alpha: 0.35),
+                ),
               ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
+      );
+    }
+
+    if (storage == null) {
+      return buildMenuForLatest();
+    }
+    return ValueListenableBuilder<int>(
+      valueListenable: storage.technicianProfileVersion,
+      builder: (_, __, ___) => buildMenuForLatest(),
     );
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_skeleton/data/storage/storage.dart';
+import 'package:flutter_skeleton/domain/model/technician_profile_model.dart';
 import 'package:flutter_skeleton/util/app_assets.dart';
 import 'package:flutter_skeleton/util/app_colors.dart';
 import 'package:flutter_skeleton/util/app_typography.dart';
@@ -27,10 +28,13 @@ class TechnicianMenuHeader extends StatelessWidget {
 
   Widget _buildFallbackAvatar() {
     final trimmedInitials = initials?.trim() ?? '';
-    if (trimmedInitials.isNotEmpty) {
+    final resolvedInitials = trimmedInitials.isNotEmpty
+        ? trimmedInitials
+        : TechnicianProfileData.initialsFromName(name);
+    if (resolvedInitials.isNotEmpty) {
       return Center(
         child: Text(
-          trimmedInitials,
+          resolvedInitials,
           style: TextStyle(
             fontFamily: AppTypography.poppinsFont,
             fontSize: 16.sp,
@@ -54,22 +58,29 @@ class TechnicianMenuHeader extends StatelessWidget {
   }
 
   Widget _buildAvatar() {
-    final trimmedUrl = avatarUrl?.trim() ?? '';
-    if (trimmedUrl.isNotEmpty) {
+    final resolvedUrl = TechnicianProfileData.resolveAvatarUrl(avatarUrl);
+    if (resolvedUrl != null && resolvedUrl.isNotEmpty) {
       String token = '';
       if (GetIt.I.isRegistered<StorageService>()) {
         token = GetIt.I.get<StorageService>().authToken;
       }
-      return ClipOval(
-        child: Image.network(
-          trimmedUrl,
-          width: 48.w,
-          height: 48.w,
-          fit: BoxFit.cover,
-          headers:
-              token.isNotEmpty ? {'Authorization': 'Bearer $token'} : null,
-          errorBuilder: (_, __, ___) => _buildFallbackAvatar(),
-        ),
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          _buildFallbackAvatar(),
+          ClipOval(
+            child: Image.network(
+              resolvedUrl,
+              key: ValueKey<String>(resolvedUrl),
+              width: 48.w,
+              height: 48.w,
+              fit: BoxFit.cover,
+              headers:
+                  token.isNotEmpty ? {'Authorization': 'Bearer $token'} : null,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
+          ),
+        ],
       );
     }
     return _buildFallbackAvatar();

@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_skeleton/domain/model/customer_model/legal_documents_model.dart';
+import 'package:flutter_skeleton/domain/model/customer_model/customer_legal_documents_model.dart';
 import 'package:flutter_skeleton/presentation/screen/customer_settings_legal/legal_and_documents/widgets/legal_document_list_item.dart';
 import 'package:flutter_skeleton/util/app_assets.dart';
 import 'package:flutter_skeleton/util/app_colors.dart';
 import 'package:intl/intl.dart';
 
 class LegalDocumentsCard extends StatelessWidget {
-  final List<LegalDocumentModel> documents;
-  final ValueChanged<LegalDocumentModel> onDocumentTap;
+  final List<CustomerLegalDocumentModel> documents;
+  final ValueChanged<CustomerLegalDocumentModel> onDocumentTap;
 
   const LegalDocumentsCard({
     super.key,
@@ -35,7 +35,7 @@ class LegalDocumentsCard extends StatelessWidget {
     }
   }
 
-  String? _getSubtitle(LegalDocumentModel document) {
+  String? _getSubtitle(CustomerLegalDocumentModel document) {
     final parts = <String>[];
 
     if (document.version?.isNotEmpty == true) {

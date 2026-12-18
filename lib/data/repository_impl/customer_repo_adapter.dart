@@ -15,7 +15,7 @@ import '../../domain/model/customer_model/customer_pools_model.dart';
 import '../../domain/model/customer_model/customer_profile_model.dart';
 import '../../domain/model/customer_model/delete_account_model.dart';
 import '../../domain/model/customer_model/help_and_support_model.dart';
-import '../../domain/model/customer_model/legal_documents_model.dart';
+import '../../domain/model/customer_model/customer_legal_documents_model.dart';
 import '../../domain/model/customer_model/logout_model.dart';
 import '../../domain/model/customer_model/pool_health_model.dart';
 import '../../domain/model/customer_model/quote_model.dart';
@@ -183,7 +183,7 @@ class CustomerRepoAdapter implements CustomerRepo {
 
   // Legal
   @override
-  Future<Result<LegalDocumentsResModel>> getLegalDocuments() => legalRepo.getLegalDocuments();
+  Future<Result<CustomerLegalDocumentsResModel>> getLegalDocuments() => legalRepo.getLegalDocuments();
   @override
-  Future<Result<LegalDocumentResModel>> getLegalDocument({required String id}) => legalRepo.getLegalDocument(id: id);
+  Future<Result<CustomerLegalDocumentResModel>> getLegalDocument({required String id}) => legalRepo.getLegalDocument(id: id);
 }
