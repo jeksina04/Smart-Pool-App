@@ -531,7 +531,7 @@ class _TechWaterReadingsScreenState extends State<TechWaterReadingsScreen> {
     } else if (min != null) {
       targetPart = 'target ≥${_formatNumber(min)}';
     } else if (max != null) {
-      targetPart = 'target <${_formatNumber(max)}';
+      targetPart = 'target under ${_formatNumber(max)}';
     }
     if (unit.isNotEmpty && targetPart.isNotEmpty) {
       return '$unit · $targetPart';
@@ -544,230 +544,41 @@ class _TechWaterReadingsScreenState extends State<TechWaterReadingsScreen> {
     if (code == null || code.isEmpty) return;
 
     final current = _typedValues[code] ?? reading.value?.toDouble();
+    final unit = reading.unit?.trim() ?? '';
     final minAllowed = reading.allowed?.min?.toDouble();
     final maxAllowed = reading.allowed?.max?.toDouble();
-    final step = (reading.step?.toDouble() ?? 0.5) > 0
-        ? (reading.step?.toDouble() ?? 0.5)
-        : 0.5;
-    final controller = TextEditingController(
-      text: current != null ? _formatNumber(current) : '',
-    );
 
-    String? inlineError;
+    final targetLine = _formatTargetLine(reading);
+    final subtitleParts = <String>[
+      if (targetLine.isNotEmpty) targetLine,
+      if (reading.lastValue != null)
+        'last visit ${_formatNumber(reading.lastValue!)}',
+    ];
+    final subtitle = subtitleParts.join(' · ');
 
-    String? validateInput(String rawText) {
-      final trimmed = rawText.trim();
-      if (trimmed.isEmpty) return null;
-      final parsed = double.tryParse(trimmed);
-      if (parsed == null || !parsed.isFinite) return 'Enter a valid number.';
-      if (minAllowed != null && parsed < minAllowed) {
-        return 'Must be at least ${_formatNumber(minAllowed)}.';
-      }
-      if (maxAllowed != null && parsed > maxAllowed) {
-        return 'Must be at most ${_formatNumber(maxAllowed)}.';
-      }
-      return null;
-    }
-
-    double clampToAllowed(double val) {
-      var clamped = val;
-      if (minAllowed != null && clamped < minAllowed) clamped = minAllowed;
-      if (maxAllowed != null && clamped > maxAllowed) clamped = maxAllowed;
-      return clamped;
-    }
+    final allowedNote = (minAllowed != null && maxAllowed != null)
+        ? 'Allowed range: ${_formatNumber(minAllowed)}–${_formatNumber(maxAllowed)}. Values outside the allowed range are refused. Outside the target the card shows Low / High.'
+        : 'Values outside the allowed range are refused. Outside the target the card shows Low / High.';
 
     final result = await showModalBottomSheet<_EditReadingResult>(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
       ),
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            void stepBy(double delta) {
-              final base = double.tryParse(controller.text.trim()) ??
-                  reading.lastValue?.toDouble() ??
-                  reading.target?.min?.toDouble() ??
-                  minAllowed ??
-                  0;
-              final next = clampToAllowed(base + delta);
-              setModalState(() {
-                controller.text = _formatNumber(next);
-                controller.selection = TextSelection.fromPosition(
-                  TextPosition(offset: controller.text.length),
-                );
-                inlineError = null;
-              });
-            }
-
-            return Padding(
-              padding: EdgeInsets.only(
-                left: 20.w,
-                right: 20.w,
-                top: 18.h,
-                bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 20.h,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    reading.label ?? code,
-                    style: TextStyle(
-                      fontFamily: AppTypography.poppinsFont,
-                      fontSize: 17.5.sp,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.darkNavy,
-                    ),
-                  ),
-                  4.verticalSpace,
-                  Text(
-                    _formatTargetLine(reading) +
-                        (minAllowed != null && maxAllowed != null
-                            ? '  (allowed ${_formatNumber(minAllowed)}–${_formatNumber(maxAllowed)})'
-                            : minAllowed != null
-                                ? '  (allowed ≥${_formatNumber(minAllowed)})'
-                                : maxAllowed != null
-                                    ? '  (allowed ≤${_formatNumber(maxAllowed)})'
-                                    : ''),
-                    style: TextStyle(
-                      fontFamily: AppTypography.poppinsFont,
-                      fontSize: 12.5.sp,
-                      color: const Color(0xFF64748B),
-                    ),
-                  ),
-                  if (reading.lastValue != null) ...[
-                    10.verticalSpace,
-                    ActionChip(
-                      label: Text(
-                        'Last visit: ${_formatNumber(reading.lastValue!)}',
-                        style: TextStyle(
-                          fontFamily: AppTypography.poppinsFont,
-                          fontSize: 12.sp,
-                          color: AppColors.darkNavy,
-                        ),
-                      ),
-                      backgroundColor: const Color(0xFFF1F5F9),
-                      side: BorderSide.none,
-                      onPressed: () {
-                        final last = clampToAllowed(reading.lastValue!.toDouble());
-                        setModalState(() {
-                          controller.text = _formatNumber(last);
-                          inlineError = null;
-                        });
-                      },
-                    ),
-                  ],
-                  14.verticalSpace,
-                  Row(
-                    children: [
-                      _buildStepperCircleButton(
-                        icon: Icons.remove_rounded,
-                        onTap: () => stepBy(-step),
-                      ),
-                      12.horizontalSpace,
-                      Expanded(
-                        child: TextField(
-                          controller: controller,
-                          autofocus: true,
-                          textAlign: TextAlign.center,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                            signed: false,
-                          ),
-                          style: TextStyle(
-                            fontFamily: AppTypography.poppinsFont,
-                            fontSize: 20.sp,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.darkNavy,
-                          ),
-                          onChanged: (text) {
-                            setModalState(() {
-                              inlineError = validateInput(text);
-                            });
-                          },
-                          decoration: InputDecoration(
-                            hintText: '—',
-                            suffixText: reading.unit,
-                            errorText: inlineError,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14.r),
-                            ),
-                          ),
-                        ),
-                      ),
-                      12.horizontalSpace,
-                      _buildStepperCircleButton(
-                        icon: Icons.add_rounded,
-                        onTap: () => stepBy(step),
-                      ),
-                    ],
-                  ),
-                  18.verticalSpace,
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => Navigator.of(sheetContext).pop(
-                            const _EditReadingResult(cleared: true),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(24.r),
-                            ),
-                            side: const BorderSide(color: Color(0xFFE2E8F0)),
-                            padding: EdgeInsets.symmetric(vertical: 12.h),
-                          ),
-                          child: const Text('Clear'),
-                        ),
-                      ),
-                      12.horizontalSpace,
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: () {
-                            final err = validateInput(controller.text);
-                            if (err != null) {
-                              setModalState(() => inlineError = err);
-                              return;
-                            }
-                            final trimmed = controller.text.trim();
-                            if (trimmed.isEmpty) {
-                              Navigator.of(sheetContext).pop(
-                                const _EditReadingResult(cleared: true),
-                              );
-                              return;
-                            }
-                            Navigator.of(sheetContext).pop(
-                              _EditReadingResult(
-                                value: double.parse(trimmed),
-                              ),
-                            );
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primaryBlue,
-                            foregroundColor: AppColors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(24.r),
-                            ),
-                            padding: EdgeInsets.symmetric(vertical: 12.h),
-                          ),
-                          child: const Text('Save'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+      builder: (_) => _EditReadingBottomSheet(
+        title: reading.label ?? code,
+        unit: unit,
+        initialText: current != null ? _formatNumber(current) : '',
+        subtitle: subtitle,
+        allowedNote: allowedNote,
+        minAllowed: minAllowed,
+        maxAllowed: maxAllowed,
+        formatNumber: _formatNumber,
+      ),
     );
 
-    controller.dispose();
     if (!mounted || result == null) return;
 
     setState(() {
@@ -779,26 +590,6 @@ class _TechWaterReadingsScreenState extends State<TechWaterReadingsScreen> {
     });
     _persistTypedValuesToSession();
     _maybeCalculateLsi();
-  }
-
-  Widget _buildStepperCircleButton({
-    required IconData icon,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20.r),
-      child: Container(
-        width: 40.w,
-        height: 40.w,
-        decoration: BoxDecoration(
-          color: const Color(0xFFF7FAFC),
-          shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-        ),
-        child: Icon(icon, size: 20.w, color: AppColors.darkNavy),
-      ),
-    );
   }
 
   List<_ReadingGroupSection> _groupReadings(List<VisitReadingModel> readings) {
@@ -1483,4 +1274,275 @@ class _EditReadingResult {
   final bool cleared;
 
   const _EditReadingResult({this.value, this.cleared = false});
+}
+
+class _EditReadingBottomSheet extends StatefulWidget {
+  final String title;
+  final String unit;
+  final String initialText;
+  final String subtitle;
+  final String allowedNote;
+  final double? minAllowed;
+  final double? maxAllowed;
+  final String Function(num) formatNumber;
+
+  const _EditReadingBottomSheet({
+    required this.title,
+    required this.unit,
+    required this.initialText,
+    required this.subtitle,
+    required this.allowedNote,
+    required this.minAllowed,
+    required this.maxAllowed,
+    required this.formatNumber,
+  });
+
+  @override
+  State<_EditReadingBottomSheet> createState() =>
+      _EditReadingBottomSheetState();
+}
+
+class _EditReadingBottomSheetState extends State<_EditReadingBottomSheet> {
+  late final TextEditingController _controller;
+  String? _inlineError;
+  bool _isClosing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialText);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  String? _validateInput(String rawText) {
+    final trimmed = rawText.trim();
+    if (trimmed.isEmpty) return null;
+    final parsed = double.tryParse(trimmed);
+    if (parsed == null || !parsed.isFinite) return 'Enter a valid number.';
+    if (widget.minAllowed != null && parsed < widget.minAllowed!) {
+      return 'Must be at least ${widget.formatNumber(widget.minAllowed!)}.';
+    }
+    if (widget.maxAllowed != null && parsed > widget.maxAllowed!) {
+      return 'Must be at most ${widget.formatNumber(widget.maxAllowed!)}.';
+    }
+    return null;
+  }
+
+  void _handleKeyboardDone() {
+    setState(() {
+      _inlineError = _validateInput(_controller.text);
+    });
+    FocusScope.of(context).unfocus();
+  }
+
+  void _close([_EditReadingResult? result]) {
+    if (_isClosing) return;
+    _isClosing = true;
+    FocusScope.of(context).unfocus();
+    Navigator.of(context).pop(result);
+  }
+
+  void _submit() {
+    final err = _validateInput(_controller.text);
+    if (err != null) {
+      setState(() => _inlineError = err);
+      return;
+    }
+    final trimmed = _controller.text.trim();
+    if (trimmed.isEmpty) {
+      _close(const _EditReadingResult(cleared: true));
+      return;
+    }
+    _close(_EditReadingResult(value: double.parse(trimmed)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 20.w,
+        right: 20.w,
+        top: 12.h,
+        bottom: MediaQuery.of(context).viewInsets.bottom +
+            MediaQuery.paddingOf(context).bottom +
+            16.h,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 38.w,
+                height: 4.h,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD6DEE8),
+                  borderRadius: BorderRadius.circular(2.r),
+                ),
+              ),
+            ),
+            14.verticalSpace,
+            Text(
+              widget.title,
+              style: TextStyle(
+                fontFamily: AppTypography.poppinsFont,
+                fontSize: 19.sp,
+                fontWeight: FontWeight.w800,
+                color: AppColors.darkNavy,
+              ),
+            ),
+            if (widget.subtitle.isNotEmpty) ...[
+              4.verticalSpace,
+              Text(
+                widget.subtitle,
+                style: TextStyle(
+                  fontFamily: AppTypography.poppinsFont,
+                  fontSize: 13.sp,
+                  fontWeight: FontWeight.w500,
+                  color: const Color(0xFF5D6B7C),
+                ),
+              ),
+            ],
+            16.verticalSpace,
+            Text(
+              widget.unit.isNotEmpty
+                  ? "TODAY'S VALUE (${widget.unit.toUpperCase()})"
+                  : "TODAY'S VALUE",
+              style: TextStyle(
+                fontFamily: AppTypography.poppinsFont,
+                fontSize: 11.5.sp,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.6,
+                color: const Color(0xFF475569),
+              ),
+            ),
+            8.verticalSpace,
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+                signed: false,
+              ),
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _handleKeyboardDone(),
+              style: TextStyle(
+                fontFamily: AppTypography.poppinsFont,
+                fontSize: 16.sp,
+                fontWeight: FontWeight.w600,
+                color: AppColors.darkNavy,
+              ),
+              onChanged: (text) {
+                setState(() {
+                  _inlineError = _validateInput(text);
+                });
+              },
+              decoration: InputDecoration(
+                hintText: 'Enter value',
+                hintStyle: TextStyle(
+                  fontFamily: AppTypography.poppinsFont,
+                  fontSize: 14.5.sp,
+                  fontWeight: FontWeight.w400,
+                  color: const Color(0xFF9AA5B5),
+                ),
+                filled: true,
+                fillColor: const Color(0xFFF3F6FA),
+                errorText: _inlineError,
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 14.w,
+                  vertical: 14.h,
+                ),
+                suffixIcon: _controller.text.isNotEmpty
+                    ? IconButton(
+                        onPressed: () {
+                          setState(() {
+                            _controller.clear();
+                            _inlineError = null;
+                          });
+                        },
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 18.w,
+                          color: const Color(0xFF7D8A99),
+                        ),
+                      )
+                    : null,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12.r),
+                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12.r),
+                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12.r),
+                  borderSide: const BorderSide(
+                    color: AppColors.primaryBlue,
+                    width: 1.5,
+                  ),
+                ),
+              ),
+            ),
+            10.verticalSpace,
+            Text(
+              widget.allowedNote,
+              style: TextStyle(
+                fontFamily: AppTypography.poppinsFont,
+                fontSize: 12.sp,
+                height: 1.4,
+                color: const Color(0xFF5D6B7C),
+              ),
+            ),
+            18.verticalSpace,
+            SizedBox(
+              width: double.infinity,
+              height: 50.h,
+              child: ElevatedButton(
+                onPressed: _submit,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primaryBlue,
+                  foregroundColor: AppColors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(25.r),
+                  ),
+                ),
+                child: Text(
+                  'Done',
+                  style: TextStyle(
+                    fontFamily: AppTypography.poppinsFont,
+                    fontSize: 15.5.sp,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.white,
+                  ),
+                ),
+              ),
+            ),
+            8.verticalSpace,
+            Center(
+              child: TextButton(
+                onPressed: () => _close(),
+                child: Text(
+                  'Cancel',
+                  style: TextStyle(
+                    fontFamily: AppTypography.poppinsFont,
+                    fontSize: 15.sp,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primaryBlue,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
